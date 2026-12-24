@@ -1,0 +1,231 @@
+#include "Engine.h"
+#include <QtConcurrent>
+#include <QQmlApplicationEngine>
+#include <QQmlContext>
+#include <QQuickWindow>
+#include <QQuickStyle>
+#include <QGuiApplication>
+#include <QDesktopServices>
+#include <windows.h>
+#include "miniz.h"
+using namespace fs;
+
+static QString detect() {
+    auto steam=QSettings("HKEY_CURRENT_USER\\Software\\Valve\\Steam",QSettings::NativeFormat).value("SteamPath").toString();
+    if(steam.isEmpty()) return {};
+    QStringList roots{steam};
+    QFile file(steam+"/steamapps/libraryfolders.vdf");
+    if(file.open(QIODevice::ReadOnly)) {
+        auto it=QRegularExpression("\"path\"\\s*\"([^\"]+)\"").globalMatch(QString::fromUtf8(file.readAll()));
+        while(it.hasNext()) roots<<it.next().captured(1).replace("\\\\","\\");
+    }
+    for(auto root:roots) {
+        QString path=QDir::fromNativeSeparators(root)+"/steamapps/common/Nuclear Option";
+        if(QFile::exists(path+"/NuclearOption.exe")) return path;
+    }
+    return {};
+}
+static QString logFile() {return QDir::tempPath()+"/opencode/no-qt-test.log";}
+static void logLine(QString line) {
+    QFile file(logFile());file.open(QIODevice::Append);file.write(line.toUtf8()+"\n");
+}
+static QByteArray sampleZip(const char *filename) {
+    mz_zip_archive z{};
+    require(mz_zip_writer_init_heap(&z,0,0),"ZIP fixture");
+    auto cleanup=qScopeGuard([&]{mz_zip_writer_end(&z);});
+    void *p=nullptr;size_t n=0;
+    require(mz_zip_writer_add_mem(&z,filename,"sample",6,0) && mz_zip_writer_finalize_heap_archive(&z,&p,&n),"ZIP fixture data");
+    QByteArray data(static_cast<const char*>(p),n);
+    mz_free(p);return data;
+}
+static void tests(Engine &e,QString root) {
+    e.path=root;
+    mkdir(root+"/NuclearOption_Data");write(root+"/NuclearOption.exe","test");
+    Store s(root);
+    require(!s.ready() && s.inventory().isEmpty(),"Clean state");
+    e.loader(s);
+    require(s.ready() && s.inventory().isEmpty(),"Loader installation");
+    s.create("Single");
+    s.activate("Single");
+    e.run("install","NO-GPD");
+    require(s.contents("Single").size()==2,"Single install and CNO dependency");
+    bool refused=false;
+    try {e.run("toggle","CNO-EVIL");} catch(const QString &) {refused=true;}
+    require(refused,"Dependency guard");
+    refused=false;
+    try {s.importFile("Bad.zip",sampleZip("../outside.dll"));} catch(const QString &) {refused=true;}
+    require(refused,"ZIP traversal");
+    s.importFile("Example.zip",sampleZip("BepInEx/plugins/Example/NO-GPD.dll"));
+    refused=false;
+    try {s.toggle("Example",true);} catch(const QString &) {refused=true;}
+    require(refused,"Duplicate plugin");
+    require(QDir(s.library+"/.mods").removeRecursively(),"Clear temporary import fixture");
+    s.activate("My original setup");s.remove("Single");
+    auto singleKey=s.packs(true).first().toObject()["key"].toString();
+    e.loadPack({});
+    require(e.preview.size()==9,"Preview");
+    e.run("pack","dunlun");
+    require(s.contents("dunlun").size()==9 && s.contents(s.active).isEmpty(),"Pack isolation");
+    s.activate("dunlun");
+    for(auto row:e.rows(s)) {
+        Object m=row.toObject();
+        if(!m["included"].toBool()) continue;
+        logLine(m["name"].toString()+" "+m["installed"].toString());
+        require(m["status"]=="ok","Installed version: "+m["name"].toString());
+    }
+    e.run("export","dunlun",root+"/shared.json");e.loadPack(root+"/shared.json");
+    require(e.preview.size()==9,"Sharing");
+    s.create("Копия",s.active);
+    s.toggle("NO-GPD",false);
+    require(s.contents("Копия").size()==9 && s.contents(s.active).size()==8,"Isolation");
+    s.toggle("NO-GPD",true);
+    s.rename("Копия","Copy");s.remove("Copy");
+    for(auto entry:s.packs(true)) {
+        auto key=entry.toObject()["key"].toString();
+        if(key!=singleKey) s.restore(key,"Training");
+    }
+    s.activate("Training");s.importFile("Personal.dll","test");
+    s.toggle("Personal",true);s.toggle("Personal",false);
+    s.activate("dunlun");
+    write(s.live+"/config/check","before");
+    mkdir(s.live+"/config/z");
+    try {e.install(s,{{"BepInEx/config/check","after"},{"BepInEx/config/z","fail"}});}
+    catch(const QString &) {}
+    require(text(s.live+"/config/check")=="before","Rollback");
+    auto active=s.active;
+    auto previous=s.library+"/"+active+"/plugins";
+    write(s.library+"/switch.txt",(active+"\r\nTraining").toUtf8());
+    move(s.live+"/plugins",previous);
+    move(s.library+"/Training/plugins",s.live+"/plugins");
+    Store recovered(root);
+    require(recovered.active==active && !QFile::exists(s.library+"/switch.txt") && !QFile::exists(previous),"Switch recovery");
+    if(qEnvironmentVariableIsSet("NO_QT_LIVE")) {
+        Engine live=e;
+        live.run("github","croezus/CNO-EVIL");
+        require(!live.assets.isEmpty(),"Live release");
+        live.refresh();
+        auto url=live.catalog["CNO-EVIL"]["url"].toString();
+        require(url.endsWith(".zip") && !url.contains("NOMM"),"Standard CNO ZIP");
+        logLine("Live GitHub: "+url+" "+live.warning);
+        live.checkLauncher();
+    }
+    logLine("Loader, preset, profile switches, imports, restore, sharing and rollback passed.");
+}
+
+class Controller: public QObject {
+    Q_OBJECT
+    Q_PROPERTY(QVariantMap data READ data NOTIFY changed)
+    Q_PROPERTY(QString path READ path NOTIFY changed)
+    Q_PROPERTY(bool busy READ busy NOTIFY changed)
+    Engine engine;
+    Object snapshot;
+    bool running=false;
+    QSettings prefs{"HKEY_CURRENT_USER\\Software\\dunlun\\NO-ModInstaller",QSettings::NativeFormat};
+public:
+    bool test=false;
+    void start(QString root) {
+        test=!root.isEmpty();
+        if(test) {tests(engine,root);Store s(root);snapshot=engine.state(s);}
+        else {
+            engine.path=prefs.value("QtFolder").toString();
+            if(!QFile::exists(engine.path+"/NuclearOption.exe")) engine.path=detect();
+        }
+    }
+    QVariantMap data() const {return snapshot.toVariantMap();}
+    QString path() const {return engine.path;}
+    bool busy() const {return running;}
+    Q_INVOKABLE bool russian() {return !test && prefs.value("Language").toString()=="RUS";}
+    Q_INVOKABLE bool first() {return !test && prefs.value("QuickGuideSeen").toInt()!=1;}
+    Q_INVOKABLE void language(bool ru,bool seen) {
+        if(test) return;
+        prefs.setValue("Language",ru?"RUS":"ENG");
+        if(seen) prefs.setValue("QuickGuideSeen",1);
+    }
+    Q_INVOKABLE QString local(QUrl url) {return url.toLocalFile();}
+    Q_INVOKABLE void checkInBackground() {
+        if(test) return;
+        auto watcher=new QFutureWatcher<QString>(this);
+        connect(watcher,&QFutureWatcher<QString>::finished,this,[this,watcher]{
+            auto tag=watcher->result();watcher->deleteLater();
+            if(!tag.isEmpty()) emit available(tag);
+        });
+        watcher->setFuture(QtConcurrent::run([]{
+            try {Engine e;e.checkLauncher();return e.update["tag"].toString();}
+            catch(const QString &) {return QString();}
+        }));
+    }
+    Q_INVOKABLE void run(QString op,QString arg,QString value) {
+        if(running) return;
+        if(op=="folder") {engine.path=arg;snapshot={};op="scan";}
+        running=true;emit changed();
+        struct Result {Engine e;Object state;QString error;};
+        auto watcher=new QFutureWatcher<Result>(this);
+        connect(watcher,&QFutureWatcher<Result>::finished,this,[this,watcher,op]{
+            auto r=watcher->result();watcher->deleteLater();
+            engine=r.e;snapshot=r.state;running=false;
+            if(!test && !snapshot.isEmpty()) prefs.setValue("QtFolder",engine.path);
+            emit changed();
+            if(!engine.installer.isEmpty()) {
+                if(QProcess::startDetached(engine.installer,{})) QCoreApplication::quit();
+                else r.error="Could not start installer.";
+                engine.installer.clear();
+            }
+            emit finished(op,r.error);
+        });
+        watcher->setFuture(QtConcurrent::run([e=engine,op,arg,value]() mutable {
+            Object state;QString error;
+            try {e.run(op,arg,value);} catch(const QString &msg){error=msg;}
+            try {Store s(e.path);state=e.state(s);} catch(const QString &msg){error=msg;}
+            return Result{e,state,error};
+        }));
+    }
+signals:
+    void available(QString tag);
+    void changed();
+    void finished(QString op,QString error);
+};
+int main(int argc,char **argv) {
+    QGuiApplication app(argc,argv);
+    bool test=app.arguments().contains("--test");
+    if(test) {
+        QDir().mkpath(QDir::tempPath()+"/opencode");
+        QFile::remove(logFile());
+        qInstallMessageHandler([](QtMsgType,const QMessageLogContext &,const QString &m){logLine(m);});
+    }
+    HANDLE mutex=CreateMutexW(nullptr,TRUE,test?nullptr:L"Local\\dunlun.NO-ModInstaller");
+    if(!mutex || (!test && GetLastError()==ERROR_ALREADY_EXISTS)) {
+        MessageBoxW(nullptr,L"NO-ModInstaller is already open.",L"NO-ModInstaller",MB_OK);return 1;
+    }
+    QTemporaryDir tmp;
+    QQuickStyle::setStyle("Basic");
+    app.setWindowIcon(QIcon(":/launcher.ico"));
+    Controller bridge;
+    try {
+        if(test) require(tmp.isValid(),"Test directory");
+        bridge.start(test?tmp.path():QString());
+    } catch(QString message) {logLine(message);return 2;}
+    QQmlApplicationEngine ui;
+    ui.rootContext()->setContextProperty("backend",&bridge);
+    ui.rootContext()->setContextProperty("testing",test);
+    ui.load(QUrl("qrc:/Main.qml"));
+    if(ui.rootObjects().isEmpty()) return 3;
+    auto window=qobject_cast<QQuickWindow*>(ui.rootObjects().first());
+    if(test) {
+        bridge.run("scan","","");
+        QTimer::singleShot(800,[window,&bridge]{
+            if(bridge.busy() || !bridge.data()["ready"].toBool()) {logLine("Async scan failed");QCoreApplication::exit(4);return;}
+            window->grabWindow().save(QDir::tempPath()+"/opencode/no-qt.png");
+            window->setProperty("page","preview");
+        });
+        QTimer::singleShot(1450,[window]{
+            window->grabWindow().save(QDir::tempPath()+"/opencode/no-qt-preview.png");
+            window->resize(860,590);window->setProperty("ru",true);window->setProperty("page","packs");
+        });
+        QTimer::singleShot(2450,[window]{
+            window->grabWindow().save(QDir::tempPath()+"/opencode/no-qt-ru.png");
+            logLine("PASS");QCoreApplication::quit();
+        });
+    }
+    return app.exec();
+}
+#include "main.moc"

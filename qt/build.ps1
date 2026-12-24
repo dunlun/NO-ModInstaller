@@ -1,0 +1,45 @@
+param($Sdk="$env:TEMP\opencode\qt-sdk",$Mingw="$Sdk\Tools\mingw1310_64",$Nsis="$env:TEMP\opencode\nsis",[switch]$Package,[switch]$Test)
+$ErrorActionPreference='Stop'
+$env:PATH="$Sdk\bin;$Mingw\bin;$env:PATH"
+$root=Split-Path $PSScriptRoot
+$out="$root\dist\qt"
+$work="$env:TEMP\opencode\no-qt-build"
+New-Item $work,$out -ItemType Directory -Force | Out-Null
+Push-Location $work
+try {
+    $zip="$env:TEMP\opencode\miniz-3.1.2.zip"
+    if(!(Test-Path $zip)){curl.exe -fsSL https://github.com/richgel999/miniz/releases/download/3.1.2/miniz-3.1.2.zip -o $zip}
+    if((Get-FileHash $zip).Hash -ne 'f0446d863f9c19926ad9483c523fdc42e42b8d4a6a431d27e09d49c79a140d9a'){throw 'Invalid miniz'}
+    tar -xf $zip miniz.c miniz.h LICENSE
+    if(!(Test-Path "$root\dist\launcher.ico")){& "$root\build.ps1"}
+    Copy-Item "$PSScriptRoot\*","$root\catalog.json","$root\dunlun.json","$root\dist\launcher.ico" .
+    qmake launcher.pro
+    if($LASTEXITCODE){throw 'qmake failed'}
+    mingw32-make -s -j4
+    if($LASTEXITCODE){throw 'Compilation failed'}
+    Copy-Item release\NO-ModInstaller-Qt.exe $out
+    if($Package){
+        $stage=New-Item -ItemType Directory -Path "$work\package-$([guid]::NewGuid().ToString('N'))"
+        Copy-Item "$out\NO-ModInstaller-Qt.exe" $stage.FullName
+        windeployqt --release --no-translations --qmldir . "$stage\NO-ModInstaller-Qt.exe"
+        if($LASTEXITCODE){throw 'Deployment failed'}
+        Copy-Item LICENSE "$stage\miniz-LICENSE.txt"
+        Copy-Item NOTICES.txt $stage.FullName
+        New-Item "$stage\licenses" -ItemType Directory -Force | Out-Null
+        Copy-Item "$Mingw\licenses\gcc\COPYING*" "$stage\licenses"
+        Get-ChildItem $stage.FullName -Recurse | Sort-Object FullName -Descending | ForEach-Object {
+            $cmd=if($_.PSIsContainer){'RMDir'}else{'Delete'}
+            $cmd+' "$INSTDIR'+$_.FullName.Substring($stage.FullName.Length)+'"'
+        } | Set-Content remove.nsh -Encoding ASCII
+        & "$Nsis\makensis.exe" /V2 "/DAPP=$stage" setup.nsi
+        if($LASTEXITCODE){throw 'Packaging failed'}
+        Copy-Item .\NO-ModInstaller-Qt-Setup.exe "$root\dist"
+        Copy-Item "$stage\*" $out -Recurse -Force
+        Remove-Item $stage.FullName -Recurse -Force
+    }
+    if($Test){
+        $p=Start-Process "$out\NO-ModInstaller-Qt.exe" -ArgumentList '--test' -PassThru -Wait
+        Get-Content "$env:TEMP\opencode\no-qt-test.log" -Encoding UTF8
+        if($p.ExitCode){throw 'Tests failed'}
+    }
+} finally {Pop-Location}

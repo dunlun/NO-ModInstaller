@@ -1,0 +1,9 @@
+NO-ModInstaller Qt preview dynamically loads Qt 6.8.2 (The Qt Company Ltd.
+and contributors), distributed under the GNU LGPL v3. Users may replace the
+Qt libraries with compatible builds and debug modifications to them.
+See licenses/COPYING3.LIB and licenses/COPYING3.
+Qt source: https://download.qt.io/archive/qt/6.8/6.8.2/single/
+Qt third-party notices: https://doc.qt.io/qt-6.8/licenses-used-in-qt.html
+
+MinGW-w64 GCC 13.1 runtime libraries: see licenses/COPYING.RUNTIME.
+miniz 3.1.2: see miniz-LICENSE.txt.

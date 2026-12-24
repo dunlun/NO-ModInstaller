@@ -1,0 +1,347 @@
+#include "Engine.h"
+#include <QtNetwork>
+#include <QtConcurrent>
+using namespace fs;
+static const QString graphics="Frame Generation",aryx="Aryx Weapons Pack",gpd="NO-GPD";
+static const QMap<QString,QString> targets={
+    {"CNO-EVIL","CNO-EVIL/CNOEVIL.dll"},{"CNO-Extensions","CNO-Extensions/CnoExtensions.dll"},
+    {gpd,"NO-GPD/NO-GPD.dll"},{"NO-HOTAS","NO-HOTAS/NoHotas.dll"},
+    {"Input Device Lock","InputDeviceLock.dll"},{"Loadout Camera","LoadoutCamera.dll"},
+    {"NOControllerVibration","Pauel3312.NOControllerVibration.dll"},
+    {graphics,"NuclearOptionDLSS/NuclearOptionDLSS.dll"}};
+static QString str(const Object &o,QString k) {return o.value(k).toString();}
+static QStringList strings(QJsonValue v) {return v.toVariant().toStringList();}
+static bool matches(QString s,QString rule) {return QRegularExpression(QRegularExpression::anchoredPattern(rule)).match(s).hasMatch();}
+static bool newer(QString a,QString b) {
+    return QVersionNumber::fromString(a).normalized()>QVersionNumber::fromString(b).normalized();
+}
+static QByteArray get(QString url,int limit) {
+    QNetworkAccessManager net;
+    QNetworkRequest req{QUrl(url)};
+    req.setRawHeader("User-Agent","NO-ModInstaller-Qt/2.0");
+    req.setTransferTimeout(limit<=4194304?6000:20000);
+    auto reply=net.get(req);
+    reply->setReadBufferSize(1024*1024);
+    QEventLoop loop;
+    QByteArray data;
+    QObject::connect(reply,&QNetworkReply::readyRead,&loop,[&]{
+        data+=reply->readAll();
+        if(data.size()>limit) reply->abort();
+    });
+    QObject::connect(reply,&QNetworkReply::finished,&loop,&QEventLoop::quit);
+    if(!reply->isFinished()) loop.exec();
+    data+=reply->readAll();
+    require(data.size()<=limit && !reply->error() && reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt()==200,
+            url+" — "+reply->errorString());
+    return data;
+}
+static Object latest(QString repo) {
+    auto r=QJsonDocument::fromJson(get("https://api.github.com/repos/"+repo+"/releases/latest",4194304)).object();
+    require(!r["draft"].toBool() && !r["prerelease"].toBool() && matches(str(r,"tag_name"),"[a-zA-Z0-9_+-][a-zA-Z0-9_.+-]{0,100}"),"Invalid release.");
+    return r;
+}
+static QByteArray download(QString url,QString digest) {
+    require(matches(digest,"[a-f0-9]{64}") && url.startsWith("https://github.com/"),"Invalid release checksum.");
+    auto file=QDir::fromNativeSeparators(qEnvironmentVariable("LOCALAPPDATA"))+"/NO-ModInstaller/cache/"+digest+"."+url.section('.',-1);
+    auto valid=[&](const QByteArray &b){return QCryptographicHash::hash(b,QCryptographicHash::Sha256).toHex()==digest.toLatin1();};
+    if(QFile::exists(file)) {auto b=read(file);if(valid(b)) return b;}
+    auto data=get(url,512*1024*1024);
+    require(valid(data),"SHA-256 mismatch: "+url);
+    write(file,data);return data;
+}
+static Array releaseFiles(QString repo,Object release,QString suffix="dll|zip") {
+    Array list;
+    for(auto val:release["assets"].toArray()) {
+        auto a=val.toObject();
+        auto name=str(a,"name");
+        if(!matches(name.toLower(),"[a-z0-9_-][a-z0-9_.+-]{0,180}\\.("+suffix+")") ||
+           !matches(str(a,"digest"),"sha256:[a-f0-9]{64}") || a["size"].toInteger()<=0 || a["size"].toInteger()>512*1024*1024) continue;
+        list.append(Object{{"name",name},{"url","https://github.com/"+repo+"/releases/download/"+str(release,"tag_name")+"/"+name},
+                           {"sha256",str(a,"digest").mid(7)}});
+    }
+    return list;
+}
+Engine::Engine() {
+    for(auto val:QJsonDocument::fromJson(read(":/catalog.json")).array()) {
+        Object m=val.toObject();
+        m["source"]=str(m,"url").section('/',0,4);
+        catalog.insert(str(m,"name"),m);
+    }
+    require(catalog.size()==10,"Invalid embedded catalog.");
+}
+void Engine::refresh() {
+    warning.clear();
+    try {
+        auto feed=QJsonDocument::fromJson(get("https://raw.githubusercontent.com/dunlun/NO-ModInstaller/main/catalog.json",524288)).array();
+        require(feed.size()==catalog.size(),"Invalid feed.");
+        auto next=catalog;
+        for(auto entry:feed) {
+            auto remote=entry.toObject();
+            auto name=str(remote,"name"),version=str(remote,"version");
+            require(catalog.contains(name) && matches(version,"\\d+(\\.\\d+){1,3}"),"Invalid feed item.");
+            auto &local=next[name];
+            if(!newer(version,str(local,"version"))) continue;
+            for(QString key:QStringList{"url","aryxUrl"}) {
+                if(!local.contains(key)) continue;
+                QString digest=key=="url"?"sha256":"aryxSha256";
+                auto url=str(remote,key);
+                require(url.section('/',0,-3)==str(local,"source")+"/releases/download" &&
+                    matches(url.section('/',-2,-2),"[a-zA-Z0-9_+-][a-zA-Z0-9_.+-]{0,100}") &&
+                    url.section('/',-1)==str(local,key).section('/',-1).replace(str(local,"version"),version) &&
+                    matches(str(remote,digest),"[a-f0-9]{64}"),"Invalid feed URL.");
+                local[key]=url;local[digest]=remote[digest];
+            }
+            local["version"]=version;
+        }
+        catalog=next;
+    } catch(const QString &) {warning="Using the embedded catalog.";}
+    QThreadPool pool;pool.setMaxThreadCount(4);
+    QMap<QString,QFuture<Object>> jobs;
+    for(auto name:catalog.keys()) {
+        auto owner=str(catalog[name],"source").mid(19);
+        jobs[name]=QtConcurrent::run(&pool,[owner]{
+            try {return latest(owner);} catch(const QString &) {return Object{};}
+        });
+    }
+    for(auto &m:catalog) try {
+        auto repo=str(m,"source").mid(19);
+        auto r=jobs[str(m,"name")].result();
+        require(!r.isEmpty(),"GitHub unavailable.");
+        auto files=releaseFiles(repo,r);
+        auto version=str(r,"tag_name").remove(QRegularExpression("^[vV]"));
+        if(str(m,"name")=="Input Device Lock")
+            for(auto a:files) if(str(a.toObject(),"name").startsWith("InputDeviceLock_"))
+                version=str(a.toObject(),"name").mid(16).chopped(4);
+        require(matches(version,"\\d+(\\.\\d+){1,3}"),"Invalid version.");
+        if(!newer(version,str(m,"version"))) continue;
+        Object next=m;
+        for(QString key:QStringList{"url","aryxUrl"}) {
+            if(!m.contains(key)) continue;
+            auto filename=str(m,key).section('/',-1).replace(str(m,"version"),version);
+            Object found;
+            for(auto a:files) if(str(a.toObject(),"name")==filename) found=a.toObject();
+            require(!found.isEmpty(),"Missing release asset.");
+            next[key]=found["url"];next[key=="url"?"sha256":"aryxSha256"]=found["sha256"];
+        }
+        next["version"]=version;m=next;
+    } catch(const QString &) {warning="Some GitHub checks failed. Using saved versions.";}
+}
+Array Engine::rows(Store &s) const {
+    Array result;
+    auto items=s.inventory();
+    for(Object m:catalog) {
+        QString key=str(m,"name");
+        auto mod=items.value(key.toCaseFolded());
+        QString status="install",version;
+        if(!mod.leaf.isEmpty()) {
+            status="local";
+            if(mod.on && mod.importId.isEmpty()) {
+                QString relative=targets.value(key,mod.leaf);
+                QString file=s.live+"/plugins/"+relative;
+                if(!relative.section('/',0,0).compare(mod.leaf,Qt::CaseInsensitive) && QFileInfo(file).isFile()) {
+                    version=fileVersion(file);
+                    if(!version.isEmpty()) status=newer(str(m,"version"),version)?"update":"ok";
+                }
+            }
+        }
+        m["status"]=key==graphics?"setup":status;
+        m["installed"]=version;
+        m["enabled"]=mod.on;
+        m["included"]=preview.contains(key);
+        m["asset"]=str(m,key==gpd && preview.contains(aryx)?"aryxUrl":"url").section('/',-1);
+        result.append(m);
+    }
+    return result;
+}
+Object Engine::state(Store &s) const {
+    auto data=rows(s);
+    Array mods;
+    for(auto m:s.inventory()) {
+        QString version;
+        for(auto r:data) if(str(r.toObject(),"name")==m.name) version=str(r.toObject(),"installed");
+        mods.append(Object{{"name",m.name},{"on",m.on},{"version",version},{"source",m.profile},{"leaf",m.leaf}});
+    }
+    return {{"valid",true},{"ready",s.ready()},{"active",s.active},{"packs",s.packs()},{"trash",s.packs(true)},
+        {"mods",mods},{"catalog",data},{"assets",assets},{"repo",repo},{"preview",previewName},{"warning",warning},
+        {"update",update},{"sort",s.sortMode()}};
+}
+void Engine::loadPack(QString file) {
+    auto p=QJsonDocument::fromJson(read(file.isEmpty()?":/dunlun.json":file,16384)).object();
+    require(p["format"].toInt()==1 && !str(p,"name").trimmed().isEmpty() && str(p,"name").size()<=48 &&
+            p["mods"].isArray() && p["mods"].toArray().size()<=catalog.size(),"Invalid modpack.");
+    QStringList list;
+    for(auto value:p["mods"].toArray()) {
+        QString key=value.toString();
+        require(catalog.contains(key),"Unsupported mod: "+key);
+        if(key!=graphics) list<<key<<strings(catalog[key]["requires"]);
+    }
+    list.removeDuplicates();preview=list;previewName=str(p,"name");
+}
+Payload Engine::prepare(QStringList mods,bool weapons) {
+    Payload files;
+    for(auto key:mods) {
+        auto m=catalog.value(key);
+        bool variant=key==gpd && weapons;
+        auto url=str(m,variant?"aryxUrl":"url");
+        auto bytes=download(url,str(m,variant?"aryxSha256":"sha256"));
+        auto target=targets.value(key,url.section('/',-1));
+        if(url.endsWith(".dll")) files["plugins/"+target]=bytes;
+        else {
+            auto content=unzip(bytes);
+            QString src=key==gpd?"NO-GPD.dll":key=="Input Device Lock"?"InputDeviceLock/InputDeviceLock.dll":"BepInEx/plugins/"+target;
+            require(content.contains(src),"Missing "+src);
+            files["plugins/"+target]=content.value(src);
+            if(key=="CNO-Extensions") for(QString leaf:QStringList{"ChakraPetch-SemiBold.ttf","chakrapetch-OFL.txt"}) {
+                auto file="plugins/CNO-Extensions/"+leaf;
+                require(content.contains("BepInEx/"+file),"Missing "+leaf);
+                files[file]=content.value("BepInEx/"+file);
+            }
+        }
+    }
+    return files;
+}
+void Engine::install(Store &s,Payload files) {
+    closed();
+    QString backup=s.game+"/NO-ModInstaller-backups/"+id();
+    QStringList remove,done;
+    auto plugins=s.live+"/plugins";
+    for(auto leaf:entries(plugins)) {
+        if(leaf.startsWith("NO-Local-")) {
+            QDirIterator it(plugins+"/"+leaf,{"*.dll"},QDir::Files,QDirIterator::Subdirectories);
+            while(it.hasNext()) {
+                auto local=pluginKey(QFileInfo(it.next()).fileName());
+                for(auto file:files.keys()) require(pluginKey(file.section('/',-1))!=local,"Disable the imported copy first: "+local);
+            }
+        }
+        if(!leaf.endsWith(".dll",Qt::CaseInsensitive)) continue;
+        auto current="BepInEx/plugins/"+leaf;
+        for(auto key:files.keys()) if(key.compare(current,Qt::CaseInsensitive) &&
+            key.startsWith("BepInEx/plugins/") && pluginKey(key.section('/',-1))==pluginKey(leaf)) {
+            require(modName(leaf)==aryx || modName(leaf)=="Blueprinter","Duplicate DLL: "+leaf);
+            remove<<current;
+        }
+    }
+    auto changes=files.keys()+remove;
+    for(auto file:changes) {
+        auto dest=s.game+"/"+file;safe(dest);
+        if(QFileInfo(dest).isFile()) copy(dest,backup+"/"+file+".bak");
+    }
+    closed();
+    try {
+        for(auto file:changes) {
+            auto dest=s.game+"/"+file;
+            if(remove.contains(file)) require(QFile::remove(dest),"Cannot remove "+dest);
+            else write(dest,files.value(file));
+            done.prepend(file);
+        }
+    } catch(...) {
+        bool ok=true;
+        for(auto file:done) try {
+            auto old=backup+"/"+file+".bak",dest=s.game+"/"+file;
+            if(QFile::exists(old)) write(dest,read(old));else if(!QFile::remove(dest)) ok=false;
+        } catch(...) {ok=false;}
+        require(ok,"Incomplete rollback. Check "+backup);throw;
+    }
+}
+void Engine::loader(Store &s) {
+    for(auto leaf:QStringList{"winhttp.dll","doorstop_config.ini","BepInEx/core",".doorstop_version"})
+        require(!QFileInfo::exists(s.game+"/"+leaf),"Check existing loader files: "+leaf);
+    auto files=unzip(download("https://github.com/BepInEx/BepInEx/releases/download/v5.4.23.6/BepInEx_win_x64_5.4.23.6.zip",
+        "6c57a714a892efb4e9e1fef63d608a3391f30ec984031c465404e4ee381a0755"));
+    files.remove("changelog.txt");
+    install(s,files);
+}
+void Engine::checkLauncher() {
+    QString project="dunlun/NO-ModInstaller";
+    auto r=latest(project);auto tag=str(r,"tag_name");
+    update={};
+    if(!matches(tag,"v\\d+\\.\\d+\\.\\d+") || newer("2.0.0",tag.mid(1))) return;
+    for(auto a:releaseFiles(project,r,"exe")) if(str(a.toObject(),"name")=="NO-ModInstaller-Qt-Setup.exe") {
+        update=a.toObject();update["tag"]=tag;
+    }
+}
+void Engine::run(QString op,QString arg,QString value) {
+    Store s(path);
+    if(op=="scan") return;
+    if(op=="check") {checkLauncher();return;}
+    if(op=="upgrade" && !update.isEmpty()) {
+        auto file=QDir::tempPath()+"/NO-Qt-"+id()+".exe";
+        write(file,download(str(update,"url"),str(update,"sha256")));installer=file;return;
+    }
+    if(op=="loader") {loader(s);return;}
+    if(op=="new" || op=="clone") {s.create(arg,op=="clone"?value:"");return;}
+    if(op=="switch") {s.activate(arg);return;}
+    if(op=="rename") {s.rename(arg,value);return;}
+    if(op=="delete") {s.remove(arg);return;}
+    if(op=="restore") {s.restore(arg,value);return;}
+    if(op=="order") {s.reorder(arg,value.toInt());return;}
+    if(op=="sort") {s.sort(arg.toInt());return;}
+    if(op=="preview") {loadPack(arg);refresh();return;}
+    if(op=="export") {
+        QStringList list;
+        for(auto m:s.contents(arg)) if(m.importId.isEmpty() && catalog.contains(m.name)) list<<m.name;
+        require(value.endsWith(".json",Qt::CaseInsensitive),"Choose a JSON file.");
+        write(value,QJsonDocument(Object{{"format",1},{"name",arg},{"mods",Array::fromStringList(list)}}).toJson());return;
+    }
+    require(s.ready(),"Install BepInEx first.");
+    if(op=="catalog" || op=="updates") {refresh();return;}
+    if(op=="pack") {require(!previewName.isEmpty(),"Preview the pack first.");s.create(arg,{},prepare(preview,preview.contains(aryx)));return;}
+    if(op=="local") {s.importFile(QFileInfo(arg).fileName(),read(arg));return;}
+    if(op=="github") {
+        arg.remove(QRegularExpression("^https://github\\.com/")).remove(QRegularExpression("/$"));
+        require(matches(arg,"[a-zA-Z0-9_-]+/[a-zA-Z0-9_-][a-zA-Z0-9_.-]*"),"Enter owner/repository.");
+        auto files=releaseFiles(arg,latest(arg));
+        require(!files.isEmpty(),"No verified DLL or ZIP assets.");repo=arg;assets=files;return;
+    }
+    if(op=="asset") {
+        auto a=assets.at(arg.toInt()).toObject();
+        s.importFile(str(a,"name"),download(str(a,"url"),str(a,"sha256")));return;
+    }
+    auto items=s.inventory();
+    auto on=[&](QString k){return items.value(k.toCaseFolded()).on;};
+    if(op=="toggle") {
+        bool enable=!on(arg);
+        if(!enable) for(auto key:catalog.keys())
+            require(!on(key) || !strings(catalog[key]["requires"]).contains(arg),"Disable "+key+" first.");
+        QStringList done;
+        try {
+            if(enable) for(auto dep:strings(catalog.value(arg)["requires"])) if(!on(dep)) {
+                require(items.contains(dep.toCaseFolded()),"Install "+dep+" first.");
+                s.toggle(dep,true);done<<dep;
+            }
+            s.toggle(arg,enable);
+        } catch(...) {for(auto dep:done) s.toggle(dep,false);throw;}
+        return;
+    }
+    if(op=="graphics") {
+        closed();
+        require(!path.contains(QRegularExpression("[%\"!\\r\\n]")),"Unsupported game path.");
+        auto m=catalog[graphics];
+        auto files=unzip(download(str(m,"url"),str(m,"sha256")));
+        QTemporaryDir tmp;
+        require(tmp.isValid() && files.contains("Setup.cmd"),"Invalid graphics archive.");
+        unpack(tmp.path(),files);closed();
+        QProcess p;p.setWorkingDirectory(tmp.path());
+        p.setProgram(qEnvironmentVariable("SystemRoot")+"/System32/cmd.exe");
+        p.setNativeArguments("/d /v:off /c Setup.cmd "+QString(arg=="DLSS"?"DLSS":"FSR")+" \""+QDir::toNativeSeparators(path)+"\"");
+        p.start();require(p.waitForFinished(-1) && p.exitCode()==0,"Graphics setup failed.");return;
+    }
+    require(op=="install","Unknown action.");
+    QMap<QString,QString> status;
+    for(auto row:rows(s)) status[str(row.toObject(),"name")]=str(row.toObject(),"status");
+    QStringList plan;
+    if(arg=="all") {for(auto k:status.keys()) if(status[k]=="update") plan<<k;}
+    else {require(status[arg]=="install" || status[arg]=="update","Cannot replace local files.");plan<<arg;}
+    for(auto key:QStringList(plan)) for(auto dep:strings(catalog[key]["requires"])) {
+        require(status[dep]!="local","Enable a compatible "+dep+" first.");
+        if(status[dep]!="ok") plan<<dep;
+    }
+    if(plan.contains(aryx) && !on(aryx) && status[gpd]=="ok") {
+        for(auto row:rows(s)) if(str(row.toObject(),"name")==gpd && !newer(str(row.toObject(),"installed"),str(catalog[gpd],"version"))) plan<<gpd;
+    }
+    plan.removeDuplicates();
+    auto mods=prepare(plan,plan.contains(aryx)||on(aryx));
+    Payload files;
+    for(auto key:mods.keys()) files["BepInEx/"+key]=mods[key];
+    install(s,files);
+}

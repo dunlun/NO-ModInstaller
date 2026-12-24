@@ -1,5 +1,7 @@
 # NO-ModInstaller
 
+> **Qt 6 preview branch.** See the [Qt launcher, screenshots and build instructions](qt/README.md). The stable download below is the Windows Forms edition. Both editions use the same game folders and modpacks.
+
 **[Download NO-ModInstaller.exe](https://github.com/dunlun/NO-ModInstaller/releases/latest/download/NO-ModInstaller.exe)** · [Release notes](https://github.com/dunlun/NO-ModInstaller/releases/latest)
 
 For Steam's Nuclear Option on Windows x64 (.NET Framework 4.8 recommended). Download the EXE, close the game and confirm the game folder. The launcher downloads plugins directly from their authors' public GitHub releases. No GitHub account is required. This build is unsigned. Plugins run code on your computer, so only use trusted projects.

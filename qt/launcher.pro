@@ -1,0 +1,10 @@
+QT += quick quickcontrols2 network concurrent
+CONFIG += release c++17
+TARGET = NO-ModInstaller-Qt
+SOURCES = Store.cpp Engine.cpp main.cpp miniz.c
+HEADERS = Store.h Engine.h
+RESOURCES = app.qrc
+LIBS += -lversion
+RC_ICONS = launcher.ico
+VERSION = 2.0.0.0
+DEFINES += MINIZ_NO_STDIO

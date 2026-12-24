@@ -1,0 +1,6 @@
+<RCC><qresource prefix="/">
+<file>Main.qml</file>
+<file>catalog.json</file>
+<file>dunlun.json</file>
+<file>launcher.ico</file>
+</qresource></RCC>
