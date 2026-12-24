@@ -41,6 +41,14 @@ static QByteArray sampleZip(const char *filename) {
     mz_free(p);return data;
 }
 static void tests(Engine &e,QString root) {
+    auto release=[](QString tag,bool beta=true,bool draft=false){
+        Object asset{{"name","DNL-Setup.exe"},{"digest","sha256:"+QString(64,'a')},{"size",100}};
+        return Object{{"tag_name",tag},{"draft",draft},{"prerelease",beta},{"assets",Array{asset}}};
+    };
+    require(Engine::betaUpdate({release("v2.3.0",false),release("v2.3.1"),release("v0.9.0"),
+        release("v0.9.1",true,true),release("v0.8.9")}).isEmpty(),"Unexpected beta update");
+    require(Engine::betaUpdate({release("v0.10.0"),release("v0.9.9")})["tag"]=="v0.10.0","Beta ordering");
+    logLine("Beta channel filtering and version ordering passed");
     e.path=root;
     mkdir(root+"/NuclearOption_Data");write(root+"/NuclearOption.exe","test");
     Store s(root);

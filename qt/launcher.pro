@@ -8,5 +8,5 @@ HEADERS = Store.h Engine.h
 RESOURCES = app.qrc
 LIBS += -lversion
 RC_ICONS = launcher.ico
-VERSION = 2.3.0.0
+VERSION = 0.9.0.0
 DEFINES += MINIZ_NO_STDIO

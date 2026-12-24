@@ -20,4 +20,5 @@ struct Engine {
     void install(Store &s,fs::Payload files);
     void loader(Store &s);
     void checkLauncher();
+    static fs::Object betaUpdate(const fs::Array &releases);
 };

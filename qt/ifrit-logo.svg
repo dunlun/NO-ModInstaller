@@ -1,0 +1,22 @@
+<svg xmlns:xlink="http://www.w3.org/1999/xlink" xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <defs>
+    <linearGradient id="stone" x1="0" x2="0.9" y1="0" y2="1">
+      <stop stop-color="#98ffe3"/><stop offset="1" stop-color="#23b5a3"/>
+    </linearGradient>
+  </defs>
+  <rect x="2" y="2" width="124" height="124" rx="29" fill="#0b1c29"/>
+<g transform='translate(128 0) scale(-1 1) translate(72 56) rotate(-35) scale(0.465) translate(-108 -82)'><path fill="#56e6c6" d="M-52 76L14 74V81ZM-39 95L14 85V91Z"/><path fill="#248d89" d="M56 77L23 34L43 34L91 75Z"/>
+<path fill="#71ebcf" d="M13 78L4 91L37 92L51 75Z"/>
+<path fill="#357e80" d="M21 74H49V93H21Z"/>
+<path fill="#a5ffeb" d="M18 74H26V92H18Z"/>
+<path fill="#edfffa" d="M31 74L104 65L117 61Q138 40 158 57L169 64L190 69L222 81L167 90L148 93L131 103L63 97L32 92Z"/>
+<path fill="#102739" d="M119 66Q139 43 159 62L164 66Z"/>
+<path fill="#55debf" d="M140 56Q150 55 158 63L146 64Z"/>
+<path fill="#5beacc" d="M32 79L135 75L177 79L222 81L166 90L148 93L131 103L63 97L32 92Z"/>
+<path fill="#228f8b" d="M32 87L118 81L145 88L131 103L63 97L32 92Z"/>
+<path fill="#102a39" d="M74 94L118 79L144 80L132 96Z"/>
+<path fill="#edfffa" d="M3 83L106 73L126 79L68 89L19 88Z"/>
+<path fill="#56daba" d="M3 83L92 79L126 79L68 89L19 88Z"/>
+<path fill="#eafffb" d="M38 79L9 29L30 29L88 73Z"/>
+<path fill="#60e6cb" d="M38 79L18 37L74 72Z"/>
+<path fill="#218c87" d="M38 79L18 37L52 73Z"/></g></svg>

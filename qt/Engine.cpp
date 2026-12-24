@@ -18,7 +18,7 @@ static bool newer(QString a,QString b) {
 static QByteArray get(QString url,int limit,std::function<void(qint64,qint64)> report={}) {
     QNetworkAccessManager net;
     QNetworkRequest req{QUrl(url)};
-    req.setRawHeader("User-Agent","DNL/2.3.0");
+    req.setRawHeader("User-Agent","DNL/0.9.0");
     req.setTransferTimeout(limit<=4194304?6000:20000);
     auto reply=net.get(req);
     if(report) QObject::connect(reply,&QNetworkReply::downloadProgress,reply,report);
@@ -299,13 +299,25 @@ void Engine::loader(Store &s) {
     install(s,files);
 }
 void Engine::checkLauncher() {
-    QString project="dunlun/NO-ModInstaller";
-    auto r=latest(project);auto tag=str(r,"tag_name");
     update={};
-    if(!matches(tag,"v\\d+\\.\\d+\\.\\d+") || !newer(tag.mid(1),"2.3.0")) return;
-    for(auto a:releaseFiles(project,r,"exe")) if(str(a.toObject(),"name")=="DNL-Setup.exe") {
-        update=a.toObject();update["tag"]=tag;
+    auto releases=QJsonDocument::fromJson(get("https://api.github.com/repos/dunlun/NO-ModInstaller/releases?per_page=30",4194304));
+    require(releases.isArray(),"Invalid release feed.");
+    update=betaUpdate(releases.array());
+}
+Object Engine::betaUpdate(const Array &releases) {
+    // GitHub's latest endpoint excludes betas and still points at the old 2.x series.
+    Object result;
+    QString current="0.9.0";
+    for(auto entry:releases) {
+        auto r=entry.toObject();
+        auto tag=str(r,"tag_name");
+        if(r["draft"].toBool(true) || !r["prerelease"].toBool() ||
+           !matches(tag,"v0\\.\\d+\\.\\d+") || !newer(tag.mid(1),current)) continue;
+        for(auto a:releaseFiles("dunlun/NO-ModInstaller",r,"exe")) if(str(a.toObject(),"name")=="DNL-Setup.exe") {
+            result=a.toObject();result["tag"]=tag;current=tag.mid(1);
+        }
     }
+    return result;
 }
 void Engine::run(QString op,QString arg,QString value) {
     if(op=="check") {progress("check","GitHub",0,-1,1,1);checkLauncher();return;}

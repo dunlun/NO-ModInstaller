@@ -1,8 +1,10 @@
-# <img src="qt/monument.svg" width="46" alt=""> DNL — DunluN's Mod Launcher
+# <img src="qt/ifrit-logo.svg" width="46" alt=""> DNL — DunluN's Mod Launcher
 
 Manage BepInEx mods for Nuclear Option on Windows x64. Switch between modpacks, import your own plugins, and check for updates directly from the authors’ GitHub releases.
 
-**[Download DNL for Windows x64](https://github.com/dunlun/NO-ModInstaller/releases/latest/download/DNL-Setup.exe)** · [Release notes](https://github.com/dunlun/NO-ModInstaller/releases/latest) · [Русский](#русский)
+**[Download DNL 0.9.0 Beta for Windows x64](https://github.com/dunlun/NO-ModInstaller/releases/download/v0.9.0/DNL-Setup.exe)** · [Beta notes](https://github.com/dunlun/NO-ModInstaller/releases/tag/v0.9.0) · [Русский](#русский)
+
+**Coming from 2.x?** Close DNL and run the beta installer once. Version numbering has restarted at 0.9.0. Your settings and modpacks carry over. GitHub’s “Latest” link still points to the older stable build.
 
 ![Qt launcher showing local mods, versions and switches for the active pack](qt/library.png)
 
@@ -35,10 +37,8 @@ The top bar tracks the current file. It shows bytes received and a percentage wh
 | What to update | Where to click |
 | --- | --- |
 | Mods in the active pack | **Mod updates** → **Update** or **Update all** |
-| DNL | **Update launcher** at the bottom left |
-| NO-ModInstaller Qt 2.0.x | Click the version at the bottom left and confirm |
-| Windows Forms v1.5.0 | **Check launcher** → **Update launcher** |
-| Earlier launchers | [Download the installer](https://github.com/dunlun/NO-ModInstaller/releases/latest/download/DNL-Setup.exe) once |
+| DNL 0.x Beta | **Update launcher** at the bottom left |
+| DNL 2.x or NO-ModInstaller | [Run the beta installer](https://github.com/dunlun/NO-ModInstaller/releases/download/v0.9.0/DNL-Setup.exe) once |
 
 ## Preview and share modpacks
 
@@ -52,7 +52,7 @@ The Qt and Windows Forms editions share the same profiles. Back up `BepInEx` and
 
 ## Русский
 
-**[Скачать DNL для Windows x64](https://github.com/dunlun/NO-ModInstaller/releases/latest/download/DNL-Setup.exe)**. Закройте игру. При первой установке выберите отдельную папку для DNL. В лаунчере проверьте путь к папке Nuclear Option. Кнопка **Установить BepInEx** устанавливает только загрузчик. Для модов выберите **Добавить моды**, а для просмотра готовой сборки — **Сборки → Сборка dunlun**.
+**[Скачать DNL 0.9.0 Beta для Windows x64](https://github.com/dunlun/NO-ModInstaller/releases/download/v0.9.0/DNL-Setup.exe)**. Для перехода с 2.x закройте лаунчер и запустите установщик вручную. При первой установке выберите отдельную папку для DNL. В лаунчере проверьте путь к папке Nuclear Option. Кнопка **Установить BepInEx** устанавливает только загрузчик. Для модов выберите **Добавить моды**, а для просмотра готовой сборки — **Сборки → Сборка dunlun**.
 
 Рядом с поиском выберите **Плитка** или **Список**. Для временного отключения мода используйте переключатель. Чтобы удалить мод, нажмите на корзину и проверьте название сборки. **Да** удалит эту копию навсегда. Чтобы обновить DNL, нажмите **Обновить лаунчер** слева внизу.
 

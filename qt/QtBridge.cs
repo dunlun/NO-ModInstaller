@@ -4,10 +4,10 @@ using System.IO;
 using System.Reflection;
 using System.Windows.Forms;
 
-[assembly: AssemblyVersion("2.3.0.0")]
+[assembly: AssemblyVersion("0.9.0.0")]
 [assembly: AssemblyTitle("DNL — DunluN's Mod Launcher")]
 static class QtBridge {
-    internal const string Version="2.3.0";
+    internal const string Version="0.9.0";
     [STAThread] static int Main(string[] args) {
         if(LauncherSwap.Handle(args)) return 0;
         try {
@@ -16,7 +16,7 @@ static class QtBridge {
             if(!String.IsNullOrEmpty(folder) && File.Exists(Path.Combine(folder,"DNL.exe"))) app=Path.Combine(folder,"DNL.exe");
             if(File.Exists(app)) {
                 var v=FileVersionInfo.GetVersionInfo(app);
-                if(new Version(v.FileMajorPart,v.FileMinorPart,v.FileBuildPart)>=new Version(Version)) {
+                if(v.FileMajorPart==0 && new Version(v.FileMajorPart,v.FileMinorPart,v.FileBuildPart)>=new Version(Version)) {
                     Process.Start(new ProcessStartInfo(app){UseShellExecute=false}).Dispose();
                     return 0;
                 }
