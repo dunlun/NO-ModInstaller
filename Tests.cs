@@ -156,8 +156,10 @@ class Tests : Pack {
                 using(var stream=entry.Open()) using(var dest=File.Create(Path.Combine(root,path))) stream.CopyTo(dest);
             }
         } else {
-            pack.Catalog[Gpd].version="0.9.0";
-            pack.Catalog[Ext].version="0.5.0";
+            foreach(string key in new[]{Gpd,Ext}) {
+                var current=new Version(pack.Catalog[key].version);
+                pack.Catalog[key].version=new Version(current.Major,current.Minor+1,0).ToString();
+            }
         }
         pack.Scan(profiles,profiles.Inventory());
         Assert(pack.Pending==2);

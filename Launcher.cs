@@ -59,7 +59,7 @@ partial class Pack {
     }
     static WebClient Client(bool metadata=false) {
         var client = metadata?new MetadataClient():new WebClient();
-        client.Headers["User-Agent"]="NO-ModInstaller/1.4.1";
+        client.Headers["User-Agent"]="NO-ModInstaller/1.4.2";
         return client;
     }
     static string Hash(byte[] bytes) {

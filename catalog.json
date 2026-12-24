@@ -1,24 +1,24 @@
 [
   {
-    "name":"NO-GPD", "version":"0.8.2", "requires":["CNO-EVIL"],
+    "name":"NO-GPD", "version":"0.9.0", "requires":["CNO-EVIL"],
     "description":"Ground point designator with automatic Aryx support.",
     "ru":"Целеуказатель с автоматической поддержкой Aryx.",
-    "url":"https://github.com/dunlun/NO-GPD/releases/download/v0.8.2/NO-GPD-0.8.2-CNO-EVIL.zip",
-    "sha256":"9d1d2e8aa4e8be375ce3b02bc0ced633281f2d8ee82961c187dcd5a508e4dfaf",
-    "aryxUrl":"https://github.com/dunlun/NO-GPD/releases/download/v0.8.2/NO-GPD-0.8.2-Aryx-CNO-EVIL.zip",
-    "aryxSha256":"c981b4a849e498bc86ec5cf1a565d4b72e97a2c7f588df3986c9e0c23acc2734"
+    "url":"https://github.com/dunlun/NO-GPD/releases/download/v0.9.0/NO-GPD-0.9.0-CNO-EVIL.zip",
+    "sha256":"20eca4c04c942544ecd87bb0a50d2fed5013873a0d0374784b3d75a13d3a640e",
+    "aryxUrl":"https://github.com/dunlun/NO-GPD/releases/download/v0.9.0/NO-GPD-0.9.0-Aryx-CNO-EVIL.zip",
+    "aryxSha256":"77df4b8fb972e7ec620cf11db8d97b91a1cacf4ae913bdfa7110cf5cd9cb0797"
   },
   {
-    "name":"CNO-Extensions", "version":"0.4.1", "requires":["CNO-EVIL"],
+    "name":"CNO-Extensions", "version":"0.4.4", "requires":["CNO-EVIL"],
     "description":"Cockpit display extensions (test build).", "ru":"Дополнительные экраны кабины (тестовая версия).",
-    "url":"https://github.com/dunlun/CNO-Extensions/releases/download/v0.4.1/CNO-Extensions-0.4.1-test.zip",
-    "sha256":"8abd2f44c371714655b02cf0c69071c0b6d667e0bb6d13f2749887e54fbd26db"
+    "url":"https://github.com/dunlun/CNO-Extensions/releases/download/v0.4.4/CNO-Extensions-0.4.4-test.zip",
+    "sha256":"891ba880c88982d003c95a7cf6c2dfc604b586a3c98d477213728629b4896e5d"
   },
   {
-    "name":"NO-HOTAS", "version":"0.5.2", "requires":[],
-    "description":"HOTAS bindings for countermeasures (test build).", "ru":"Управление ловушками с HOTAS (тестовая версия).",
-    "url":"https://github.com/dunlun/NO-HOTAS/releases/download/v0.5.2/NO-HOTAS-0.5.2-test.zip",
-    "sha256":"9daa6921410b6d6cc989674b9bc859a95dce63484e4c2b83a3de2fafd3cf9029"
+    "name":"NO-HOTAS", "version":"0.7.0", "requires":[],
+    "description":"Manual airbrakes and HOTAS bindings for mods and countermeasures (test build).", "ru":"Ручной воздушный тормоз и кнопки HOTAS для модов и ловушек (тестовая версия).",
+    "url":"https://github.com/dunlun/NO-HOTAS/releases/download/v0.7.0/NO-HOTAS-0.7.0-test.zip",
+    "sha256":"f4a8f2a85727d165b08c7370ebfb41075d7c743eb96689a9281b8eec56406e68"
   },
   {
     "name":"Input Device Lock", "version":"1.1.0", "requires":[],

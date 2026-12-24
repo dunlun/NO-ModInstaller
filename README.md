@@ -89,7 +89,7 @@ Check for duplicate DLLs in other plugin folders before installing. The launcher
 For a launcher release, build on Windows with .NET Framework. No sibling projects or mod archives are required. Tests use temporary game folders and download any missing release assets.
 
 ```powershell
-.\build.ps1 -Repository dunlun/NO-ModInstaller -Version 1.4.1 -Test
+.\build.ps1 -Repository dunlun/NO-ModInstaller -Version 1.4.2 -Test
 ```
 
 Attach only `dist/NO-ModInstaller.exe` to a stable release marked latest. The EXE itself is updated manually.
