@@ -8,6 +8,8 @@ Manage BepInEx mods for Nuclear Option on Windows x64. Switch between modpacks, 
 
 ![KR-67 Ifrit flying across the full width of the active modpack banner](qt/flight.gif)
 
+The preview shows all four flight paths back to back. In DNL, the Ifrit pauses for 15 seconds between passes.
+
 ## Get started
 
 1. Close Nuclear Option and run **DNL-Setup.exe**. Choose an empty folder for DNL on first install. Open **DNL** from the Start menu and check the separate game folder. Updates reuse your existing installation.

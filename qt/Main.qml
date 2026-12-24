@@ -19,6 +19,8 @@ ApplicationWindow {
     readonly property bool compact: width<1020
     property bool ru: backend.russian()
     property string page: "home"
+    onPageChanged:pageIn.restart()
+    onViewModeChanged:if(layoutIn) layoutIn.restart()
     property var db: backend.data
     property string note: ""
     property bool failed: false
@@ -65,7 +67,14 @@ ApplicationWindow {
         const where=pack?t(" from “"," из сборки «")+label(pack)+t("”","»"):t(" from your library"," из библиотеки")
         ask(t("Delete mod?","Удалить мод?"),t("Permanently delete ","Удалить навсегда ")+m.name+where+"?","removeMod",m.name,pack)
     }
-    function send(op,arg="",value="") {note=""; failed=false; backend.run(op,String(arg),String(value))}
+    property bool toggling:false
+    function send(op,arg="",value="") {
+        if(backend.busy) return
+        toggling=op==="toggle"
+        if(!toggling || failed) note=""
+        failed=false
+        backend.run(op,String(arg),String(value))
+    }
     function go(p) {page=p;query="";search.clear();note="";failed=false}
     function full() {
         if(visibility===Window.FullScreen) {
@@ -120,7 +129,9 @@ ApplicationWindow {
         }
         function onAvailable(tag) {upgradeTag=tag}
         function onFinished(op,error) {
+            toggling=false
             if(error) {failed=true;note=error;return}
+            if(op==="toggle") return
             if(op==="catalog" || op==="updates" || op==="preview") {
                 go(op);note=db.warning||"";failed=!!note
                 if(op==="preview") packName=db.preview
@@ -129,7 +140,7 @@ ApplicationWindow {
             else if(op==="switch" || op==="asset" || op==="local" || op==="scan") go("home")
             else if(op==="check") {
                 upgradeTag=(db.update||{}).tag||""
-                if(upgradeTag) ask(t("Update launcher","Обновить лаунчер"),"DNL  2.2.0   →   "+upgradeTag,"upgrade")
+                if(upgradeTag) ask(t("Update launcher","Обновить лаунчер"),"DNL  2.3.0   →   "+upgradeTag,"upgrade")
                 else note=t("DNL is up to date.","Установлена последняя версия DNL.")
             } else if(op==="removeMod") {
                 note=t("Mod deleted.","Мод удалён.")
@@ -148,6 +159,8 @@ ApplicationWindow {
         property bool danger:false
         implicitHeight:36;implicitWidth:Math.max(34,contentItem.implicitWidth+24)
         opacity:enabled?1:0.43
+        scale:down?0.965:1
+        Behavior on scale {NumberAnimation {duration:95;easing.type:Easing.OutCubic}}
         contentItem: Txt {
             text:b.text;horizontalAlignment:Text.AlignHCenter;font.weight:Font.DemiBold
             color:b.primary?"#09271f":b.danger?"#ff9997":b.flatStyle?mint:"#e0e9f4"
@@ -175,10 +188,13 @@ ApplicationWindow {
             Txt {text:n.symbol;color:n.selected?mint:muted;font.family:"Segoe MDL2 Assets";font.pixelSize:17;Layout.leftMargin:9}
             Txt {text:n.text;color:n.selected?mint:"#c1cfdf";font.weight:Font.DemiBold;Layout.fillWidth:true}
         }
-        background:Rectangle {radius:9;color:n.selected?"#193530":n.hovered?"#202c39":"transparent"}
+        background:Rectangle {
+            radius:9;color:n.selected?"#193530":n.hovered?"#202c39":"transparent"
+            Behavior on color {ColorAnimation {duration:160}}
+        }
     }
     RowLayout {
-        anchors.fill:parent;spacing:0;enabled:!backend.busy
+        anchors.fill:parent;spacing:0;enabled:!backend.busy || toggling
         Rectangle {
             Layout.preferredWidth:compact?190:222;Layout.fillHeight:true;color:"#101a26"
             ColumnLayout {
@@ -187,7 +203,10 @@ ApplicationWindow {
                     Layout.topMargin:6;Layout.bottomMargin:win.height<630?6:20;Layout.leftMargin:7;spacing:4
                     RowLayout {
                         spacing:10
-                    Image {source:"qrc:/ascent.svg";sourceSize.width:132;sourceSize.height:132;mipmap:true;Layout.preferredWidth:46;Layout.preferredHeight:46}
+                        Image {
+                            source:"qrc:/monument.svg";sourceSize.width:288;sourceSize.height:288;mipmap:true
+                            Layout.preferredWidth:compact || win.height<630?58:72;Layout.preferredHeight:Layout.preferredWidth
+                        }
                         Txt {text:"DNL";font.pixelSize:35;font.weight:Font.Black;font.italic:true;font.letterSpacing:2}
                     }
                     Txt {text:"DunluN's Mod Launcher";color:mint;font.pixelSize:compact?12:13;font.weight:Font.DemiBold}
@@ -205,14 +224,21 @@ ApplicationWindow {
                     Btn {text:"РУС";primary:ru;Layout.fillWidth:true;onClicked:{ru=true;backend.language(true,false)}}
                 }
                 Rectangle {Layout.topMargin:9;Layout.bottomMargin:4;Layout.fillWidth:true;implicitHeight:1;color:edge}
-                Caption {text:"DNL   /   v2.2.0";Layout.alignment:Qt.AlignHCenter;Layout.bottomMargin:3}
+                Caption {text:"DNL   /   v2.3.0";Layout.alignment:Qt.AlignHCenter;Layout.bottomMargin:3}
                 Btn {text:upgradeTag?t("Update to ","Обновить до ")+upgradeTag:t("Update launcher","Обновить лаунчер")
                     primary:!!upgradeTag;Layout.fillWidth:true;onClicked:send("check")
                     ToolTip.visible:hovered;ToolTip.text:t("Check for DNL updates","Проверить обновления DNL")}
             }
         }
         ColumnLayout {
+            id:workspace
             Layout.fillWidth:true;Layout.fillHeight:true;Layout.margins:compact?16:26;spacing:14
+            transform:Translate {id:slide}
+            ParallelAnimation {
+                id:pageIn
+                NumberAnimation {target:workspace;property:"opacity";from:0.45;to:1;duration:175}
+                NumberAnimation {target:slide;property:"x";from:14;to:0;duration:210;easing.type:Easing.OutCubic}
+            }
             RowLayout {
                 spacing:12
                 Txt {text:"\ue8b7";font.family:"Segoe MDL2 Assets";color:mint;font.pixelSize:17}
@@ -289,34 +315,55 @@ ApplicationWindow {
             }
             Item {
                 visible:page==="home";Layout.fillHeight:true;Layout.fillWidth:true
-                GridView {
+                NumberAnimation {id:layoutIn;target:grid;property:"opacity";from:0.55;to:1;duration:180}
+                ListView {
                     id:grid;anchors.fill:parent;clip:true;boundsBehavior:Flickable.StopAtBounds
-                    cellWidth:Math.floor((width-8)/(viewMode===0?Math.max(1,Math.floor(width/345)):1))
-                    cellHeight:viewMode===0?72:66
-                    model:(db.mods||[]).filter(m=>m.name.toLowerCase().includes(query))
+                    readonly property int columns:viewMode===0?Math.max(1,Math.floor(width/345)):1
+                    readonly property var matches:(db.mods||[]).filter(m=>m.name.toLowerCase().includes(query))
+                    // Count-based models retain their delegates when a switch changes.
+                    model:Math.ceil(matches.length/columns)
+                    spacing:8
                     ScrollBar.vertical:ScrollBar {}
-                    delegate:Card {
-                        required property var modelData
-                        width:grid.cellWidth-8;height:grid.cellHeight-8
+                    delegate:RowLayout {
+                      id:line
+                      required property int index
+                      readonly property int first:index*grid.columns
+                      spacing:8
+                      Repeater {
+                       model:Math.max(0,Math.min(grid.columns,grid.matches.length-line.first))
+                       delegate:Card {
+                        required property int index
+                        readonly property var modelData:grid.matches[line.first+index] || {name:"",version:"",packs:[],on:false}
+                        objectName:"plugin:"+modelData.name
+                        Layout.preferredWidth:Math.floor((grid.width-8)/grid.columns)-8
+                        Layout.fillHeight:true
+                        implicitHeight:Math.max(viewMode===0?64:58,info.implicitHeight+18)
                         color:tap.containsMouse?"#202e3a":panel
+                        Behavior on color {ColorAnimation {duration:125}}
                         MouseArea {id:tap;anchors.fill:parent;anchors.rightMargin:48;hoverEnabled:true;cursorShape:Qt.PointingHandCursor;enabled:!!db.ready
                             onClicked:toggle(modelData);ToolTip.visible:containsMouse;ToolTip.delay:650;ToolTip.text:modelData.name+"  "+modelData.version+"\n"+linked(modelData)}
                         RowLayout {
                             anchors.fill:parent;anchors.leftMargin:13;anchors.rightMargin:9;spacing:10
-                            Rectangle {width:4;height:28;radius:3;color:modelData.on?mint:"#42505e"}
+                            Rectangle {implicitWidth:4;implicitHeight:28;radius:3;color:modelData.on?mint:"#42505e"
+                                Behavior on color {ColorAnimation {duration:190}}}
                             ColumnLayout {
-                                Layout.fillWidth:true;Layout.minimumWidth:0;spacing:2
+                                id:info;Layout.fillWidth:true;Layout.minimumWidth:0;spacing:2
                                 RowLayout {
                                     Layout.fillWidth:true;spacing:7
-                                    Txt {text:modelData.name;Layout.minimumWidth:0;Layout.maximumWidth:implicitWidth;Layout.fillWidth:true;font.weight:Font.DemiBold;font.pixelSize:15}
-                                    Txt {text:modelData.version;visible:!!text;color:"#95dacf";font.pixelSize:12;Layout.minimumWidth:implicitWidth}
+                                    Txt {text:modelData.name;elide:Text.ElideNone;wrapMode:Text.Wrap;Layout.minimumWidth:0;Layout.maximumWidth:Math.ceil(implicitWidth)+2;Layout.preferredWidth:Layout.maximumWidth;Layout.fillWidth:true;font.weight:Font.DemiBold;font.pixelSize:15}
+                                    Txt {text:modelData.version;visible:!!text;color:"#95dacf";font.pixelSize:12;Layout.minimumWidth:Math.min(96,implicitWidth);Layout.maximumWidth:96}
                                     Item {Layout.fillWidth:true;Layout.preferredWidth:0}
                                 }
                                 Txt {text:linked(modelData);Layout.fillWidth:true;Layout.minimumWidth:0;color:muted;font.pixelSize:12}
                             }
                             Rectangle {
-                                width:38;height:22;radius:11;color:modelData.on?mint:"#394859"
-                                Rectangle {x:modelData.on?18:4;y:4;width:14;height:14;radius:7;color:modelData.on?"#11382e":"#c3d1db";Behavior on x {NumberAnimation{duration:130}}}
+                                implicitWidth:38;implicitHeight:22;radius:11;color:modelData.on?mint:"#394859"
+                                Behavior on color {ColorAnimation {duration:180}}
+                                Rectangle {
+                                    x:modelData.on?18:4;y:4;width:14;height:14;radius:7;color:modelData.on?"#11382e":"#c3d1db"
+                                    Behavior on x {NumberAnimation {duration:210;easing.type:Easing.OutCubic}}
+                                    Behavior on color {ColorAnimation {duration:160}}
+                                }
                             }
                             Btn {
                                 id:bin;implicitWidth:32;implicitHeight:32;flatStyle:true
@@ -326,6 +373,8 @@ ApplicationWindow {
                                 onClicked:deleteMod(modelData)
                             }
                         }
+                       }
+                      }
                     }
                 }
                 Txt {anchors.centerIn:parent;visible:grid.count===0;color:muted;width:parent.width;horizontalAlignment:Text.AlignHCenter;wrapMode:Text.Wrap
@@ -387,7 +436,7 @@ ApplicationWindow {
                         id:body;x:15;y:13;width:parent.width-30;spacing:6
                         RowLayout {
                             Layout.fillWidth:true
-                            Txt {text:(row.active?"●   ":"")+label(row.m.name);font.pixelSize:16;font.bold:true;Layout.fillWidth:true;color:row.active?mint:"#eaf2fa"}
+                            Txt {text:(row.active?"●   ":"")+(list.packs?label(row.m.name):row.m.name);elide:Text.ElideNone;wrapMode:Text.Wrap;Layout.minimumWidth:0;font.pixelSize:16;font.bold:true;Layout.fillWidth:true;color:row.active?mint:"#eaf2fa"}
                             Txt {visible:!!row.m.version;color:mint;text:(page!=="preview" && row.m.installed && row.m.status==="update"?row.m.installed+"  →  ":"")+(row.m.version||"")}
                             Btn {visible:!!row.m.source;text:"GitHub  ↗";flatStyle:true;implicitHeight:28;onClicked:Qt.openUrlExternally(row.m.source)}
                             Btn {visible:page==="assets";text:t("Import","Импорт");onClicked:ask(text,row.m.url,"asset",index)}
@@ -399,7 +448,7 @@ ApplicationWindow {
                             Btn {visible:page==="catalog" && row.m.status==="setup";text:"FSR";onClicked:setup("FSR")}
                             Btn {visible:page==="catalog" && row.m.status==="setup";text:"DLSS + FSR";onClicked:setup("DLSS")}
                         }
-                        Txt {visible:page!=="assets";Layout.fillWidth:true;wrapMode:Text.Wrap;color:muted
+                        Txt {visible:page!=="assets";Layout.fillWidth:true;wrapMode:Text.Wrap;elide:Text.ElideNone;color:muted
                             text:list.packs?(row.m.mods||t("Empty pack","Пустая сборка")):((ru?row.m.ru:row.m.description)||"")+
                             (row.m.requires && row.m.requires.length?t("   •   Requires: ","   •   Требуется: ")+row.m.requires.join(", "):"")}
                         Txt {visible:page==="preview";Layout.fillWidth:true;font.pixelSize:12;color:"#84b4c3";text:(row.m.source||"").replace("https://github.com/","")+"   /   "+(row.m.asset||"")}
@@ -432,6 +481,7 @@ ApplicationWindow {
             Txt {Layout.fillWidth:true;visible:!!note && !backend.busy;text:message(note);color:failed?"#ffac98":mint;wrapMode:Text.Wrap;maximumLineCount:3}
         }
     }
+    MouseArea {anchors.fill:parent;visible:toggling;acceptedButtons:Qt.AllButtons}
     component Meter: Rectangle {
         id:bar
         property real fraction:0
@@ -453,7 +503,7 @@ ApplicationWindow {
     }
     Rectangle {
         id:overlay
-        anchors.fill:parent;visible:backend.busy || (testing && previewTransfer);color:"#b5090f15"
+        anchors.fill:parent;visible:(backend.busy && !toggling) || (testing && previewTransfer);color:"#b5090f15"
         readonly property var job:win.transfer
         readonly property bool known:job.total>0
         readonly property real fraction:known?Math.min(1,job.received/job.total):0
@@ -511,7 +561,7 @@ ApplicationWindow {
         contentItem:ColumnLayout {
             spacing:16
             Txt {text:prompt.heading;font.bold:true;font.pixelSize:20;Layout.fillWidth:true}
-            Txt {text:prompt.body;Layout.fillWidth:true;wrapMode:Text.Wrap;color:muted}
+            Txt {text:prompt.body;Layout.fillWidth:true;wrapMode:Text.Wrap;elide:Text.ElideNone;color:muted}
             Field {id:entry;visible:prompt.edit;Layout.fillWidth:true}
             RowLayout {
                 Item {Layout.fillWidth:true}

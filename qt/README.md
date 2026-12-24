@@ -1,4 +1,4 @@
-# DNL 2.2 • DunluN's Mod Launcher
+# DNL 2.3 • DunluN's Mod Launcher
 
 Windows x64. The Qt Quick interface uses a native C++17 backend. [Download DNL](https://github.com/dunlun/NO-ModInstaller/releases/latest/download/DNL-Setup.exe). Choose a writable installation folder or accept `%LOCALAPPDATA%\Programs\DNL`. Upgrades reuse the installed location. Start **DNL** from the Start menu or run `DNL.exe` from its installed directory. Keep the Qt DLLs and `qml` directory together. Run `Uninstall.exe` there to remove the launcher.
 

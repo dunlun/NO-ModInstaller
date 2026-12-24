@@ -4,6 +4,7 @@
 #include <QQmlContext>
 #include <QQuickWindow>
 #include <QQuickItem>
+#include <QQmlExpression>
 #include <QQuickStyle>
 #include <QGuiApplication>
 #include <QDesktopServices>
@@ -159,7 +160,7 @@ class Controller: public QObject {
     Q_OBJECT
     Q_PROPERTY(QVariantMap data READ data NOTIFY changed)
     Q_PROPERTY(QString path READ path NOTIFY changed)
-    Q_PROPERTY(bool busy READ busy NOTIFY changed)
+    Q_PROPERTY(bool busy READ busy NOTIFY busyChanged)
     Engine engine;
     Object snapshot;
     bool running=false;
@@ -205,13 +206,14 @@ public:
     Q_INVOKABLE void run(QString op,QString arg,QString value) {
         if(running) return;
         if(op=="folder") {engine.path=arg;snapshot={};op="scan";}
-        running=true;emit progress("","",0,-1,1,1);emit changed();
+        running=true;emit progress("","",0,-1,1,1);emit busyChanged();
         struct Result {Engine e;Object state;QString error;};
         auto watcher=new QFutureWatcher<Result>(this);
         connect(watcher,&QFutureWatcher<Result>::finished,this,[this,watcher,op]{
             auto r=watcher->result();watcher->deleteLater();
             engine=r.e;snapshot=r.state;running=false;
             if(!test && snapshot["valid"].toBool()) prefs.setValue("QtFolder",engine.path);
+            emit busyChanged();
             emit changed();
             if(!engine.installer.isEmpty()) {
                 if(QProcess::startDetached(engine.installer,{})) QCoreApplication::quit();
@@ -234,6 +236,7 @@ public:
         }));
     }
 signals:
+    void busyChanged();
     void progress(QString phase,QString file,qint64 received,qint64 total,int index,int count);
     void available(QString tag);
     void changed();
@@ -271,8 +274,9 @@ int main(int argc,char **argv) {
             auto flight=window->findChild<QQuickItem*>("flight");
             auto dir=QDir::tempPath()+"/opencode/ifrit/";
             if(!flight || !QDir().mkpath(dir)){QCoreApplication::exit(10);return;}
-            for(int i=0;i<140;i++) {
-                flight->setProperty("phase",i/140.0);
+            for(int i=0;i<280;i++) {
+                flight->setProperty("route",i/70);
+                flight->setProperty("phase",(i%70)/70.0);
                 auto frame=window->grabWindow();
                 auto scale=frame.devicePixelRatio();
                 auto crop=QRectF(flight->mapToScene(QPointF())*scale,flight->size()*scale).toRect();
@@ -285,9 +289,25 @@ int main(int argc,char **argv) {
         QTimer::singleShot(800,[window,&bridge]{
             if(bridge.busy() || !bridge.data()["ready"].toBool()) {logLine("Async scan failed");QCoreApplication::exit(4);return;}
             window->grabWindow().save(QDir::tempPath()+"/opencode/no-qt.png");
+            auto expr=new QQmlExpression(qmlContext(window),window,"grid.itemAtIndex(0).children[0]",window);
+            QPointer<QObject> before=expr->evaluate().value<QObject*>();
+            auto flip=[window]{
+                QQmlExpression toggle(qmlContext(window),window,"send('toggle','Input Device Lock'); !overlay.visible && toggling");
+                return toggle.evaluate().toBool();
+            };
+            if(!before || !flip()){logLine("Toggle overlay failed");QCoreApplication::exit(12);return;}
+            QTimer::singleShot(350,[window,expr,before,flip,&bridge]{
+                if(bridge.busy() || !before || before!=expr->evaluate().value<QObject*>() || !flip()){
+                    logLine("Toggle delegate retention failed");QCoreApplication::exit(13);return;
+                }
+                logLine("Toggle retained plugin cards without overlay");
+            });
+        });
+        QTimer::singleShot(1550,[window,&bridge]{
+            if(bridge.busy() || window->property("failed").toBool()){logLine("Toggle failed");QCoreApplication::exit(14);return;}
             window->setProperty("page","preview");
         });
-        QTimer::singleShot(1450,[window]{
+        QTimer::singleShot(1980,[window]{
             window->grabWindow().save(QDir::tempPath()+"/opencode/no-qt-preview.png");
             window->resize(860,590);window->setProperty("ru",true);window->setProperty("page","packs");
         });
@@ -311,10 +331,21 @@ int main(int argc,char **argv) {
             auto flight=window->findChild<QQuickItem*>("flight");
             auto jet=window->findChild<QQuickItem*>("ifrit");
             if(!flight || !jet || flight->width()<window->width()-320) {logLine("Flight width failed");QCoreApplication::exit(5);return;}
-            flight->setProperty("phase",0.0);
-            if(jet->x()+jet->width()>1){logLine("Left edge failed");QCoreApplication::exit(5);return;}
-            flight->setProperty("phase",1.0);
-            if(jet->x()<flight->width()){logLine("Right edge failed");QCoreApplication::exit(5);return;}
+            for(int route=0;route<4;route++) {
+                flight->setProperty("route",route);
+                flight->setProperty("phase",0.0);
+                auto start=jet->position();
+                flight->setProperty("phase",0.5);
+                auto mid=jet->position();
+                flight->setProperty("phase",1.0);
+                auto end=jet->position();
+                if(qMin(start.x(),end.x())+jet->width()>1 || qMax(start.x(),end.x())<flight->width()
+                    || (start.x()>end.x())!=bool(route%2) || QLineF(mid,(start+end)/2).length()>0.1
+                    || (qAbs(start.y()-end.y())>1)!=(route>=2)) {
+                    logLine("Flight route failed");QCoreApplication::exit(5);return;
+                }
+            }
+            flight->setProperty("route",0);
             flight->setProperty("phase",0.1);
             window->grabWindow().save(QDir::tempPath()+"/opencode/dnl-wide.png");
             logLine("Full-width Ifrit path passed: "+QString::number(flight->width()));
@@ -337,6 +368,14 @@ int main(int argc,char **argv) {
         });
         QTimer::singleShot(4900,[window]{
             window->grabWindow().save(QDir::tempPath()+"/opencode/dnl-delete.png");
+            QQmlExpression fixture(qmlContext(window),window,
+                "prompt.close();viewMode=0;db=Object.assign({},db,{mods:[{name:'Very long plugin name with a VeryLongUnbrokenPluginIdentifierThatMustRemainVisible123456789',version:'1.2.3',packs:['Training'],on:true}].concat(db.mods)})");
+            fixture.evaluate();
+            if(fixture.hasError()){logLine(fixture.error().toString());QCoreApplication::exit(9);return;}
+            window->resize(1020,760);
+        });
+        QTimer::singleShot(5500,[window]{
+            window->grabWindow().save(QDir::tempPath()+"/opencode/dnl-wrap.png");
             logLine("PASS");QCoreApplication::quit();
         });
     }

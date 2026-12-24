@@ -7,10 +7,20 @@ Item {
     property real phase:0.584
     property bool animate:!testing
     objectName:"flight"
-    readonly property bool moving:visible && Window.window && Window.window.visibility!==Window.Minimized && !backend.busy
-    NumberAnimation on phase {
-        from:0;to:1;duration:Math.max(6500,(flight.width+jet.width*2.35)*7)
-        running:flight.animate && flight.moving;loops:Animation.Infinite
+    property int route:0
+    readonly property bool reverse:route%2===1
+    readonly property real distance:width+jet.width*2.35
+    readonly property real rise:route<2?0:height*0.52
+    SequentialAnimation {
+        running:flight.animate
+        paused:running && (!flight.visible || !flight.Window.window || flight.Window.window.visibility===Window.Minimized)
+        loops:Animation.Infinite
+        NumberAnimation {
+            target:flight;property:"phase";from:0;to:1
+            duration:Math.max(3250,flight.distance*3.5)
+        }
+        PauseAnimation {duration:15000}
+        ScriptAction {script:flight.route=(flight.route+1)%4}
     }
     Canvas {
         anchors.fill:parent
@@ -29,11 +39,12 @@ Item {
     Item {
         id:jet
         objectName:"ifrit"
-        width:height*216/164;height:flight.height*0.84
+        width:height*216/164;height:flight.height*(flight.route<2?0.84:0.62)
         // Begin with the nose outside the left edge, end after both trails exit.
-        x:-width+(flight.width+width*2.35)*flight.phase
-        y:(flight.height-height)/2+flight.height*0.059*Math.sin(flight.phase*Math.PI*2)
-        rotation:-5+4*Math.cos(flight.phase*Math.PI*2)
+        readonly property real forwardX:-width+flight.distance*flight.phase
+        x:flight.reverse?flight.width-width-forwardX:forwardX
+        y:(flight.height-height)/2+flight.rise*(0.5-flight.phase)*(flight.reverse?-1:1)
+        rotation:(flight.reverse?180:0)-Math.atan2(flight.rise,flight.distance)*180/Math.PI
         Repeater {
             model:[-1,1]
             delegate:Item {

@@ -17,7 +17,7 @@ using System;
 using System.IO;
 using System.Reflection;
 using System.Threading;
-[assembly:AssemblyVersion("2.2.0.0")]
+[assembly:AssemblyVersion("2.3.0.0")]
 class Test {
     [STAThread] static void Main() {
         string dir=Directory.GetCurrentDirectory();
@@ -29,7 +29,7 @@ class Test {
         Environment.SetEnvironmentVariable("LOCALAPPDATA",dir);
         var type=Assembly.LoadFrom("legacy.exe").GetType("LauncherSwap");
         using(var stream=new MemoryStream(File.ReadAllBytes("next.exe")))
-            type.GetMethod("Start",BindingFlags.NonPublic|BindingFlags.Static).Invoke(null,new object[]{stream,"v2.2.0",dir});
+            type.GetMethod("Start",BindingFlags.NonPublic|BindingFlags.Static).Invoke(null,new object[]{stream,"v2.3.0",dir});
     }
 }
 '@
