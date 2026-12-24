@@ -26,6 +26,13 @@ ApplicationWindow {
     property string packName: ""
     property string exporting: ""
     property string upgradeTag: ""
+    property bool previewTransfer: false
+    property var transfer: ({phase:"",file:"",received:0,total:-1,index:1,count:1})
+    function sizeText(bytes) {
+        const unit=bytes>=1048576?2:bytes>=1024?1:0
+        return (bytes/Math.pow(1024,unit)).toLocaleString(Qt.locale(ru?"ru_RU":"en_US"),"f",unit?1:0)
+            +" "+(ru?["Б","КиБ","МиБ"]:["B","KiB","MiB"])[unit]
+    }
     property bool maximizedBefore: false
     function t(en,rs) {return ru?rs:en}
     function message(msg) {
@@ -95,6 +102,9 @@ ApplicationWindow {
     }
     Connections {
         target: backend
+        function onProgress(phase,file,received,total,index,count) {
+            win.transfer={phase:phase,file:file,received:received,total:total,index:index,count:count}
+        }
         function onAvailable(tag) {upgradeTag=tag}
         function onFinished(op,error) {
             if(error) {failed=true;note=error;return}
@@ -178,7 +188,7 @@ ApplicationWindow {
                     Btn {text:"ENG";primary:!ru;Layout.fillWidth:true;onClicked:{ru=false;backend.language(false,false)}}
                     Btn {text:"РУС";primary:ru;Layout.fillWidth:true;onClicked:{ru=true;backend.language(true,false)}}
                 }
-                Btn {text:upgradeTag?"↑  "+upgradeTag:"Qt 6   /   2.0   ↻";flatStyle:true;Layout.fillWidth:true;enabled:!!db.valid;onClicked:send("check")
+                Btn {text:upgradeTag?"↑  "+upgradeTag:"Qt 6   /   2.0.1   ↻";flatStyle:true;Layout.fillWidth:true;enabled:!!db.valid;onClicked:send("check")
                     ToolTip.visible:hovered;ToolTip.text:t("Check for launcher updates","Проверить обновления лаунчера")}
             }
         }
@@ -368,11 +378,72 @@ ApplicationWindow {
             Txt {Layout.fillWidth:true;visible:!!note && !backend.busy;text:message(note);color:failed?"#ffac98":mint;wrapMode:Text.Wrap;maximumLineCount:3}
         }
     }
+    component Meter: Rectangle {
+        id:bar
+        property real fraction:0
+        property bool unknown:false
+        property color tint:mint
+        Layout.fillWidth:true;implicitHeight:9;radius:height/2;color:"#2b3b4b";clip:true
+        Rectangle {
+            width:parent.width*(bar.unknown?0.27:Math.min(1,Math.max(0,bar.fraction)))
+            height:parent.height;radius:parent.radius;color:bar.tint
+            x:bar.unknown?sweep.x:0
+        }
+        Item {
+            id:sweep
+            NumberAnimation on x {
+                from:-bar.width*0.27;to:bar.width;duration:1150;loops:Animation.Infinite
+                running:bar.visible && bar.unknown
+            }
+        }
+    }
     Rectangle {
-        anchors.fill:parent;visible:backend.busy;color:"#99090f15"
-        Column {anchors.centerIn:parent;spacing:12
-            BusyIndicator {anchors.horizontalCenter:parent.horizontalCenter;running:backend.busy}
-            Txt {text:t("Working…","Выполняется…");font.bold:true}
+        id:overlay
+        anchors.fill:parent;visible:backend.busy || (testing && previewTransfer);color:"#b5090f15"
+        readonly property var job:win.transfer
+        readonly property bool known:job.total>0
+        readonly property real fraction:known?Math.min(1,job.received/job.total):0
+        readonly property bool checking:job.phase==="check"
+        readonly property int completed:job.index-(job.phase==="verified"?0:1)
+        BusyIndicator {anchors.centerIn:parent;running:visible;visible:overlay.job.phase===""}
+        Card {
+            visible:overlay.job.phase!==""
+            anchors.centerIn:parent;width:Math.min(490,parent.width-48);height:details.implicitHeight+48
+            ColumnLayout {
+                id:details;x:24;y:24;width:parent.width-48;spacing:11
+                RowLayout {
+                    Txt {
+                        Layout.fillWidth:true;font.pixelSize:19;font.bold:true
+                        text:({download:t("Downloading","Загрузка"),cache:t("Checking cache","Проверка кэша"),
+                            verify:t("Verifying SHA-256","Проверка SHA-256"),verified:t("File verified","Файл проверен"),
+                            check:t("Checking releases","Проверка релизов"),install:t("Installing","Установка")})[overlay.job.phase]||""
+                    }
+                    Txt {color:mint;font.pixelSize:18;font.bold:true;text:overlay.known?Math.floor(overlay.fraction*100)+"%":""}
+                }
+                Txt {
+                    Layout.fillWidth:true;color:muted;elide:Text.ElideMiddle
+                    text:overlay.job.file;visible:!!text
+                }
+                Meter {unknown:!overlay.known;fraction:overlay.fraction}
+                RowLayout {
+                    visible:overlay.known || overlay.job.phase==="download" || overlay.job.count>1
+                    Txt {
+                        Layout.fillWidth:true;color:muted;font.pixelSize:13
+                        text:overlay.checking?overlay.job.received+" / "+overlay.job.total:
+                            sizeText(overlay.job.received)+(overlay.known?" / "+sizeText(overlay.job.total):"")
+                    }
+                    Txt {
+                        visible:overlay.job.count>1;color:muted;font.pixelSize:13
+                        text:t("File ","Файл ")+overlay.job.index+" / "+overlay.job.count
+                    }
+                }
+                RowLayout {
+                    visible:overlay.job.count>1;Layout.topMargin:8
+                    Txt {Layout.fillWidth:true;text:t("Verified files","Проверено файлов");font.weight:Font.DemiBold}
+                    Txt {color:"#92c4ff";text:overlay.completed+" / "+overlay.job.count}
+                }
+                Meter {visible:overlay.job.count>1;implicitHeight:6;tint:"#92c4ff";fraction:overlay.completed/overlay.job.count}
+            }
         }
     }
     FolderDialog {id:folder;onAccepted:send("folder",backend.local(selectedFolder))}

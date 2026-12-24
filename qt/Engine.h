@@ -2,6 +2,9 @@
 #include "Store.h"
 
 struct Engine {
+    using Progress=std::function<void(QString,QString,qint64,qint64,int,int)>;
+    Progress progress=[](QString,QString,qint64,qint64,int,int){};
+    QByteArray download(QString url,QString digest,int index=1,int count=1);
     QString path,warning,previewName,repo,installer;
     QStringList preview;
     QMap<QString,fs::Object> catalog;

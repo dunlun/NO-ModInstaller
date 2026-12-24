@@ -64,7 +64,18 @@ static void tests(Engine &e,QString root) {
     auto singleKey=s.packs(true).first().toObject()["key"].toString();
     e.loadPack({});
     require(e.preview.size()==9,"Preview");
+    int verified=0;
+    auto oldProgress=e.progress;
+    e.progress=[&](QString phase,QString file,qint64 received,qint64 total,int index,int count){
+        if(phase=="verified") {
+            require(!file.isEmpty() && received==total && total>0 && index==verified+1 && count==9,"Pack progress");
+            ++verified;
+        }
+    };
     e.run("pack","dunlun");
+    e.progress=oldProgress;
+    require(verified==9,"Missing verified files");
+    logLine("Progress: 9/9 pack files verified");
     require(s.contents("dunlun").size()==9 && s.contents(s.active).isEmpty(),"Pack isolation");
     s.activate("dunlun");
     for(auto row:e.rows(s)) {
@@ -99,6 +110,21 @@ static void tests(Engine &e,QString root) {
     move(s.library+"/Training/plugins",s.live+"/plugins");
     Store recovered(root);
     require(recovered.active==active && !QFile::exists(s.library+"/switch.txt") && !QFile::exists(previous),"Switch recovery");
+    if(qEnvironmentVariableIsSet("NO_QT_TRANSFER_TEST")) {
+        auto original=qgetenv("LOCALAPPDATA");
+        auto restore=qScopeGuard([&]{qputenv("LOCALAPPDATA",original);});
+        qputenv("LOCALAPPDATA",root.toLocal8Bit());
+        Engine fresh;
+        int samples=0;bool complete=false;
+        fresh.progress=[&](QString phase,QString,qint64 bytes,qint64 total,int,int){
+            if(phase=="download" && bytes>0 && bytes<total) ++samples;
+            if(phase=="verified" && bytes==18079331) complete=true;
+        };
+        fresh.download("https://github.com/dunlun/NO-ModInstaller/releases/download/v2.0.0/NO-ModInstaller-Qt-Setup.exe",
+                       "eaa61dc0178d24a2ede7e3d88c3565fbfb42e20666a58c7c131eecb90c82d4d7");
+        require(complete && samples>0,"Live download progress");
+        logLine("Live installer download: "+QString::number(samples)+" intermediate progress updates, SHA-256 verified");
+    }
     if(qEnvironmentVariableIsSet("NO_QT_LIVE")) {
         Engine live=e;
         live.run("github","croezus/CNO-EVIL");
@@ -160,7 +186,7 @@ public:
     Q_INVOKABLE void run(QString op,QString arg,QString value) {
         if(running) return;
         if(op=="folder") {engine.path=arg;snapshot={};op="scan";}
-        running=true;emit changed();
+        running=true;emit progress("","",0,-1,1,1);emit changed();
         struct Result {Engine e;Object state;QString error;};
         auto watcher=new QFutureWatcher<Result>(this);
         connect(watcher,&QFutureWatcher<Result>::finished,this,[this,watcher,op]{
@@ -175,14 +201,18 @@ public:
             }
             emit finished(op,r.error);
         });
-        watcher->setFuture(QtConcurrent::run([e=engine,op,arg,value]() mutable {
+        watcher->setFuture(QtConcurrent::run([this,e=engine,op,arg,value]() mutable {
             Object state;QString error;
+            e.progress=[this](QString phase,QString file,qint64 received,qint64 total,int index,int count){
+                emit progress(phase,file,received,total,index,count);
+            };
             try {e.run(op,arg,value);} catch(const QString &msg){error=msg;}
             try {Store s(e.path);state=e.state(s);} catch(const QString &msg){error=msg;}
             return Result{e,state,error};
         }));
     }
 signals:
+    void progress(QString phase,QString file,qint64 received,qint64 total,int index,int count);
     void available(QString tag);
     void changed();
     void finished(QString op,QString error);
@@ -224,8 +254,15 @@ int main(int argc,char **argv) {
             window->grabWindow().save(QDir::tempPath()+"/opencode/no-qt-preview.png");
             window->resize(860,590);window->setProperty("ru",true);window->setProperty("page","packs");
         });
-        QTimer::singleShot(2450,[window]{
+        QTimer::singleShot(2450,[window,&bridge]{
             window->grabWindow().save(QDir::tempPath()+"/opencode/no-qt-ru.png");
+            window->setProperty("ru",false);
+            window->setProperty("page","home");
+            window->setProperty("previewTransfer",true);
+            emit bridge.progress("download","AryxWeaponsPack_1.1.4.dll",15852340,26100736,4,9);
+        });
+        QTimer::singleShot(3000,[window]{
+            window->grabWindow().save(QDir::tempPath()+"/opencode/no-qt-progress.png");
             logLine("PASS");QCoreApplication::quit();
         });
     }

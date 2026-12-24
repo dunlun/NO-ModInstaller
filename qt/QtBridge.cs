@@ -4,10 +4,10 @@ using System.IO;
 using System.Reflection;
 using System.Windows.Forms;
 
-[assembly: AssemblyVersion("2.0.0.0")]
+[assembly: AssemblyVersion("2.0.1.0")]
 [assembly: AssemblyTitle("NO-ModInstaller Qt launcher")]
 static class QtBridge {
-    internal const string Version="2.0.0";
+    internal const string Version="2.0.1";
     [STAThread] static int Main(string[] args) {
         if(LauncherSwap.Handle(args)) return 0;
         try {
@@ -15,7 +15,7 @@ static class QtBridge {
                 "Programs","NO-ModInstaller-Qt","NO-ModInstaller-Qt.exe");
             if(File.Exists(app)) {
                 var v=FileVersionInfo.GetVersionInfo(app);
-                if(new Version(v.FileMajorPart,v.FileMinorPart,v.FileBuildPart,v.FilePrivatePart)>=new Version(2,0,0,1)) {
+                if(new Version(v.FileMajorPart,v.FileMinorPart,v.FileBuildPart)>=new Version(Version)) {
                     Process.Start(new ProcessStartInfo(app){UseShellExecute=false}).Dispose();
                     return 0;
                 }

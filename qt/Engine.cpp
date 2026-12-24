@@ -15,12 +15,13 @@ static bool matches(QString s,QString rule) {return QRegularExpression(QRegularE
 static bool newer(QString a,QString b) {
     return QVersionNumber::fromString(a).normalized()>QVersionNumber::fromString(b).normalized();
 }
-static QByteArray get(QString url,int limit) {
+static QByteArray get(QString url,int limit,std::function<void(qint64,qint64)> report={}) {
     QNetworkAccessManager net;
     QNetworkRequest req{QUrl(url)};
     req.setRawHeader("User-Agent","NO-ModInstaller-Qt/2.0");
     req.setTransferTimeout(limit<=4194304?6000:20000);
     auto reply=net.get(req);
+    if(report) QObject::connect(reply,&QNetworkReply::downloadProgress,reply,report);
     reply->setReadBufferSize(1024*1024);
     QEventLoop loop;
     QByteArray data;
@@ -40,14 +41,28 @@ static Object latest(QString repo) {
     require(!r["draft"].toBool() && !r["prerelease"].toBool() && matches(str(r,"tag_name"),"[a-zA-Z0-9_+-][a-zA-Z0-9_.+-]{0,100}"),"Invalid release.");
     return r;
 }
-static QByteArray download(QString url,QString digest) {
+QByteArray Engine::download(QString url,QString digest,int index,int count) {
     require(matches(digest,"[a-f0-9]{64}") && url.startsWith("https://github.com/"),"Invalid release checksum.");
     auto file=QDir::fromNativeSeparators(qEnvironmentVariable("LOCALAPPDATA"))+"/NO-ModInstaller/cache/"+digest+"."+url.section('.',-1);
     auto valid=[&](const QByteArray &b){return QCryptographicHash::hash(b,QCryptographicHash::Sha256).toHex()==digest.toLatin1();};
-    if(QFile::exists(file)) {auto b=read(file);if(valid(b)) return b;}
-    auto data=get(url,512*1024*1024);
+    auto name=url.section('/',-1);
+    if(QFile::exists(file)) {
+        progress("cache",name,0,-1,index,count);
+        auto b=read(file);
+        if(valid(b)) {
+            progress("verified",name,b.size(),b.size(),index,count);
+            return b;
+        }
+    }
+    progress("download",name,0,-1,index,count);
+    auto data=get(url,512*1024*1024,[&](qint64 received,qint64 total){
+        progress("download",name,received,total,index,count);
+    });
+    progress("verify",name,data.size(),data.size(),index,count);
     require(valid(data),"SHA-256 mismatch: "+url);
-    write(file,data);return data;
+    write(file,data);
+    progress("verified",name,data.size(),data.size(),index,count);
+    return data;
 }
 static Array releaseFiles(QString repo,Object release,QString suffix="dll|zip") {
     Array list;
@@ -71,6 +86,7 @@ Engine::Engine() {
 }
 void Engine::refresh() {
     warning.clear();
+    progress("check","GitHub",0,catalog.size(),1,1);
     try {
         auto feed=QJsonDocument::fromJson(get("https://raw.githubusercontent.com/dunlun/NO-ModInstaller/main/catalog.json",524288)).array();
         require(feed.size()==catalog.size(),"Invalid feed.");
@@ -103,7 +119,9 @@ void Engine::refresh() {
             try {return latest(owner);} catch(const QString &) {return Object{};}
         });
     }
+    int checked=0;
     for(auto &m:catalog) try {
+        auto complete=qScopeGuard([&]{progress("check","GitHub",++checked,catalog.size(),1,1);});
         auto repo=str(m,"source").mid(19);
         auto r=jobs[str(m,"name")].result();
         require(!r.isEmpty(),"GitHub unavailable.");
@@ -179,11 +197,12 @@ void Engine::loadPack(QString file) {
 }
 Payload Engine::prepare(QStringList mods,bool weapons) {
     Payload files;
+    int index=0;
     for(auto key:mods) {
         auto m=catalog.value(key);
         bool variant=key==gpd && weapons;
         auto url=str(m,variant?"aryxUrl":"url");
-        auto bytes=download(url,str(m,variant?"aryxSha256":"sha256"));
+        auto bytes=download(url,str(m,variant?"aryxSha256":"sha256"),++index,mods.size());
         auto target=targets.value(key,url.section('/',-1));
         if(url.endsWith(".dll")) files["plugins/"+target]=bytes;
         else {
@@ -198,6 +217,7 @@ Payload Engine::prepare(QStringList mods,bool weapons) {
             }
         }
     }
+    progress("install","",0,-1,1,1);
     return files;
 }
 void Engine::install(Store &s,Payload files) {
@@ -249,13 +269,14 @@ void Engine::loader(Store &s) {
     auto files=unzip(download("https://github.com/BepInEx/BepInEx/releases/download/v5.4.23.6/BepInEx_win_x64_5.4.23.6.zip",
         "6c57a714a892efb4e9e1fef63d608a3391f30ec984031c465404e4ee381a0755"));
     files.remove("changelog.txt");
+    progress("install","BepInEx",0,-1,1,1);
     install(s,files);
 }
 void Engine::checkLauncher() {
     QString project="dunlun/NO-ModInstaller";
     auto r=latest(project);auto tag=str(r,"tag_name");
     update={};
-    if(!matches(tag,"v\\d+\\.\\d+\\.\\d+") || !newer(tag.mid(1),"2.0.0")) return;
+    if(!matches(tag,"v\\d+\\.\\d+\\.\\d+") || !newer(tag.mid(1),"2.0.1")) return;
     for(auto a:releaseFiles(project,r,"exe")) if(str(a.toObject(),"name")=="NO-ModInstaller-Qt-Setup.exe") {
         update=a.toObject();update["tag"]=tag;
     }
@@ -263,10 +284,12 @@ void Engine::checkLauncher() {
 void Engine::run(QString op,QString arg,QString value) {
     Store s(path);
     if(op=="scan") return;
-    if(op=="check") {checkLauncher();return;}
+    if(op=="check") {progress("check","GitHub",0,-1,1,1);checkLauncher();return;}
     if(op=="upgrade" && !update.isEmpty()) {
         auto file=QDir::tempPath()+"/NO-Qt-"+id()+".exe";
-        write(file,download(str(update,"url"),str(update,"sha256")));installer=file;return;
+        auto bytes=download(str(update,"url"),str(update,"sha256"));
+        progress("install","NO-ModInstaller",0,-1,1,1);
+        write(file,bytes);installer=file;return;
     }
     if(op=="loader") {loader(s);return;}
     if(op=="new" || op=="clone") {s.create(arg,op=="clone"?value:"");return;}
@@ -290,12 +313,15 @@ void Engine::run(QString op,QString arg,QString value) {
     if(op=="github") {
         arg.remove(QRegularExpression("^https://github\\.com/")).remove(QRegularExpression("/$"));
         require(matches(arg,"[a-zA-Z0-9_-]+/[a-zA-Z0-9_-][a-zA-Z0-9_.-]*"),"Enter owner/repository.");
+        progress("check",arg,0,-1,1,1);
         auto files=releaseFiles(arg,latest(arg));
         require(!files.isEmpty(),"No verified DLL or ZIP assets.");repo=arg;assets=files;return;
     }
     if(op=="asset") {
         auto a=assets.at(arg.toInt()).toObject();
-        s.importFile(str(a,"name"),download(str(a,"url"),str(a,"sha256")));return;
+        auto bytes=download(str(a,"url"),str(a,"sha256"));
+        progress("install",str(a,"name"),0,-1,1,1);
+        s.importFile(str(a,"name"),bytes);return;
     }
     auto items=s.inventory();
     auto on=[&](QString k){return items.value(k.toCaseFolded()).on;};
@@ -318,6 +344,7 @@ void Engine::run(QString op,QString arg,QString value) {
         require(!path.contains(QRegularExpression("[%\"!\\r\\n]")),"Unsupported game path.");
         auto m=catalog[graphics];
         auto files=unzip(download(str(m,"url"),str(m,"sha256")));
+        progress("install",graphics,0,-1,1,1);
         QTemporaryDir tmp;
         require(tmp.isValid() && files.contains("Setup.cmd"),"Invalid graphics archive.");
         unpack(tmp.path(),files);closed();

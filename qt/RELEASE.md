@@ -1,19 +1,13 @@
-## NO-ModInstaller 2.0 • Qt 6
+## NO-ModInstaller 2.0.1 — Download progress
 
-Close Nuclear Option before upgrading. Windows x64, unsigned build.
+**[Download the Windows x64 installer](https://github.com/dunlun/NO-ModInstaller/releases/download/v2.0.1/NO-ModInstaller-Qt-Setup.exe)** · [Guide](https://github.com/dunlun/NO-ModInstaller#readme)
 
-- **v1.5.0:** Click **Check launcher** beside the version, then **Update launcher to v2.0.0** and confirm. The launcher downloads `NO-ModInstaller.exe`, which includes setup. **Check updates** checks mods only.
-- **Qt preview:** Click the version at bottom left and confirm the update.
-- **New users and older versions:** [Download NO-ModInstaller-Qt-Setup.exe](https://github.com/dunlun/NO-ModInstaller/releases/download/v2.0.0/NO-ModInstaller-Qt-Setup.exe) and run it. You only need one file.
+- Track launcher updates, mods, BepInEx and GitHub imports by filename, bytes received and percentage when the size is known.
+- See how many files have passed SHA-256 verification during modpack downloads and batch updates.
+- Follow release checks, cache checks and installation in English or Russian.
 
-**Both editions use the same game files and modpacks.** Back up `BepInEx` and `NO-ModInstaller-profiles` before testing. In **Modpacks**, clone your current pack and switch to the copy to try changes.
+![Download and verification progress](https://raw.githubusercontent.com/dunlun/NO-ModInstaller/v2.0.1/qt/progress.png)
 
-- Search local plugins, switch profiles and preview the optional dunlun pack.
-- Use **Add mods** for the catalog, GitHub releases or local DLL/ZIP imports.
-- English and Russian UI, resizable window and F11 fullscreen.
+**Already using Qt?** Click the version at the bottom left to update. On v1.5.0, use **Check launcher**. The second release file, `NO-ModInstaller.exe`, is for compatibility with the older updater. New users only need the Qt installer. This build is unsigned.
 
-Tested in temporary game folders with release assets, live GitHub checks and the v1.5.0 update protocol. Gameplay and external graphics setup are unverified. Some technical errors are displayed in English.
-
-**Русский:** закройте игру. В версии 1.5.0 нажмите на номер версии лаунчера и подтвердите обновление до 2.0.0. Для более ранних версий скачайте `NO-ModInstaller-Qt-Setup.exe`. Обе версии используют одни и те же файлы игры и сборки. Сохраните копии `BepInEx` и `NO-ModInstaller-profiles`.
-
-[Screenshots and instructions](https://github.com/dunlun/NO-ModInstaller/tree/v2.0.0/qt)
+**Русский:** нажмите на номер версии лаунчера слева внизу, чтобы обновиться. При загрузке модов и обновлений видны имя файла, объём данных и процент загрузки. Для сборок и пакетных обновлений вторая полоса показывает количество проверенных файлов.
