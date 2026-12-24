@@ -48,6 +48,14 @@ static class Theme {
         g.SmoothingMode=SmoothingMode.AntiAlias; g.TranslateTransform(x,y);
         using(var p=new Pen(color,1.6f){LineJoin=LineJoin.Round,StartCap=LineCap.Round,EndCap=LineCap.Round}) {
             switch(icon) {
+                case "expand":
+                case "collapse":
+                    for(int i=0;i<4;i++) {
+                        int corner=icon=="expand"?1:6, end=7-corner;
+                        g.DrawLines(p,new[]{new Point(corner,end),new Point(corner,corner),new Point(end,corner)});
+                        g.TranslateTransform(18,0); g.RotateTransform(90);
+                    }
+                    break;
                 case "play": g.DrawPolygon(p,new[]{new Point(4,2),new Point(16,9),new Point(4,16)}); break;
                 case "add": g.DrawLine(p,9,2,9,16); g.DrawLine(p,2,9,16,9); break;
                 case "copy": g.DrawRectangle(p,6,6,10,10);g.DrawLines(p,new[]{new Point(3,12),new Point(2,12),new Point(2,2),new Point(12,2),new Point(12,3)});break;

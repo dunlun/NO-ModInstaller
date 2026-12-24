@@ -154,6 +154,8 @@ partial class Profiles {
 // The same grid hosts downloaded, imported and discovered mods.
 sealed class ModGrid : Panel {
     const int Row=32;
+    bool arranging;
+    public int Columns {get;private set;}
     readonly ToolTip tips=new ToolTip();
     public event Action<CheckBox,Profiles.LocalMod> Switch;
     public int Count {get;private set;}
@@ -167,6 +169,29 @@ sealed class ModGrid : Panel {
         if(disposing) tips.Dispose();
         base.Dispose(disposing);
     }
+    protected override void OnSizeChanged(EventArgs e) {
+        base.OnSizeChanged(e);
+        Reflow();
+    }
+    void Reflow() {
+        if(arranging || Width<=0 || Height<=0) return;
+        arranging=true;
+        int first=(-AutoScrollPosition.Y/Row)*Math.Max(1,Columns);
+        SuspendLayout();
+        try {
+            AutoScrollPosition=Point.Empty;
+            int space=Width-SystemInformation.VerticalScrollBarWidth-6;
+            Columns=Math.Max(1,(space+12)/270);
+            int step=(space+12)/Columns;
+            for(int i=0;i<Controls.Count;i++)
+                Controls[i].SetBounds(i%Columns*step,i/Columns*Row,Math.Max(1,step-12),Row);
+        } finally {
+            ResumeLayout(true);
+            PerformLayout();
+            AutoScrollPosition=new Point(0,(first/Columns)*Row);
+            arranging=false;
+        }
+    }
     public void Populate(Profiles profiles,Dictionary<string,Profiles.LocalMod> inventory,Dictionary<string,CheckBox> managed) {
         int scroll=-AutoScrollPosition.Y;
         SuspendLayout();
@@ -176,7 +201,6 @@ sealed class ModGrid : Panel {
             foreach(var item in managed.Values) Controls.Remove(item);
             while(Controls.Count>0) Controls[0].Dispose();
             Count=0;
-            int width=(Width-SystemInformation.VerticalScrollBarWidth-12)/2;
             var names=new SortedSet<string>(managed.Keys,StringComparer.OrdinalIgnoreCase);
             names.UnionWith(inventory.Keys);
             foreach(string name in names) {
@@ -187,12 +211,12 @@ sealed class ModGrid : Panel {
                     toggle=new Toggle{Text=name,Checked=profiles.IsOn(mod),AutoCheck=false,AccessibleName=name};
                     toggle.Click+=delegate {Switch(toggle,mod);};
                 } else toggle.AutoCheck=mod==null;
-                toggle.SetBounds(Count%2*(width+12),Count/2*Row,width,Row);
                 var disk=mod as Profiles.DiskMod;
                 tips.SetToolTip(toggle,disk==null?name:disk.Leaf+"  /  "+Lang.Profile(disk.PackName));
                 Controls.Add(toggle);
                 Count++;
             }
+            Reflow();
         } finally {ResumeLayout(true);}
         AutoScrollPosition=new Point(0,scroll);
     }

@@ -267,7 +267,7 @@ class Pack {
     }
 }
 
-class Launcher : Form {
+partial class Launcher : Form {
     Profiles profiles;
     ComboBox packs=new DarkList();
     TextBox newName=new TextBox{MaxLength=48};
@@ -304,9 +304,9 @@ class Launcher : Form {
         }
         return "";
     }
-    void Add(Control c,string text,int x,int y,int w,int h) {
+    void Add(Control c,string text) {
         if(text!="" && !(c is TextBox) && c!=folder && c!=aryx && c!=blue) c.Tag=text;
-        c.Text=text; c.SetBounds(x,y,w,h); Controls.Add(c);
+        c.Text=text; Controls.Add(c);
     }
     void Translate() {
         bool previous=loading;
@@ -314,6 +314,7 @@ class Launcher : Form {
         try {
             Lang.Russian=language.SelectedIndex==1;
             foreach(Control c in Controls) if(c.Tag is string) c.Text=Lang.Text((string)c.Tag);
+            UpdateScreenButton();
             int mode=graphics.SelectedIndex, index=packs.SelectedIndex;
             graphics.Items.Clear();
             foreach(var item in modes) graphics.Items.Add(Lang.Text(item));
@@ -330,29 +331,12 @@ class Launcher : Form {
             status.Translate(); versions.Translate();
         } finally { loading=previous; }
     }
-    Button ActionButton(string text,int x,int y,int w,EventHandler click,string glyph="",int h=40) {
-        var b=new ModernButton{Glyph=glyph,BackColor=y>=94 && y<580?Theme.Card:Theme.Bg};
-        b.Click+=click; Add(b,text,x,y,w,h); return b;
+    ModernButton ActionButton(string text,EventHandler click,string glyph="",bool card=true) {
+        var b=new ModernButton{Glyph=glyph,BackColor=card?Theme.Card:Theme.Bg};
+        b.Click+=click; Add(b,text); return b;
     }
     Label Caption(float size,Color color,bool bold=false) {
         return new Label{BackColor=Theme.Card,ForeColor=color,Font=new Font(bold?"Segoe UI Semibold":"Segoe UI",size)};
-    }
-    protected override void OnPaint(PaintEventArgs e) {
-        base.OnPaint(e);
-        var g=e.Graphics;
-        Theme.Mark(g,25,18);
-        Theme.Line(g,24,78,972);
-        Theme.Box(g,24,94,628,76,12,Theme.Card,Theme.Edge);
-        Theme.Icon(g,"folder",45,135,Theme.Muted);
-        Theme.Box(g,24,184,628,392,12,Theme.Card,Theme.Edge);
-        foreach(int y in new[]{252,482}) Theme.Line(g,46,y,584);
-        Theme.Box(g,668,94,328,482,12,Theme.Card,Theme.Edge);
-        Theme.Box(g,690,316,284,38,7,Theme.Field,newName.Focused?Theme.Mint:Theme.Edge);
-        using(var b=new SolidBrush(Theme.Mint)) g.FillEllipse(b,692,116,8,8);
-        Theme.Line(g,690,271,284);
-        Theme.Line(g,690,467,284);
-        Theme.Line(g,24,592,972);
-        Theme.Icon(g,"guide",26,621,Theme.Muted);
     }
     static void ClosedGame() {
         if(Process.GetProcessesByName("NuclearOption").Length!=0) throw new IOException("Close Nuclear Option before changing modpacks.");
@@ -491,15 +475,21 @@ class Launcher : Form {
     public Launcher(bool persistLanguage=true) {
         saveLanguage=persistLanguage;
         Text="NO-ModInstaller"; StartPosition=FormStartPosition.CenterScreen;
-        FormBorderStyle=FormBorderStyle.FixedSingle; MaximizeBox=false;
-        Font=new Font("Segoe UI",10); ClientSize=new Size(1020,668);
-        DoubleBuffered=true; Theme.Window(this);
-        Add(new Label{Font=new Font("Segoe UI",17,FontStyle.Bold)},Text,85,11,330,35);
-        Add(new Label{ForeColor=Theme.Muted,Font=new Font("Segoe UI Semibold",8)},"NUCLEAR OPTION    /    WINDOWS  x64",88,46,340,20);
-        ActionButton("Quick guide",730,19,152,delegate {
+        FormBorderStyle=FormBorderStyle.Sizable; MaximizeBox=true;
+        Font=new Font("Segoe UI",10);
+        MinimumSize=SizeFromClientSize(new Size(800,564));
+        var area=Screen.FromPoint(Cursor.Position).WorkingArea;
+        var preferred=SizeFromClientSize(new Size(1020,668));
+        Size=new Size(Math.Min(area.Width,preferred.Width),Math.Min(area.Height,preferred.Height));
+        DoubleBuffered=true; ResizeRedraw=true; Theme.Window(this);
+        Add(titleLabel=new Label{Font=new Font("Segoe UI",17,FontStyle.Bold)},Text);
+        Add(subtitle=new Label{ForeColor=Theme.Muted,Font=new Font("Segoe UI Semibold",8)},"NUCLEAR OPTION    /    WINDOWS  x64");
+        screenButton=ActionButton("",delegate {ToggleFullScreen();},"expand",false);
+        screenButton.Name="fullScreen";
+        helpButton=ActionButton("Quick guide",delegate {
             using(var help=new QuickGuide(false)) help.ShowDialog(this);
-        },"guide");
-        Add(language,"",896,20,100,38);
+        },"guide",false);
+        Add(language,"");
         language.Items.AddRange(new[]{"ENG","RUS"});
         language.SelectedIndex=Lang.Russian?1:0;
         language.SelectedIndexChanged+=delegate {
@@ -508,9 +498,9 @@ class Launcher : Form {
                 catch(Exception e) {status.Error(e.Message);}
         };
         folder.BackColor=Theme.Card; folder.ForeColor=Theme.White;
-        Add(Caption(9,Theme.Muted,true),"GAME FOLDER",43,106,450,21);
-        Add(folder,Detect(),70,132,442,22);
-        ActionButton("Browse",526,112,106,async delegate {
+        Add(folderLabel=Caption(9,Theme.Muted,true),"GAME FOLDER");
+        Add(folder,Detect());
+        browseButton=ActionButton("Browse",async delegate {
             using(var dialog=new FolderBrowserDialog{SelectedPath=folder.Text,ShowNewFolderButton=false,Description=Lang.Text("Select the Nuclear Option game folder.")})
                 if(dialog.ShowDialog()==DialogResult.OK) {
                     folder.Text=dialog.SelectedPath;
@@ -518,20 +508,21 @@ class Launcher : Form {
                     catch(Exception e) {status.Error(e.Message); install.Enabled=false;}
                 }
         });
-        Add(Caption(9,Theme.Mint,true),"ACTIVE MODPACK",707,110,265,23);
+        Add(activeLabel=Caption(9,Theme.Mint,true),"ACTIVE MODPACK");
         active.Name="activeProfile"; active.Font=new Font("Segoe UI Semibold",14); active.BackColor=Theme.Card;
-        Add(active,"",687,134,288,33);
-        Add(packs,"",690,172,284,38);
+        Add(active,"");
+        Add(packs,"");
         packs.FormattingEnabled=true;
         packs.Format+=delegate(object sender,ListControlConvertEventArgs e) {e.Value=Lang.Profile((string)e.ListItem);};
-        ((ModernButton)ActionButton("Switch modpack",689,217,286,async delegate { await Activate(false,false); },"switch")).Fill=Theme.Tint;
-        Add(Caption(9,Theme.Muted,true),"NEW MODPACK NAME",687,286,286,23);
+        switchButton=ActionButton("Switch modpack",async delegate { await Activate(false,false); },"switch");
+        switchButton.Fill=Theme.Tint;
+        Add(nameLabel=Caption(9,Theme.Muted,true),"NEW MODPACK NAME");
         newName.BackColor=Theme.Field; newName.ForeColor=Theme.White; newName.BorderStyle=BorderStyle.None;
         newName.Enter+=delegate {Invalidate();}; newName.Leave+=delegate {Invalidate();};
-        Add(newName,"",701,325,262,24);
-        ActionButton("Start empty",689,363,139,async delegate { await Activate(true,false); },"add");
-        ActionButton("Clone active",836,363,139,async delegate { await Activate(true,true); },"copy");
-        Add(Caption(9,Theme.Muted),"New packs activate immediately. Plugins and settings switch together.",688,412,287,51);
+        Add(newName,"");
+        emptyButton=ActionButton("Start empty",async delegate { await Activate(true,false); },"add");
+        cloneButton=ActionButton("Clone active",async delegate { await Activate(true,true); },"copy");
+        Add(packNote=Caption(9,Theme.Muted),"New packs activate immediately. Plugins and settings switch together.");
         AllowDrop=true;
         DragEnter+=delegate(object sender,DragEventArgs e) {
             if(!busy && e.Data.GetDataPresent(DataFormats.FileDrop)) e.Effect=DragDropEffects.Copy;
@@ -539,17 +530,17 @@ class Launcher : Form {
         DragDrop+=delegate(object sender,DragEventArgs e) {
             if(!busy) LocalFiles(true,(string[])e.Data.GetData(DataFormats.FileDrop));
         };
-        ActionButton("Open active plugins",689,484,286,delegate {LocalFiles(false);},"folder",42);
-        Add(Caption(9,Theme.Muted),"Only add mods you trust.",688,536,287,26);
-        Add(modTitle,"",43,194,269,31);
+        pluginsButton=ActionButton("Open active plugins",delegate {LocalFiles(false);},"folder");
+        Add(trustNote=Caption(9,Theme.Muted),"Only add mods you trust.");
+        Add(modTitle,"");
         versions.ForeColor=Theme.Muted; versions.BackColor=Theme.Card; versions.Font=new Font("Segoe UI",9);
-        Add(versions,"",44,225,269,23);
-        ActionButton("Check updates",316,197,164,async delegate {
+        Add(versions,"");
+        updatesButton=ActionButton("Check updates",async delegate {
             if(profiles==null) return;
             try {RefreshLocalMods(); Pack.ResetChecks(); await Run(false);}
             catch(Exception e) {status.Error(e.Message);}
-        },"refresh",42);
-        var addMods=(ModernButton)ActionButton("Add mods",488,197,144,delegate {LocalFiles(true);},"add",42);
+        },"refresh");
+        addMods=ActionButton("Add mods",delegate {LocalFiles(true);},"add");
         addMods.Fill=Theme.Mint;
         managed.Add("CNO-EVIL",evil); managed.Add("Aryx Weapons Pack",aryx);
         managed.Add("NO-GPD",gpd); managed.Add("Blueprinter",blue); managed.Add("CNO-Extensions",displays);
@@ -564,17 +555,17 @@ class Launcher : Form {
         }
         evil.Text="CNO-EVIL   /   1.1.9";
         localMods.Switch+=ToggleLocal;
-        Add(localMods,"",44,255,588,224);
-        Add(Caption(10.5f,Theme.White,true),"Graphics setup",43,498,190,26);
-        Add(graphics,"",242,491,388,38);
-        Add(Caption(9.5f,Theme.Muted),"Local mods switch immediately. Use Install selected for downloads.",44,534,585,39);
+        Add(localMods,"");
+        Add(graphicsLabel=Caption(10.5f,Theme.White,true),"Graphics setup");
+        Add(graphics,"");
+        Add(installNote=Caption(9.5f,Theme.Muted),"Local mods switch immediately. Use Install selected for downloads.");
         status.TextAlign=ContentAlignment.MiddleLeft; status.ForeColor=Theme.Muted;status.Font=new Font("Segoe UI",9.5f);
-        Add(status,"",54,597,515,65);
-        install=ActionButton("Install selected",775,606,222,async delegate { await Run(true); },"install",48);
+        Add(status,"");
+        install=ActionButton("Install selected",async delegate { await Run(true); },"install",false);
         ((ModernButton)install).Fill=Theme.Mint;
-        ActionButton("Play via Steam",586,606,177,delegate {
+        playButton=ActionButton("Play via Steam",delegate {
             try { Process.Start("steam://run/2168680"); } catch(Exception e) { status.Error(e.Message); }
-        },"play",48);
+        },"play",false);
         evil.CheckedChanged+=async delegate {
             if(loading) return;
             loading=true; Dependencies(); loading=false;
@@ -589,6 +580,8 @@ class Launcher : Form {
         blue.CheckedChanged+=async delegate { await Run(false); };
         graphics.SelectedIndexChanged+=async delegate { await Run(false); };
         install.Enabled=false;
+        layoutReady=true;
+        ArrangeWindow();
         Translate();
         Shown+=async delegate {
             try {LoadProfiles(); await Run(false);}

@@ -2,6 +2,10 @@
 
 Send friends **dist/NO-ModInstaller.exe** alone. Windows x64, .NET Framework 4.8 recommended. The build is unsigned. Only run copies from a trusted source.
 
+**Window controls:** Drag the edges or maximize the launcher. The mod grid changes its column count with the available width. Click **Full screen** or press **F11** for borderless fullscreen on the current monitor. Press **Esc** or **F11** to restore the previous window or maximized view.
+
+**Размер окна:** Потяните за край окна или разверните его. Число столбцов в списке модов изменится автоматически. Нажмите **На весь экран** или **F11** для полноэкранного режима. Нажмите **Esc** или **F11**, чтобы вернуться к прежнему размеру.
+
 **Language / Язык:** On first launch choose **ENG** or **RUS**, read the quick guide and click **Open launcher**. Reopen it with **Quick guide** beside the language selector. При первом запуске выберите **ENG** или **RUS**, прочитайте краткое руководство и нажмите «Открыть установщик». Чтобы вернуться к инструкции, нажмите «Руководство» рядом с выбором языка. Windows dialogs and third-party installers use their own language settings.
 
 1. Close Nuclear Option, open the launcher and check the detected Steam folder.

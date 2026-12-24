@@ -39,6 +39,8 @@ static class Lang {
         {"Mod selection","Выбор модов"},
         {"New packs activate immediately. Plugins and settings switch together.","Новая сборка сразу станет активной. Плагины и настройки меняются вместе."},
         {"Quick guide","Руководство"},
+        {"Full screen","На весь экран"},
+        {"Exit full screen","Выйти из режима"},
         {"ACTIVE MODPACK","АКТИВНАЯ СБОРКА"},
         {"NEW MODPACK NAME","НАЗВАНИЕ НОВОЙ СБОРКИ"},
         {"My original setup","Исходная сборка"},

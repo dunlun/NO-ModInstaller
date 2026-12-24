@@ -4,6 +4,13 @@ using System.IO.Compression;
 using System.Windows.Forms;
 
 class Tests : Pack {
+    class TestWindow : Launcher {
+        public TestWindow():base(false) {}
+        public bool Press(Keys key) {
+            Message message=Message.Create(Handle,0x100,(IntPtr)key,IntPtr.Zero);
+            return ProcessCmdKey(ref message,key);
+        }
+    }
     protected override void CheckClosed() {}
     protected override Release Fetch(string repo) {
         if(Environment.GetEnvironmentVariable("NO_TEST_CACHE")!="1") return base.Fetch(repo);
@@ -18,6 +25,23 @@ class Tests : Pack {
         return new Release{assets=new[]{new Asset{name=name,digest="sha256:"+digest}}};
     }
     static void Assert(bool check) { if(!check) throw new Exception("Test failed"); }
+    static void CheckWindow(Launcher ui,int width,int height,int columns,string preview) {
+        ui.ClientSize=new System.Drawing.Size(width,height);
+        Application.DoEvents();
+        var grid=(ModGrid)ui.Controls.Find("localMods",true)[0];
+        if(grid.Columns!=columns || grid.HorizontalScroll.Visible)
+            throw new Exception("Size "+ui.ClientSize+" grid "+grid.Size+" columns "+grid.Columns+" expected "+columns+" horizontal "+grid.HorizontalScroll.Visible+" client "+grid.ClientSize+" display "+grid.DisplayRectangle+" first "+grid.Controls[0].Bounds+" last "+grid.Controls[grid.Count-1].Bounds);
+        foreach(Control item in ui.Controls) {
+            if(!ui.ClientRectangle.Contains(item.Bounds)) throw new Exception("Out of bounds: "+item.Text);
+            foreach(Control other in ui.Controls)
+                if(item!=other && item.Bounds.IntersectsWith(other.Bounds))
+                    throw new Exception("Overlap: "+item.Text+" and "+other.Text);
+        }
+        if(preview!=null) using(var bitmap=new System.Drawing.Bitmap(ui.Width,ui.Height)) {
+            ui.DrawToBitmap(bitmap,new System.Drawing.Rectangle(0,0,ui.Width,ui.Height));
+            bitmap.Save(Path.Combine(Path.GetTempPath(),"opencode",preview));
+        }
+    }
     static void CheckGrid(Form window,int visible) {
         var grid=(ModGrid)window.Controls.Find("localMods",true)[0];
         Assert(grid.Count>=28 && grid.VerticalScroll.Visible && !grid.HorizontalScroll.Visible);
@@ -237,7 +261,7 @@ class Tests : Pack {
                 Assert(!help.Controls.Find("eng",true)[0].Visible && help.Controls.Find("done",true)[0].Visible);
                 Console.WriteLine("Language choice, Russian and English guides, back and reopen passed");
             }
-            using(var ui=new Launcher(false)) {
+            using(var ui=new TestWindow()) {
                 foreach(Control c in ui.Controls) if(c is FolderPath) {
                     Console.WriteLine("Steam detection: "+c.Text);
                     c.Text=root;
@@ -258,6 +282,9 @@ class Tests : Pack {
                 bool localized=false;
                 foreach(Control c in ui.Controls) if(c.Text=="Установить выбранное") localized=true;
                 Assert(localized);
+                CheckWindow(ui,800,564,1,"no-small.png");
+                CheckWindow(ui,960,648,1,null);
+                CheckWindow(ui,1020,668,2,null);
                 using(var bitmap=new System.Drawing.Bitmap(ui.Width,ui.Height)) {
                     ui.DrawToBitmap(bitmap,new System.Drawing.Rectangle(0,0,ui.Width,ui.Height));
                     bitmap.Save(Path.Combine(Path.GetTempPath(),"opencode","no-modinstaller-preview.png"));
@@ -268,6 +295,25 @@ class Tests : Pack {
                 Assert(!Lang.Russian && ui.Enabled && new Profiles(root,delegate{}).Active=="Copy");
                 // Use a sample display path for the preview instead of a personal temp directory.
                 foreach(Control c in ui.Controls) if(c is FolderPath) c.Text=@"D:\SteamLibrary\steamapps\common\Nuclear Option";
+                CheckWindow(ui,1440,840,3,"no-wide.png");
+                CheckWindow(ui,1920,1080,5,null);
+                CheckWindow(ui,1020,668,2,null);
+                var previous=ui.Bounds;
+                var full=(Button)ui.Controls.Find("fullScreen",false)[0];
+                ui.Opacity=0;
+                full.PerformClick();
+                Assert(ui.FormBorderStyle==FormBorderStyle.None && ui.Bounds==Screen.FromControl(ui).Bounds);
+                full.PerformClick();
+                Assert(ui.FormBorderStyle==FormBorderStyle.Sizable && ui.Size==previous.Size);
+                ui.WindowState=FormWindowState.Maximized;
+                Application.DoEvents();
+                Assert(ui.Press(Keys.F11) && ui.FormBorderStyle==FormBorderStyle.None);
+                Assert(ui.Press(Keys.Escape) && ui.WindowState==FormWindowState.Maximized);
+                ui.WindowState=FormWindowState.Normal;
+                Application.DoEvents();
+                Assert(ui.Size==previous.Size && ui.FormBorderStyle==FormBorderStyle.Sizable);
+                CheckGrid(ui,14);
+                Console.WriteLine("Window resizing, adaptive columns, fullscreen and restore passed");
                 using(var bitmap=new System.Drawing.Bitmap(ui.Width,ui.Height)) {
                     ui.DrawToBitmap(bitmap,new System.Drawing.Rectangle(0,0,ui.Width,ui.Height));
                     bitmap.Save(Path.Combine(Path.GetTempPath(),"opencode","no-modinstaller-en.png"));
