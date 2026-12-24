@@ -25,6 +25,95 @@ class Tests : Pack {
         return new Release{assets=new[]{new Asset{name=name,digest="sha256:"+digest}}};
     }
     static void Assert(bool check) { if(!check) throw new Exception("Test failed"); }
+    static void ExpectRefusal(Action action) {
+        try {action();} catch(IOException) {return;}
+        throw new Exception("Expected protected profile operation to be refused");
+    }
+    static void CheckManager(string root) {
+        Directory.CreateDirectory(Path.Combine(root,"NuclearOption_Data"));
+        File.WriteAllText(Path.Combine(root,"NuclearOption.exe"),"stub");
+        var profiles=new Profiles(root,delegate{});
+        profiles.Rename(Profiles.Original,"Flight group");
+        profiles.Save(17);
+        Directory.CreateDirectory(profiles.Plugins);
+        string dll=Path.Combine(profiles.Plugins,"LoadoutCamera.dll");
+        File.WriteAllText(dll,"original");
+        Directory.CreateDirectory(Path.Combine(profiles.Plugins,"NO-HOTAS"));
+        File.WriteAllText(Path.Combine(profiles.Plugins,"NO-HOTAS","NoHotas.dll"),"test");
+        profiles.Create("Vanilla",false,0);
+        profiles.Create("Alpha",true,17);
+        profiles.Rename("Alpha","ALPHA");
+        profiles.Rename("Flight group","Training");
+        profiles=new Profiles(root,delegate{});
+        Assert(profiles.Active=="Training" && profiles.Selection(0)==17 && File.ReadAllText(dll)=="original");
+        ExpectRefusal(()=>profiles.Rename("Training","vanilla"));
+        ExpectRefusal(()=>profiles.Rename("Training","../test"));
+        ExpectRefusal(()=>profiles.DeletePack("Training"));
+        profiles.SortPacks(1);
+        Assert(String.Join(",",profiles.DisplayNames())=="ALPHA,Training,Vanilla");
+        profiles.SortPacks(2);
+        Assert(String.Join(",",profiles.DisplayNames())=="Vanilla,Training,ALPHA");
+        profiles.Reorder("Training",-1);
+        profiles=new Profiles(root,delegate{});
+        Assert(profiles.SortMode==0 && profiles.DisplayNames()[0]=="Training");
+        profiles.SortPacks(1);
+        profiles.SortPacks(0);
+        Assert(profiles.DisplayNames()[0]=="Training");
+        profiles.Switch("Vanilla");
+        profiles.CreateFrom("Solo","Training",0);
+        Assert(!File.Exists(dll));
+        profiles.DeletePack("Training");
+        var deleted=profiles.DescribePacks(true);
+        Assert(deleted.Count==1 && deleted[0].Name=="Training" && deleted[0].Mods.Count==2);
+        ExpectRefusal(()=>profiles.RestorePack(deleted[0].TrashId,"Solo"));
+        ExpectRefusal(()=>profiles.RestorePack("../0_Training","Test"));
+        profiles.RestorePack(deleted[0].TrashId,"Restored");
+        Assert(profiles.DescribePacks(true).Count==0 && profiles.Active=="Vanilla");
+        profiles.Switch("Solo");
+        Assert(profiles.Selection(0)==17);
+        File.WriteAllText(dll,"edited copy");
+        profiles.Switch("Restored");
+        Assert(File.ReadAllText(dll)=="original");
+        var store=Path.Combine(root,"NO-ModInstaller-profiles");
+        File.WriteAllText(Path.Combine(store,"rename.txt"),"Restored\r\nMultiplayer");
+        Directory.Move(Path.Combine(store,"Restored"),Path.Combine(store,".renaming"));
+        profiles=new Profiles(root,delegate{});
+        Assert(profiles.Active=="Multiplayer" && profiles.Selection(0)==17);
+        ExpectRefusal(()=>new Profiles(root,delegate{throw new IOException("Game open");}).DeletePack("Vanilla"));
+        profiles.Create("Испытания",false,0);
+        profiles.DeletePack("ALPHA");
+        foreach(bool russian in new[]{false,true}) {
+            Lang.Russian=russian;
+            using(var manager=new PackManager(profiles,17){Opacity=0,ShowInTaskbar=false}) {
+                manager.Show();
+                manager.ClientSize=russian?new System.Drawing.Size(740,466):new System.Drawing.Size(860,554);
+                Application.DoEvents();
+                var list=(ListBox)manager.Controls["modpacks"];
+                var remove=(Button)manager.Controls["Delete"];
+                var trash=(Button)manager.Controls["Deleted"];
+                Assert(list.Items.Count==4 && !remove.Enabled && ((ListBox)manager.Controls["enabledMods"]).Items.Count==2);
+                using(var bitmap=new System.Drawing.Bitmap(manager.Width,manager.Height)) {
+                    manager.DrawToBitmap(bitmap,new System.Drawing.Rectangle(0,0,manager.Width,manager.Height));
+                    bitmap.Save(Path.Combine(Path.GetTempPath(),"opencode",russian?"packs-ru.png":"packs-en.png"));
+                }
+                list.SelectedIndex=list.SelectedIndex==0?1:0;
+                Assert(remove.Enabled);
+                trash.PerformClick();
+                Assert(list.Items.Count==1 && !remove.Enabled && manager.Controls["Switch modpack"].Text==Lang.Text("Restore"));
+                trash.PerformClick();
+                Assert(list.Items.Count==4);
+                var order=(ComboBox)manager.Controls["order"];
+                order.SelectedIndex=1;
+                while(!manager.Enabled) {Application.DoEvents();System.Threading.Thread.Sleep(10);}
+                Assert(profiles.SortMode==1 && manager.Changed);
+                order.SelectedIndex=0;
+                while(!manager.Enabled) {Application.DoEvents();System.Threading.Thread.Sleep(10);}
+                Assert(profiles.SortMode==0);
+            }
+        }
+        Lang.Russian=false;
+        Console.WriteLine("Manager: ordering, active rename and recovery, cloning, protected deletion, restore, ENG and RUS passed");
+    }
     static void CheckWindow(Launcher ui,int width,int height,int columns,string preview) {
         ui.ClientSize=new System.Drawing.Size(width,height);
         Application.DoEvents();
@@ -65,6 +154,7 @@ class Tests : Pack {
         Directory.CreateDirectory(Path.Combine(root,"NuclearOption_Data"));
         try {
             File.WriteAllText(Path.Combine(root,"NuclearOption.exe"),"stub");
+            CheckManager(Path.Combine(root,"management"));
             var p=new Tests();
             p.Refresh();
             Assert(p.Warning=="");

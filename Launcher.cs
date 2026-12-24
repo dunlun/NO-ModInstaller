@@ -352,8 +352,8 @@ partial class Launcher : Form {
             inventory.Clear();
             RenderMods();
             profiles=new Profiles(folder.Text,ClosedGame);
-            packs.Items.AddRange(profiles.Names().ToArray());
-            packs.SelectedIndex=0;
+            packs.Items.AddRange(profiles.DisplayNames().ToArray());
+            packs.SelectedItem=profiles.Active;
             active.Text=Lang.Profile(profiles.Active);
             int prefs=profiles.Selection(Registry.GetValue(Settings,"Selection",3) as int? ?? 3);
             evil.Checked=(prefs&128)==0;
@@ -446,6 +446,25 @@ partial class Launcher : Form {
             status.Error(e.Message);
         }
     }
+    async void ManagePacks(object sender,EventArgs args) {
+        try {
+            if(profiles==null) throw new IOException("Select the game folder first.");
+            using(var manager=new PackManager(profiles,Choices())) {
+                manager.ShowDialog(this);
+                if(!manager.Changed) return;
+                if(manager.Switched) {
+                    LoadProfiles();
+                    await Run(false);
+                } else {
+                    packs.Items.Clear();
+                    packs.Items.AddRange(profiles.DisplayNames().ToArray());
+                    packs.SelectedItem=profiles.Active;
+                    active.Text=Lang.Profile(profiles.Active);
+                    RefreshLocalMods();
+                }
+            }
+        } catch(Exception e) {status.Error(e.Message);}
+    }
     async void LocalFiles(bool add,string[] dropped=null) {
         try {
             if(profiles==null) throw new IOException("Select the game folder first.");
@@ -522,7 +541,8 @@ partial class Launcher : Form {
         Add(newName,"");
         emptyButton=ActionButton("Start empty",async delegate { await Activate(true,false); },"add");
         cloneButton=ActionButton("Clone active",async delegate { await Activate(true,true); },"copy");
-        Add(packNote=Caption(9,Theme.Muted),"New packs activate immediately. Plugins and settings switch together.");
+        manageButton=ActionButton("Manage modpacks",ManagePacks,"packs");
+        manageButton.Name="managePacks";
         AllowDrop=true;
         DragEnter+=delegate(object sender,DragEventArgs e) {
             if(!busy && e.Data.GetDataPresent(DataFormats.FileDrop)) e.Effect=DragDropEffects.Copy;

@@ -20,6 +20,7 @@ try {
     "$Version`n$Repository" | Set-Content dist/feed.txt -Encoding ASCII
     $argsCsc = @('/nologo','/codepage:65001','/optimize+','/platform:x64','/r:System.IO.Compression.dll','/r:System.Web.Extensions.dll',"/resource:dist\$pack,pack",'/resource:dist\feed.txt,feed','Launcher.cs','Profiles.cs','Language.cs')
     $argsCsc += 'QuickGuide.cs','Theme.cs','ModLibrary.cs','Inventory.cs','WindowLayout.cs'
+    $argsCsc += 'PackManagement.cs','PackManager.cs'
     # Embed the same delta emblem in Explorer, the taskbar and the title bar.
     $image = New-Object Drawing.Bitmap 64,64
     $canvas = [Drawing.Graphics]::FromImage($image)

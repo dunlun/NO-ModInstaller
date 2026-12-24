@@ -3,9 +3,9 @@ using System.Drawing;
 using System.Windows.Forms;
 
 partial class Launcher {
-    Label titleLabel,subtitle,folderLabel,activeLabel,nameLabel,packNote,trustNote,graphicsLabel,installNote;
+    Label titleLabel,subtitle,folderLabel,activeLabel,nameLabel,trustNote,graphicsLabel,installNote;
     ModernButton screenButton,helpButton,browseButton,switchButton,emptyButton,cloneButton,
-        pluginsButton,updatesButton,addMods,playButton;
+        pluginsButton,updatesButton,addMods,playButton,manageButton;
     bool layoutReady,fullScreen;
     Rectangle previousBounds,folderCard,modCard,profileCard,nameField;
     FormWindowState previousState;
@@ -102,7 +102,7 @@ partial class Launcher {
             int createY=nameField.Bottom+9;
             emptyButton.SetBounds(x-1,createY,(width-6)/2,40);
             cloneButton.SetBounds(emptyButton.Right+8,createY,width+1-emptyButton.Width-7,40);
-            packNote.SetBounds(x-2,createY+46,width+4,compact?43:51);
+            manageButton.SetBounds(x-1,createY+46,width+2,40);
             pluginsButton.SetBounds(x-1,bottom-(compact?78:92),width+2,42);
             trustNote.SetBounds(x-2,pluginsButton.Bottom+(compact?4:10),width+3,24);
 

@@ -17,6 +17,17 @@ Send friends **dist/NO-ModInstaller.exe** alone. Windows x64, .NET Framework 4.8
 
 Close the game before switching. **Start empty** creates and activates a blank pack. **Clone active** copies the current plugins, patchers and configuration into a separate pack. If BepInEx is missing, click **Install selected** even with all mods unchecked to install the loader alone.
 
+### Manage modpacks / Управление сборками
+
+Open **Manage modpacks** in the right sidebar. The manager shows the enabled mods in each pack. Close Nuclear Option before changing packs or files.
+
+- Sort by name in either direction, or select a pack and use **↑ / ↓** for a custom order. The launcher dropdown follows this order. Returning to **Custom order** restores your manual order.
+- **New pack** creates an empty profile. **Duplicate** copies the selected profile, including its settings and disabled mods, without its caches. Both stay inactive until you choose **Switch modpack**.
+- **Rename** works for active and saved packs. Profile names must be unique.
+- **Delete** asks for confirmation and moves an inactive profile into `NO-ModInstaller-profiles/.trash`. Switch to another pack before removing the active one. **Deleted → Restore** lets you recover a pack under an available name. Deleted packs still use disk space.
+
+В правой панели нажмите **Управление сборками**. Выберите сборку, чтобы увидеть включённые моды. Стрелки **↑ / ↓** задают свой порядок. Новые сборки и копии остаются неактивными до переключения. Чтобы удалить активную сборку, сначала выберите другую. Для восстановления откройте **Удалённые → Восстановить**.
+
 ### Mod selection
 
 One alphabetical list combines built-in downloads, imported files and plugins found in the active and saved packs. The count includes available mods. A standalone DLL or a top-level plugin directory is one package, so bundled runtime libraries stay with their mod. Hover over a discovered mod to see its filename and source pack. **Check updates** also rescans these directories.

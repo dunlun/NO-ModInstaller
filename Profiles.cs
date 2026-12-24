@@ -37,6 +37,7 @@ partial class Profiles {
         Safe(live); Safe(library); Safe(marker); Safe(journal);
         Active=File.Exists(marker)?Validate(File.ReadAllText(marker)):Original;
         if(File.Exists(journal)) Recover();
+        if(File.Exists(RenameJournal)) FinishRename();
     }
     public List<string> Names() {
         var names=new List<string>{Active};
@@ -54,7 +55,10 @@ partial class Profiles {
         else File.Move(temp,path);
     }
     public int Selection(int fallback) {
-        string path=Path.Combine(Slot(Active),"selection.txt");
+        return SelectionFor(Active,fallback);
+    }
+    int SelectionFor(string name,int fallback) {
+        string path=Path.Combine(Slot(name),"selection.txt");
         Safe(path);
         int prefs;
         return File.Exists(path) && Int32.TryParse(File.ReadAllText(path),out prefs)?prefs:fallback;
@@ -73,17 +77,29 @@ partial class Profiles {
         foreach(string dir in Directory.GetDirectories(from)) CopyTree(dir,Path.Combine(to,Path.GetFileName(dir)));
     }
     public void Create(string name,bool clone,int prefs) {
+        CreateFrom(name,clone?Active:null,prefs);
+    }
+    public void CreateFrom(string name,string source,int prefs) {
         checkClosed();
-        string dest=Slot(name);
-        if(name.Equals(Active,StringComparison.OrdinalIgnoreCase)||Directory.Exists(dest))
-            throw new IOException("A modpack with that name already exists.");
+        string dest=Available(name,null);
+        bool clone=source!=null;
+        if(clone && !Names().Contains(source)) throw new IOException("Unknown modpack.");
+        string origin=clone && source!=Active?Slot(source):live;
+        if(clone && source!=Active) prefs=SelectionFor(source,128);
         string temp=Path.Combine(library,"."+Guid.NewGuid());
         Directory.CreateDirectory(temp);
         try {
             foreach(string tree in Trees) {
                 string path=Path.Combine(temp,tree);
-                if(clone && tree!="cache" && tree!="Blueprinter_Cache") CopyTree(Path.Combine(live,tree),path);
+                if(clone && tree!="cache" && tree!="Blueprinter_Cache") CopyTree(Path.Combine(origin,tree),path);
                 else Directory.CreateDirectory(path);
+            }
+            if(clone && Directory.Exists(Slot(source))) {
+                foreach(string dir in Directory.GetDirectories(Slot(source))) {
+                    string leaf=Path.GetFileName(dir);
+                    if(leaf==".disabled" || leaf.StartsWith("NO-Local-",StringComparison.OrdinalIgnoreCase))
+                        CopyTree(dir,Path.Combine(temp,leaf));
+                }
             }
             Write(Path.Combine(temp,"selection.txt"),(clone?prefs:128).ToString());
             Directory.Move(temp,dest);

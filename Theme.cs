@@ -48,6 +48,10 @@ static class Theme {
         g.SmoothingMode=SmoothingMode.AntiAlias; g.TranslateTransform(x,y);
         using(var p=new Pen(color,1.6f){LineJoin=LineJoin.Round,StartCap=LineCap.Round,EndCap=LineCap.Round}) {
             switch(icon) {
+                case "packs":
+                    g.DrawPolygon(p,new[]{new Point(1,5),new Point(9,1),new Point(17,5),new Point(9,9)});
+                    foreach(int h in new[]{9,13}) g.DrawLines(p,new[]{new Point(1,h),new Point(9,h+4),new Point(17,h)});
+                    break;
                 case "expand":
                 case "collapse":
                     for(int i=0;i<4;i++) {
