@@ -34,6 +34,17 @@ static class Lang {
         {"Inspect ","Проверьте "}
     };
     static readonly Dictionary<string,string> Translations=new Dictionary<string,string>{
+        {"Checking launcher...","Проверяем установщик..."},
+        {"Check launcher","Проверить версию"},
+        {"Update launcher to {0}","Обновить до {0}"},
+        {"Installed launcher: {0}","Версия установщика: {0}"},
+        {"Launcher {0} is up to date.","Установщик {0} уже обновлён."},
+        {"Could not check the launcher.","Не удалось проверить версию установщика."},
+        {"Update launcher from v{0} to {1} and restart?\nYour modpacks and settings will stay in place.",
+         "Обновить установщик с v{0} до {1} и перезапустить?\nСборки и настройки сохранятся."},
+        {"Downloading and verifying launcher...","Скачиваем и проверяем установщик..."},
+        {"Launcher update failed.","Не удалось обновить установщик."},
+        {"Check your connection and folder write permissions.","Проверьте подключение и право записи в папку."},
         {"Browse","Обзор"},
         {"GAME FOLDER","ПАПКА ИГРЫ"},
         {"Mod selection","Выбор модов"},

@@ -3,7 +3,8 @@ using System.Drawing;
 using System.Windows.Forms;
 
 partial class Launcher {
-    Label titleLabel,subtitle,folderLabel,activeLabel,nameLabel,trustNote,loaderLabel,installNote;
+    Label titleLabel,folderLabel,activeLabel,nameLabel,trustNote,loaderLabel,installNote;
+    LinkLabel subtitle;
     ModernButton screenButton,helpButton,browseButton,switchButton,emptyButton,cloneButton,
         pluginsButton,updatesButton,addMods,playButton,manageButton;
     bool layoutReady,fullScreen;

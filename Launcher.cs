@@ -59,7 +59,7 @@ partial class Pack {
     }
     static WebClient Client(bool metadata=false) {
         var client = metadata?new MetadataClient():new WebClient();
-        client.Headers["User-Agent"]="NO-ModInstaller/1.4.2";
+        client.Headers["User-Agent"]="NO-ModInstaller/1.5.0";
         return client;
     }
     static string Hash(byte[] bytes) {
@@ -78,6 +78,8 @@ partial class Pack {
         return new MemoryStream(bytes);
     }
     public class Release {
+        public bool draft {get;set;}
+        public bool prerelease {get;set;}
         public string tag_name {get;set;}
         public Asset[] assets {get;set;}
     }
@@ -266,6 +268,7 @@ partial class Launcher : Form {
             Lang.Russian=language.SelectedIndex==1;
             foreach(Control c in Controls) if(c.Tag is string) c.Text=Lang.Text((string)c.Tag);
             UpdateScreenButton();
+            ShowLauncherVersion();
             int index=packs.SelectedIndex;
             if(profiles!=null) {
                 var names=new object[packs.Items.Count];
@@ -442,7 +445,9 @@ partial class Launcher : Form {
         Size=new Size(Math.Min(area.Width,preferred.Width),Math.Min(area.Height,preferred.Height));
         DoubleBuffered=true; ResizeRedraw=true; Theme.Window(this);
         Add(titleLabel=new Label{Font=new Font("Segoe UI",17,FontStyle.Bold)},Text);
-        Add(subtitle=new Label{ForeColor=Theme.Muted,Font=new Font("Segoe UI Semibold",8)},"NUCLEAR OPTION    /    WINDOWS  x64");
+        Add(subtitle=new LinkLabel{LinkColor=Theme.Mint,ActiveLinkColor=Theme.White,
+            Font=new Font("Segoe UI Semibold",9),Name="launcherUpdate",TabStop=true},"");
+        subtitle.LinkClicked+=async delegate { await CheckLauncher(true); };
         screenButton=ActionButton("",delegate {ToggleFullScreen();},"expand",false);
         screenButton.Name="fullScreen";
         helpButton=ActionButton("Quick guide",delegate {
@@ -458,7 +463,7 @@ partial class Launcher : Form {
         };
         folder.BackColor=Theme.Card; folder.ForeColor=Theme.White;
         Add(folderLabel=Caption(9,Theme.Muted,true),"GAME FOLDER");
-        Add(folder,Detect());
+        Add(folder,restartFolder??Detect());
         browseButton=ActionButton("Browse",async delegate {
             using(var dialog=new FolderBrowserDialog{SelectedPath=folder.Text,ShowNewFolderButton=false,Description=Lang.Text("Select the Nuclear Option game folder.")})
                 if(dialog.ShowDialog()==DialogResult.OK) {
@@ -527,6 +532,7 @@ partial class Launcher : Form {
         ArrangeWindow();
         Translate();
         Shown+=async delegate {
+            if(saveLanguage) StartLauncherCheck();
             try {LoadProfiles(); await Run(false);}
             catch(Exception e) { status.Error(e.Message); }
         };
@@ -606,9 +612,15 @@ partial class Launcher : Form {
         } catch(Exception e) {status.Error(e.Message); if(!apply) versions.Set("Download unavailable");}
         finally { busy=false; Enabled=true; install.Enabled=profiles!=null && !profiles.LoaderReady; }
     }
-    [STAThread] static void Main() {
+    [STAThread] static void Main(string[] args) {
         Application.EnableVisualStyles();
         Lang.Russian=(Registry.GetValue(Settings,"Language","ENG") as string)=="RUS";
+        if(LauncherSwap.Handle(args)) return;
+        if(args.Length==2 && args[0]=="--updated") {
+            string path=Environment.GetEnvironmentVariable("NO_UPDATE_FOLDER");
+            Environment.SetEnvironmentVariable("NO_UPDATE_FOLDER",null);
+            if(Directory.Exists(path)) restartFolder=path;
+        }
         bool first;
         using(var mutex=new System.Threading.Mutex(true,@"Local\dunlun.NO-ModInstaller",out first)) {
             if(!first) { MessageBox.Show(Lang.Text("NO-ModInstaller is already open.")); return; }

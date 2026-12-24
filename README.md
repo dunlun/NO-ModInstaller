@@ -22,13 +22,21 @@ Click **GitHub** in any preview row to open the author's repository in your brow
 
 ![Preview before downloading](pack-preview.png)
 
+## Updating the launcher / Обновление установщика
+
+**Using 1.4.2 or earlier?** [Download the EXE once](https://github.com/dunlun/NO-ModInstaller/releases/latest/download/NO-ModInstaller.exe) and replace your old copy. Keep it in a writable folder.
+
+Starting with 1.5.0, the launcher checks GitHub for a stable release in the background on startup. Click **Update launcher to …** under the title and confirm to download, verify the GitHub SHA-256 checksum, and restart in place. Click **Check launcher** to check manually. Offline checks never block local modpack management. Your game folder, active pack and settings carry over.
+
+**Версия 1.4.2 или старше?** Один раз скачайте новый EXE и замените старый файл в папке с правом записи. Начиная с 1.5.0 установщик проверяет обновления при запуске. Нажмите **Обновить до …** под заголовком и подтвердите перезапуск. Для ручной проверки нажмите **Проверить версию**. Выбранная папка игры, сборка и настройки сохранятся.
+
 ## Updating mods / Обновление модов
 
-Replace older launchers with the latest EXE. The old combined download archives are no longer available. Open **Check updates** to compare installed plugins in the active pack with the [catalog](catalog.json). Select a row for its description and dependencies. **Update** updates one mod. **Update all** selects installed, outdated mods and any required dependencies. Review the list before confirming. The launcher backs up replaced files and leaves other profiles untouched.
+Open **Check updates** to compare installed plugins in the active pack with the [catalog](catalog.json). Select a row for its description and dependencies. **Update** updates one mod. **Update all** selects installed, outdated mods and any required dependencies. Review the list before confirming. The launcher backs up replaced files and leaves other profiles untouched.
 
 Disabled, imported, unknown-version and newer local builds stay untouched. Enable a disabled mod before updating it. Use **Graphics setup** separately for Frame Generation. Local-only plugins require an author-provided download. A warning indicates when bundled or cached catalog versions are shown instead of live results.
 
-Скачайте новый EXE один раз. Нажмите **Проверить версии**, чтобы сравнить версии модов активной сборки. Выберите строку для просмотра описания и зависимостей. Нажмите **Обновить** для одного мода или **Обновить все** для всех устаревших модов. Проверьте перечень перед подтверждением. Отключённые моды сначала нужно включить.
+Нажмите **Проверить версии**, чтобы сравнить версии модов активной сборки. Выберите строку для просмотра описания и зависимостей. Нажмите **Обновить** для одного мода или **Обновить все** для всех устаревших модов. Проверьте перечень перед подтверждением. Отключённые моды сначала нужно включить.
 
 ![Update window](updates.png)
 
@@ -89,7 +97,9 @@ Check for duplicate DLLs in other plugin folders before installing. The launcher
 For a launcher release, build on Windows with .NET Framework. No sibling projects or mod archives are required. Tests use temporary game folders and download any missing release assets.
 
 ```powershell
-.\build.ps1 -Repository dunlun/NO-ModInstaller -Version 1.4.2 -Test
+.\build.ps1 -Repository dunlun/NO-ModInstaller -Version 1.5.0 -Test
 ```
 
-Attach only `dist/NO-ModInstaller.exe` to a stable release marked latest. The EXE itself is updated manually.
+For launcher updates, publish `NO-ModInstaller.exe` on the configured repository as a stable `vX.Y.Z` release matching the embedded build version. Keep the `--apply-update` and `--updated` startup protocol compatible with previous launchers.
+
+Attach only `dist/NO-ModInstaller.exe` and mark the release latest. Verify that GitHub reports the matching SHA-256 digest.

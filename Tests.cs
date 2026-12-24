@@ -349,7 +349,53 @@ class Tests : Pack {
         Assert(last.Bottom<=grid.ClientSize.Height && last.Top>=0);
         grid.AutoScrollPosition=System.Drawing.Point.Empty;
     }
-    [STAThread] static void Main() {
+    static void CheckLauncherSwap(string root) {
+        var feed=new Pack{Version="1.5.0"};
+        var file=new Asset{name="NO-ModInstaller.exe",size=123,digest="sha256:"+new string('a',64)};
+        var release=new Release{tag_name="v1.5.0",assets=new[]{file}};
+        Assert(feed.NewerLauncher(release)==null);
+        release.tag_name="v1.4.9";
+        Assert(feed.NewerLauncher(release)==null);
+        release.tag_name="v1.10.0";
+        Assert(feed.NewerLauncher(release)==release);
+        foreach(Action change in new Action[]{()=>release.prerelease=true,
+            ()=>{release.prerelease=false;file.digest=null;},
+            ()=>{file.digest="sha256:"+new string('a',64);file.name="other.exe";},
+            ()=>release.tag_name="v2.0.0-beta"}) {
+            change();
+            try { feed.NewerLauncher(release); throw new Exception("Invalid update accepted"); }
+            catch(InvalidDataException) {}
+        }
+        string target=Path.Combine(root,"Test launcher 123.exe"),source=target+".test";
+        File.WriteAllText(target,"old");
+        File.WriteAllText(source,"new");
+        try { LauncherSwap.Replace(source,target,"rollback",()=>{throw new IOException();}); }
+        catch(IOException) {}
+        Assert(File.ReadAllText(target)=="old");
+        File.Copy(Application.ExecutablePath,target,true);
+        File.AppendAllText(target,"old build");
+        using(var proc=System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(target,"--test-parent"){UseShellExecute=false})) {
+            Assert(proc.WaitForExit(20000) && proc.ExitCode==0);
+        }
+        for(int i=0;i<200 && !File.Exists(target+".done");i++) System.Threading.Thread.Sleep(50);
+        Assert(File.Exists(target+".done"));
+        Assert(new FileInfo(target).Length==new FileInfo(Application.ExecutablePath).Length);
+        Assert(Directory.GetFiles(root,"*.bak").Length==0 && Directory.GetFiles(root,"*.exe.*.exe").Length==0);
+        Console.WriteLine("Launcher release validation, failed restart rollback and live process swap passed");
+    }
+    [STAThread] static void Main(string[] args) {
+        if(LauncherSwap.Handle(args)) return;
+        if(args.Length>0 && args[0]=="--test-parent") {
+            var bytes=File.ReadAllBytes(Application.ExecutablePath);
+            using(var data=new MemoryStream(bytes,0,bytes.Length-"old build".Length))
+                LauncherSwap.Start(data,"v"+new Pack().Version,"test path");
+            return;
+        }
+        if(args.Length>0 && args[0]=="--updated") {
+            Assert(Environment.GetEnvironmentVariable("NO_UPDATE_FOLDER")=="test path");
+            File.WriteAllText(Application.ExecutablePath+".done","OK");
+            return;
+        }
         string inspect=Environment.GetEnvironmentVariable("NO_INSPECT");
         if(!String.IsNullOrEmpty(inspect)) {
             var actual=new Profiles(inspect,delegate{throw new IOException("Read-only scan");});
@@ -364,6 +410,7 @@ class Tests : Pack {
         Directory.CreateDirectory(Path.Combine(root,"NuclearOption_Data"));
         try {
             File.WriteAllText(Path.Combine(root,"NuclearOption.exe"),"stub");
+            CheckLauncherSwap(root);
             CheckManager(Path.Combine(root,"management"));
             CheckUpdates(Path.Combine(root,"updates"));
             var p=new Tests();

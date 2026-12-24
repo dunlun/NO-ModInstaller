@@ -1,4 +1,4 @@
-param([string]$Repository = 'dunlun/NO-ModInstaller', [version]$Version = '1.4.2', [switch]$Test)
+param([string]$Repository = 'dunlun/NO-ModInstaller', [version]$Version = '1.5.0', [switch]$Test)
 $ErrorActionPreference = 'Stop'
 if ($Repository -and $Repository -notmatch '^[\w.-]+/[\w.-]+$') { throw 'Use owner/repo' }
 Add-Type -AssemblyName System.IO.Compression.FileSystem
@@ -8,7 +8,7 @@ try {
     $out = New-Item dist -ItemType Directory -Force
     "$Version`n$Repository" | Set-Content dist/feed.txt -Encoding ASCII
     $argsCsc = @('/nologo','/codepage:65001','/optimize+','/platform:x64','/r:System.IO.Compression.dll','/r:System.Web.Extensions.dll','/resource:dist\feed.txt,feed','Launcher.cs','Profiles.cs','Language.cs')
-    $argsCsc += 'QuickGuide.cs','Theme.cs','ModLibrary.cs','Inventory.cs','WindowLayout.cs'
+    $argsCsc += 'QuickGuide.cs','Theme.cs','ModLibrary.cs','Inventory.cs','WindowLayout.cs','LauncherUpdate.cs'
     $argsCsc += 'PackManagement.cs','PackManager.cs','GitHubImport.cs','PackPreview.cs'
     $argsCsc += 'Updates.cs','UpdateWindow.cs','/resource:catalog.json,mods','Sharing.cs','/resource:dunlun.json,preset'
     # Embed the same delta emblem in Explorer, the taskbar and the title bar.
