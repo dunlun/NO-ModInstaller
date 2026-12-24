@@ -1,0 +1,209 @@
+using System;
+using System.IO;
+using System.IO.Compression;
+using System.Windows.Forms;
+
+class Tests : Pack {
+    protected override void CheckClosed() {}
+    protected override Release Fetch(string repo) {
+        if(Environment.GetEnvironmentVariable("NO_TEST_CACHE")!="1") return base.Fetch(repo);
+        if(repo==Repo) return null;
+        string name,digest;
+        switch(repo) {
+            case "croezus/CNO-EVIL": throw new Exception("Unexpected CNO-EVIL release lookup");
+            case "Aryx3D/AryxWeaponryPack": name="AryxWeaponsPack_1.1.4.dll"; digest="474a10837da1152e3a1b266995904f798219b53548de8fb6c13c7415c1d402c0"; break;
+            case "nikkorap/NOBlueprinter-Releases": name="Blueprinter_2.2.2.dll"; digest="565f76e22aa4284bb5e6b463be3601660a9ae6976a5658e5418e3ef3fec84945"; break;
+            default: name="NuclearOption-FrameGeneration-0.6.4-win-x64.zip"; digest="2a5c002b480242eb3556bda0de02561283d08fcab61919eef0c76f872b1fcc1a"; break;
+        }
+        return new Release{assets=new[]{new Asset{name=name,digest="sha256:"+digest}}};
+    }
+    static void Assert(bool check) { if(!check) throw new Exception("Test failed"); }
+    [STAThread] static void Main() {
+        var root=Path.Combine(Path.GetTempPath(),"opencode",Guid.NewGuid().ToString());
+        Directory.CreateDirectory(Path.Combine(root,"NuclearOption_Data"));
+        try {
+            File.WriteAllText(Path.Combine(root,"NuclearOption.exe"),"stub");
+            var p=new Tests();
+            p.Refresh();
+            Assert(p.Warning=="");
+            Console.WriteLine(p.Install(root,true,true));
+            Assert(File.Exists(Path.Combine(root,Core)));
+            foreach(var file in Personal) Assert(File.Exists(Path.Combine(root,file)));
+            Assert(p.Install(root,true,true).Contains("up to date"));
+            string gpd=Path.Combine(root,Personal[0]);
+            File.WriteAllText(gpd,"old");
+            p.Install(root,false,true);
+            Assert(File.ReadAllText(gpd)=="old");
+            p.Install(root,true,true);
+            Assert(File.ReadAllText(Directory.GetFiles(root,"NO-GPD.dll.bak",SearchOption.AllDirectories)[0])=="old");
+            string evil=Path.Combine(root,Evil);
+            File.WriteAllText(gpd,"before");
+            File.Delete(evil);
+            Directory.CreateDirectory(evil);
+            bool blocked=false;
+            try { p.Install(root,true,true); } catch(IOException) { blocked=true; }
+            Assert(blocked && File.ReadAllText(gpd)=="before");
+            Directory.Delete(evil);
+            p.Install(root,true,true);
+            Console.WriteLine("Rollback passed");
+            Assert(p.EvilVersion=="1.1.9");
+            var all=new Tests();
+            all.Refresh(true,false,true);
+            Console.WriteLine("Aryx "+all.Aryx+", Blueprinter "+all.Blue+", graphics "+all.Frame);
+            string old=Path.Combine(root,Plugins+"Blueprinter_0.0.1.dll");
+            File.WriteAllText(old,"old");
+            all.Install(root,true,true);
+            Assert(!File.Exists(old) && Directory.GetFiles(root,"Blueprinter_*.dll.bak",SearchOption.AllDirectories).Length==1);
+            Assert(File.Exists(Path.Combine(root,Plugins+"Blueprinter_"+all.Blue+".dll")));
+            Assert(File.Exists(Path.Combine(root,Plugins+"AryxWeaponsPack_"+all.Aryx+".dll")));
+            Assert(Convert.ToBase64String(File.ReadAllBytes(gpd))==Convert.ToBase64String(all.Files["Profiles/Aryx/NO-GPD.dll"]));
+            Assert(all.Install(root,true,true).Contains("up to date"));
+            all.ExtractGraphics(Path.Combine(root,"extract"));
+            Assert(File.Exists(Path.Combine(root,"extract","Setup.cmd")));
+            var library=new Profiles(root,delegate{});
+            string cfg=Path.Combine(root,"BepInEx","config","pilot.cfg");
+            Directory.CreateDirectory(Path.GetDirectoryName(cfg));
+            File.WriteAllText(cfg,"original");
+            library.Save(3);
+            library.Create("Custom",false,3);
+            library.Switch("Custom");
+            Assert(!File.Exists(gpd) && !File.Exists(cfg) && library.Selection(0)==128);
+            var custom=new Tests();
+            custom.Refresh(evil:false);
+            custom.Install(root,false,false);
+            Assert(!File.Exists(evil) && !File.Exists(gpd));
+            string local=Path.Combine(root,"mine.dll");
+            File.WriteAllText(local,"my plugin");
+            var mine=library.Import(local);
+            Assert(!library.IsOn(mine));
+            library.SetMod(mine,true);
+            string installed=Path.Combine(library.Plugins,mine.Folder,"mine.dll");
+            Assert(File.ReadAllText(installed)=="my plugin");
+            bool duplicate=false;
+            try {library.Import(local);} catch(IOException){duplicate=true;}
+            Assert(duplicate);
+            string archive=Path.Combine(root,"extra.zip");
+            using(var zip=new ZipArchive(File.Create(archive),ZipArchiveMode.Create)) {
+                using(var writer=new StreamWriter(zip.CreateEntry("BepInEx/plugins/Extra/mod.dll").Open())) writer.Write("mod");
+                zip.CreateEntry("BepInEx/plugins/Extra/assets.json");
+                zip.CreateEntry("README.md");
+            }
+            var extra=library.Import(archive);
+            library.SetMod(extra,true);
+            string assets=Path.Combine(library.Plugins,extra.Folder,"Extra","assets.json");
+            Assert(File.Exists(assets));
+            File.WriteAllText(assets,"changed");
+            library.SetMod(extra,false);
+            Assert(!File.Exists(assets));
+            library.SetMod(extra,true);
+            Assert(File.ReadAllText(assets)=="changed");
+            string bad=Path.Combine(root,"bad.zip");
+            using(var zip=new ZipArchive(File.Create(bad),ZipArchiveMode.Create)) zip.CreateEntry("../escape.dll");
+            bool rejected=false;
+            try {library.Import(bad);} catch(IOException) {rejected=true;}
+            Assert(rejected && library.Mods().Count==2);
+            string clash=Path.Combine(root,"CNOEVIL.dll");
+            File.WriteAllText(clash,"custom");
+            var imported=library.Import(clash);
+            library.SetMod(imported,true);
+            bool conflict=false;
+            try {p.Install(root,true,true);} catch(IOException) {conflict=true;}
+            Assert(conflict && !File.Exists(evil));
+            library.SetMod(imported,false);
+            File.WriteAllText(cfg,"mine");
+            library.Create("Copy",true,128);
+            library.Switch("Copy");
+            Assert(File.ReadAllText(cfg)=="mine");
+            File.WriteAllText(cfg,"copy");
+            library=new Profiles(root,delegate{});
+            Assert(library.Active=="Copy" && library.IsOn(mine) && library.IsOn(extra));
+            library.SetMod(mine,false);
+            Assert(!library.IsOn(mine));
+            library.Switch(Profiles.Original);
+            Assert(File.ReadAllText(cfg)=="original" && File.Exists(gpd) && !library.IsOn(mine));
+            Assert(library.Selection(0)==3);
+            library.Switch("Custom");
+            Assert(File.ReadAllText(cfg)=="mine" && File.Exists(installed));
+            string store=Path.Combine(root,"NO-ModInstaller-profiles");
+            File.WriteAllText(Path.Combine(store,"switch.txt"),"Custom\r\nCopy");
+            Directory.Move(library.Plugins,Path.Combine(store,"Custom","plugins"));
+            Directory.Move(Path.Combine(store,"Copy","plugins"),library.Plugins);
+            library=new Profiles(root,delegate{});
+            Assert(library.Active=="Custom" && !File.Exists(Path.Combine(store,"switch.txt")));
+            library.Switch("Copy");
+            Assert(File.ReadAllText(cfg)=="copy" && !library.IsOn(mine) && library.IsOn(extra));
+            using(var mods=new ModLibrary(library){Opacity=0,ShowInTaskbar=false}) {
+                mods.Show();
+                Application.DoEvents();
+                using(var bitmap=new System.Drawing.Bitmap(mods.Width,mods.Height)) {
+                    mods.DrawToBitmap(bitmap,new System.Drawing.Rectangle(0,0,mods.Width,mods.Height));
+                    bitmap.Save(Path.Combine(Path.GetTempPath(),"opencode","no-mods.png"));
+                }
+            }
+            Console.WriteLine("DLL and ZIP import, duplicate and traversal rejection, per-pack enable/disable passed");
+            bool invalid=false;
+            try {library.Create("..",false,0);} catch(IOException){invalid=true;}
+            Assert(invalid);
+            Console.WriteLine("Profile creation, clone, local DLLs, switching and interrupted switch recovery passed");
+            using(var welcome=new QuickGuide(true){Opacity=0,ShowInTaskbar=false}) {
+                welcome.Show();
+                var eng=(Button)welcome.Controls.Find("eng",true)[0];
+                var rus=(Button)welcome.Controls.Find("rus",true)[0];
+                var done=(Button)welcome.Controls.Find("done",true)[0];
+                var back=(Button)welcome.Controls.Find("back",true)[0];
+                Assert(eng.Visible && rus.Visible && !done.Visible);
+                rus.PerformClick();
+                Assert(welcome.Russian && !eng.Visible && done.Visible && done.Text=="Открыть установщик");
+                using(var bitmap=new System.Drawing.Bitmap(welcome.Width,welcome.Height)) {
+                    welcome.DrawToBitmap(bitmap,new System.Drawing.Rectangle(0,0,welcome.Width,welcome.Height));
+                    bitmap.Save(Path.Combine(Path.GetTempPath(),"opencode","no-guide-ru.png"));
+                }
+                back.PerformClick();
+                Assert(eng.Visible && !done.Visible);
+                eng.PerformClick();
+                Assert(!welcome.Russian && done.Text=="Open launcher");
+                done.PerformClick();
+                Assert(welcome.DialogResult==DialogResult.OK);
+            }
+            using(var help=new QuickGuide(false){Opacity=0,ShowInTaskbar=false}) {
+                help.Show();
+                Assert(!help.Controls.Find("eng",true)[0].Visible && help.Controls.Find("done",true)[0].Visible);
+                Console.WriteLine("Language choice, Russian and English guides, back and reopen passed");
+            }
+            using(var ui=new Launcher(false)) {
+                foreach(Control c in ui.Controls) if(c is FolderPath) {
+                    Console.WriteLine("Steam detection: "+c.Text);
+                    c.Text=root;
+                }
+                ui.StartPosition=FormStartPosition.Manual;
+                ui.Location=new System.Drawing.Point(-20000,-20000);
+                ui.ShowInTaskbar=false;
+                ui.Show();
+                Application.DoEvents();
+                while(!ui.Enabled) {Application.DoEvents(); System.Threading.Thread.Sleep(10);}
+                Assert(ui.Controls.Find("activeProfile",false)[0].Text=="Copy");
+                var language=(ComboBox)ui.Controls.Find("language",false)[0];
+                language.SelectedIndex=1;
+                Assert(ui.Enabled && Lang.Russian && Lang.Profile(Profiles.Original)=="Исходная сборка");
+                Assert(ui.Controls.Find("activeProfile",false)[0].Text=="Copy");
+                bool localized=false;
+                foreach(Control c in ui.Controls) if(c.Text=="Установить выбранное") localized=true;
+                Assert(localized);
+                using(var bitmap=new System.Drawing.Bitmap(ui.Width,ui.Height)) {
+                    ui.DrawToBitmap(bitmap,new System.Drawing.Rectangle(0,0,ui.Width,ui.Height));
+                    bitmap.Save(Path.Combine(Path.GetTempPath(),"opencode","no-modinstaller-preview.png"));
+                }
+                language.SelectedIndex=0;
+                Assert(!Lang.Russian && ui.Enabled && new Profiles(root,delegate{}).Active=="Copy");
+                // Use a sample display path for the preview instead of a personal temp directory.
+                foreach(Control c in ui.Controls) if(c is FolderPath) c.Text=@"D:\SteamLibrary\steamapps\common\Nuclear Option";
+                using(var bitmap=new System.Drawing.Bitmap(ui.Width,ui.Height)) {
+                    ui.DrawToBitmap(bitmap,new System.Drawing.Rectangle(0,0,ui.Width,ui.Height));
+                    bitmap.Save(Path.Combine(Path.GetTempPath(),"opencode","no-modinstaller-en.png"));
+                }
+                Console.WriteLine("ENG / RUS switching passed");
+            }
+            Console.WriteLine("PASS");
+        } finally { Directory.Delete(root,true); }
+    }
+}
