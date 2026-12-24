@@ -6,7 +6,17 @@ For Steam's Nuclear Option on Windows x64 (.NET Framework 4.8 recommended). Down
 
 **Скачать:** нужен только [NO-ModInstaller.exe](https://github.com/dunlun/NO-ModInstaller/releases/latest/download/NO-ModInstaller.exe). Закройте игру, проверьте папку, выберите **CNO-EVIL**, **NO-GPD** и **CNO-Extensions**, затем нажмите **Установить выбранное**. Для скачивания зависимостей нужен интернет.
 
-**Manual install:** The `NO-ModPack-1.1.1.zip` release asset includes NO-GPD 0.6.3 and CNO-Extensions 0.3.3 test. Install BepInEx 5 x64 and CNO-EVIL 1.1.9 separately. Back up your plugins, then merge the ZIP's `BepInEx` folder into the game directory. Only if you use Aryx, replace `BepInEx/plugins/NO-GPD/NO-GPD.dll` with `Profiles/Aryx/NO-GPD.dll` from the ZIP. GitHub's source archives are for developers.
+**Manual install:** The `NO-ModPack-1.2.0.zip` release asset includes NO-GPD 0.8.2 and CNO-Extensions 0.4.1 test. Install BepInEx 5 x64 and CNO-EVIL 1.1.9 separately. Back up your plugins, then merge the ZIP's `BepInEx` folder into the game directory. Only if you use Aryx, replace `BepInEx/plugins/NO-GPD/NO-GPD.dll` with `Profiles/Aryx/NO-GPD.dll` from the ZIP. NO-HOTAS is a separate optional download. GitHub's source archives are for developers.
+
+## Updating mods / Обновление модов
+
+Download the new EXE once to upgrade from launcher 1.1.1. Open **Check updates** to compare the active pack with the [catalog](mods.json). Select a row for its description and dependencies. **Install** adds a missing mod. **Update** updates one mod. **Update all** selects installed, outdated mods and any required dependencies. Review the list before confirming. The launcher backs up replaced files and leaves other profiles untouched.
+
+Disabled, imported, unknown-version and newer local builds stay untouched. Enable a disabled mod before updating it. Use **Graphics setup** separately for Frame Generation. Local-only plugins require an author-provided download. A warning indicates when bundled or cached catalog versions are shown instead of live results.
+
+Скачайте новый EXE один раз. Нажмите **Проверить версии**, чтобы сравнить версии модов активной сборки. Выберите строку для просмотра описания и зависимостей. Нажмите **Обновить** для одного мода или **Обновить все** для всех устаревших модов. Проверьте перечень перед подтверждением. Отключённые моды сначала нужно включить.
+
+![Update window](updates.png)
 
 **Window controls:** Drag the edges or maximize the launcher. The mod grid changes its column count with the available width. Click **Full screen** or press **F11** for borderless fullscreen on the current monitor. Press **Esc** or **F11** to restore the previous window or maximized view.
 
@@ -16,7 +26,7 @@ For Steam's Nuclear Option on Windows x64 (.NET Framework 4.8 recommended). Down
 
 1. Close Nuclear Option, open the launcher and check the detected Steam folder.
 2. To preserve your existing setup, enter a new name and choose **Clone active** or **Start empty** before installing anything. Your existing pack is called **My original setup**.
-3. Select CNO-EVIL to enable NO-GPD 0.6.3 and CNO-Extensions 0.3.3 test. CNO-EVIL is pinned to 1.1.9. Click **Install selected** to apply. BepInEx 5.4.23.6 x64 downloads from BepInEx/BepInEx on first install if needed. Existing BepInEx 5 is retained. Downloads are checked against SHA-256 and cached under `%LOCALAPPDATA%\NO-ModInstaller\cache`.
+3. Select CNO-EVIL to enable NO-GPD and CNO-Extensions. CNO-EVIL is pinned to 1.1.9. NO-HOTAS and Input Device Lock also work independently. Click **Install selected** to apply. BepInEx 5.4.23.6 x64 downloads from BepInEx/BepInEx on first install if needed. Existing BepInEx 5 is retained. Downloads are checked against SHA-256 and cached under `%LOCALAPPDATA%\NO-ModInstaller\cache`.
 4. Test in single player first. CNO-EVIL changes gameplay. Check multiplayer rules and agree on versions. Play via Steam launches Steam's installed copy.
 
 ## Local modpacks
@@ -56,14 +66,14 @@ Check for duplicate DLLs in other plugin folders before installing. The launcher
 
 ## Publishing personal mod updates
 
-The default build embeds the two personal mods and checks [dunlun/NO-ModInstaller](https://github.com/dunlun/NO-ModInstaller/releases) for releases. A missing repository or latest release (HTTP 404) falls back to the bundled versions, which may be older than installed files. Build command:
+1. Upload only the changed mod's compiled ZIP to a public GitHub release. Use a unique tag and filename. Mark mod-only releases **not latest** (`gh release create ... --latest=false`) so the main EXE link keeps working. Keep both NO-GPD variants at the same version.
+2. Update that mod's `version`, `url` and lowercase `sha256` in `mods.json` on `main`. For NO-GPD also update `aryxUrl` and `aryxSha256`. Use `(Get-FileHash .\file.zip -Algorithm SHA256).Hash.ToLowerInvariant()`. Never replace an asset under an existing version.
+3. Verify with **Check updates** after GitHub's raw file cache refreshes. The launcher reads `main/mods.json` at startup and on manual checks. Aryx, Blueprinter and Frame Generation also check their upstream GitHub releases. The catalog is trusted: protect write access to this repository. Only supported owners, dependencies and installation paths are accepted. New mod types or changed layouts require a launcher update.
+
+For a launcher release, build with the sibling NO-GPD and CNO-Extensions archives matching the catalog:
 
 ```powershell
-.\build.ps1 -Repository dunlun/NO-ModInstaller -Version 1.1.1 -Test
+.\build.ps1 -Repository dunlun/NO-ModInstaller -Version 1.2.0 -Test
 ```
 
-Attach both `dist/NO-ModInstaller.exe` and `dist/NO-ModPack-1.1.1.zip` to a stable GitHub release marked latest. For subsequent releases update the input archive names in `build.ps1`, increment `-Version`, rebuild and attach the EXE and new `NO-ModPack-X.Y.Z.zip` to the new latest release. Keep one matching archive per release. Publish only files you may redistribute.
-
-On startup the configured launcher downloads a newer pack automatically from that repository. Installation requires confirmation. GitHub must provide SHA-256 digests. Network or API failures can block installation. The EXE itself is updated manually. Changes to required filenames, dependencies or version pins require a new launcher. The bundled ZIP excludes third-party plugins; the build includes the CNO-Extensions font license and testing notes.
-
-Run `.\build.ps1 -Test` for a local build and temporary-folder integration checks with live GitHub downloads. Keep the two sibling source projects in place.
+Attach `dist/NO-ModInstaller.exe` and `dist/NO-ModPack-X.Y.Z.zip` to a stable release marked latest. The combined archive preserves compatibility with 1.1.1. The EXE itself is updated manually. Publish only files you may redistribute.

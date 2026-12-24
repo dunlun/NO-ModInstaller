@@ -1,0 +1,53 @@
+[
+  {
+    "name":"NO-GPD", "version":"0.8.2", "requires":["CNO-EVIL"],
+    "description":"Ground point designator. Automatically selects the Aryx build.",
+    "ru":"Целеуказатель. Версия для Aryx выбирается автоматически.",
+    "url":"https://github.com/dunlun/NO-ModInstaller/releases/download/v1.2.0/NO-GPD-0.8.2-CNO-EVIL.zip",
+    "sha256":"9d1d2e8aa4e8be375ce3b02bc0ced633281f2d8ee82961c187dcd5a508e4dfaf",
+    "aryxUrl":"https://github.com/dunlun/NO-ModInstaller/releases/download/v1.2.0/NO-GPD-0.8.2-Aryx-CNO-EVIL.zip",
+    "aryxSha256":"c981b4a849e498bc86ec5cf1a565d4b72e97a2c7f588df3986c9e0c23acc2734"
+  },
+  {
+    "name":"CNO-Extensions", "version":"0.4.1", "requires":["CNO-EVIL"],
+    "description":"Cockpit display extensions (test build).", "ru":"Дополнительные экраны кабины (тестовая версия).",
+    "url":"https://github.com/dunlun/NO-ModInstaller/releases/download/v1.2.0/CNO-Extensions-0.4.1-test.zip",
+    "sha256":"8abd2f44c371714655b02cf0c69071c0b6d667e0bb6d13f2749887e54fbd26db"
+  },
+  {
+    "name":"NO-HOTAS", "version":"0.5.2", "requires":[],
+    "description":"HOTAS bindings for countermeasures (test build).", "ru":"Привязки HOTAS для средств противодействия (тестовая версия).",
+    "url":"https://github.com/dunlun/NO-ModInstaller/releases/download/v1.2.0/NO-HOTAS-0.5.2-test.zip",
+    "sha256":"9daa6921410b6d6cc989674b9bc859a95dce63484e4c2b83a3de2fafd3cf9029"
+  },
+  {
+    "name":"Input Device Lock", "version":"1.1.0", "requires":[],
+    "description":"Locks the selected input device.", "ru":"Фиксирует выбранное устройство ввода.",
+    "url":"https://github.com/dunlun/NOInputDeviceLock/releases/download/Mod/InputDeviceLock_1.1.0.zip",
+    "sha256":"117a7074071615b208b19fc9c391c68fcf9df147bdabb8cc469caecdec4d41ce"
+  },
+  {
+    "name":"CNO-EVIL", "version":"1.1.9", "requires":[],
+    "description":"Gameplay overhaul. Pinned to the supported version.", "ru":"Изменения игрового процесса. Версия зафиксирована.",
+    "url":"https://github.com/croezus/CNO-EVIL/releases/download/v1.1.9/CNO-EVIL-v1.1.9.zip",
+    "sha256":"da975c41971a32e139edc0f1c0490be4f127bd4ae650a7f4f4376d0334026a95"
+  },
+  {
+    "name":"Aryx Weapons Pack", "version":"1.1.4", "requires":["Blueprinter"],
+    "description":"Additional aircraft weapons.", "ru":"Дополнительное авиационное вооружение.",
+    "url":"https://github.com/Aryx3D/AryxWeaponryPack/releases/download/1.1.4/AryxWeaponsPack_1.1.4.dll",
+    "sha256":"474a10837da1152e3a1b266995904f798219b53548de8fb6c13c7415c1d402c0"
+  },
+  {
+    "name":"Blueprinter", "version":"2.2.2", "requires":[],
+    "description":"Content loader for weapon packs.", "ru":"Загрузчик наборов вооружения.",
+    "url":"https://github.com/nikkorap/NOBlueprinter-Releases/releases/download/2.2.2/Blueprinter_2.2.2.dll",
+    "sha256":"565f76e22aa4284bb5e6b463be3601660a9ae6976a5658e5418e3ef3fec84945"
+  },
+  {
+    "name":"Frame Generation", "version":"0.6.4", "requires":[],
+    "description":"Choose FSR or DLSS in Graphics setup. Separate installer.", "ru":"Выберите FSR или DLSS в настройках графики. Отдельная установка.",
+    "url":"https://github.com/Talon-One-Fighter-Squadron/nuclear-option-frame-generation/releases/download/v0.6.4/NuclearOption-FrameGeneration-0.6.4-win-x64.zip",
+    "sha256":"2a5c002b480242eb3556bda0de02561283d08fcab61919eef0c76f872b1fcc1a"
+  }
+]

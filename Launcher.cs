@@ -13,7 +13,7 @@ using System.Web.Script.Serialization;
 using System.Windows.Forms;
 using Microsoft.Win32;
 
-class Pack {
+partial class Pack {
     public const string Plugins = "BepInEx/plugins/";
     public const string Evil = Plugins+"CNO-EVIL/CNOEVIL.dll";
     public const string Core = "BepInEx/core/BepInEx.dll";
@@ -24,7 +24,6 @@ class Pack {
     public string Version, Repo, EvilVersion = "1.1.9", Warning = "";
     static Stream Resource(string name) { return Assembly.GetExecutingAssembly().GetManifestResourceStream(name); }
     const string Profile="Profiles/Aryx/NO-GPD.dll";
-    public bool Bundled;
     public string Aryx, Blue, Frame;
     byte[] graphics;
     public Pack() {
@@ -56,8 +55,15 @@ class Pack {
             if(!result.ContainsKey(path)) throw new InvalidDataException("Missing: "+path);
         foreach(var pair in result) Files[pair.Key]=pair.Value;
     }
-    static WebClient Client() {
-        var client = new WebClient();
+    sealed class MetadataClient : WebClient {
+        protected override WebRequest GetWebRequest(Uri uri) {
+            var request=base.GetWebRequest(uri);
+            request.Timeout=5000;
+            return request;
+        }
+    }
+    static WebClient Client(bool metadata=false) {
+        var client = metadata?new MetadataClient():new WebClient();
         client.Headers["User-Agent"]="NO-ModInstaller/1.0";
         return client;
     }
@@ -91,7 +97,7 @@ class Pack {
         Release result;
         if(releases.TryGetValue(repo,out result)) return result;
         try {
-            using(var client=Client()) result=new JavaScriptSerializer().Deserialize<Release>(
+            using(var client=Client(true)) result=new JavaScriptSerializer().Deserialize<Release>(
                 client.DownloadString("https://api.github.com/repos/"+repo+"/releases/latest"));
         } catch(WebException e) {
             var response=e.Response as HttpWebResponse;
@@ -102,47 +108,6 @@ class Pack {
         }
         releases[repo]=result;
         return result;
-    }
-    void LatestPack(string repo) {
-        Release release=Fetch(repo);
-        if(release==null) {Bundled=true; return;}
-        foreach(var a in release.assets) {
-            var m = Regex.Match(a.name,@"^NO-ModPack-([0-9.]+)\.zip$");
-            if(!m.Success) continue;
-            string v=m.Groups[1].Value;
-            if(new Version(v)<=new Version(Version)) return;
-            using(var s=Download(repo,release.tag_name,a.name,a.digest)) ReadPack(s);
-            Version=v;
-            return;
-        }
-        throw new InvalidDataException("No matching release ZIP in "+repo);
-    }
-    string Community(string repo,string pattern,bool setup=false) {
-        var release=Fetch(repo);
-        foreach(var asset in release.assets) {
-            var match=Regex.Match(asset.name,pattern);
-            if(!match.Success) continue;
-            using(var bytes=(MemoryStream)Download(repo,release.tag_name,asset.name,asset.digest)) {
-                if(setup) graphics=bytes.ToArray();
-                else Files.Add(Plugins+asset.name,bytes.ToArray());
-            }
-            return match.Groups[1].Value;
-        }
-        throw new IOException("Unexpected release layout: "+repo);
-    }
-    bool includeEvil=true;
-    public void Refresh(bool aryx=false,bool blue=false,bool frame=false,bool evil=true) {
-        includeEvil=evil;
-        if(evil && !String.IsNullOrEmpty(Repo)) {
-            try { LatestPack(Repo); } catch(Exception e) { Warning="Pack update failed: "+e.Message; }
-        }
-        if(evil && !Files.ContainsKey(Evil))
-            using(var s=Download(Author,"v1.1.9","CNO-EVIL-v1.1.9.zip","sha256:da975c41971a32e139edc0f1c0490be4f127bd4ae650a7f4f4376d0334026a95"))
-                Read(s,new[]{Evil});
-        if(blue || aryx) Blue=Community("nikkorap/NOBlueprinter-Releases",@"\ABlueprinter_([0-9.]+)\.dll\z");
-        if(aryx) Aryx=Community("Aryx3D/AryxWeaponryPack",@"\AAryxWeaponsPack_([0-9.]+)\.dll\z");
-        if(frame) Frame=Community("Talon-One-Fighter-Squadron/nuclear-option-frame-generation",
-            @"\ANuclearOption-FrameGeneration-([0-9.]+)-win-x64\.zip\z",true);
     }
     public void ExtractGraphics(string dir) {
         using(var zip=new ZipArchive(new MemoryStream(graphics),ZipArchiveMode.Read)) {
@@ -195,15 +160,15 @@ class Pack {
                     throw new IOException(Lang.Text("Existing loader files found. Check {0} before installing.",name));
             Loader();
         }
-        if((includeEvil && !Files.ContainsKey(Evil)) || Warning!="") throw new IOException("Check downloads first.");
-        if(!includeEvil && (gpd || displays)) throw new IOException("These builds require CNO-EVIL.");
+        if((gpd || displays) && !Files.ContainsKey(Evil) && !File.Exists(Path.Combine(root,Evil)))
+            throw new IOException("These builds require CNO-EVIL.");
         string backups=Path.Combine(root,"NO-ModInstaller-backups");
         if(Directory.Exists(backups) && (File.GetAttributes(backups)&FileAttributes.ReparsePoint)!=0)
             throw new IOException("Linked backup directory: "+backups);
         string backup=Path.Combine(backups,DateTime.Now.ToString("yyyyMMdd-HHmmss")+"-"+Guid.NewGuid().ToString("N").Substring(0,8));
         var changes = new List<string>();
         var planned=new Dictionary<string,byte[]>(Files,StringComparer.OrdinalIgnoreCase);
-        if(Aryx!=null) planned[Personal[0]]=Files[Profile];
+        if(planned.ContainsKey(Profile)) planned[Personal[0]]=Files[Profile];
         planned.Remove(Profile);
         string plugins=Path.Combine(root,Plugins);
         var imported=Profiles.ImportedDlls(plugins);
@@ -276,6 +241,7 @@ partial class Launcher : Form {
     bool loading;
     FolderPath folder=new FolderPath();
     CheckBox gpd=new Toggle(), displays=new Toggle();
+    CheckBox hotas=new Toggle(), inputLock=new Toggle();
     CheckBox aryx=new Toggle(),blue=new Toggle();
     readonly ModGrid localMods=new ModGrid();
     readonly Label modTitle=new Label{BackColor=Theme.Card,ForeColor=Theme.White,Font=new Font("Segoe UI Semibold",14)};
@@ -343,7 +309,8 @@ partial class Launcher : Form {
     }
     int Choices() {
         return (gpd.Checked?1:0)|(displays.Checked?2:0)|(aryx.Checked?8:0)|
-            (blue.Checked?16:0)|(graphics.SelectedIndex<<5)|(evil.Checked?0:128);
+            (blue.Checked?16:0)|(graphics.SelectedIndex<<5)|(evil.Checked?0:128)|
+            (hotas.Checked?256:0)|(inputLock.Checked?512:0);
     }
     void LoadProfiles() {
         loading=true;
@@ -357,6 +324,7 @@ partial class Launcher : Form {
             active.Text=Lang.Profile(profiles.Active);
             int prefs=profiles.Selection(Registry.GetValue(Settings,"Selection",3) as int? ?? 3);
             evil.Checked=(prefs&128)==0;
+            hotas.Checked=(prefs&256)!=0; inputLock.Checked=(prefs&512)!=0;
             gpd.Checked=(prefs&1)!=0; displays.Checked=(prefs&2)!=0;
             aryx.Checked=(prefs&8)!=0;
             blue.Checked=aryx.Checked || (prefs&16)!=0; blue.Enabled=!aryx.Checked;
@@ -381,7 +349,15 @@ partial class Launcher : Form {
         } finally {loading=previous;}
     }
     void RenderMods() {
-        displays.Text=Lang.Text("CNO-Extensions   /   Test");
+        if(pack!=null && profiles!=null) {
+            pack.Scan(profiles,inventory);
+            foreach(var pair in managed) {
+                var row=pack.Rows[pair.Key];
+                pair.Value.Text=pair.Key+"  "+(row.Installed??(row.State=="Not installed"?row.Entry.version:""))+(row.Update?"  ↑":"");
+            }
+            int count=pack.Pending;
+            versions.Set(()=>Lang.Text("Updates available: {0}",count));
+        }
         localMods.Populate(profiles,inventory,managed);
         modTitle.Text=Lang.Text("Mod selection")+"  ·  "+localMods.Count;
     }
@@ -557,13 +533,20 @@ partial class Launcher : Form {
         Add(versions,"");
         updatesButton=ActionButton("Check updates",async delegate {
             if(profiles==null) return;
-            try {RefreshLocalMods(); Pack.ResetChecks(); await Run(false);}
+            try {
+                Pack.ResetChecks(); pack=null; await Run(false);
+                if(pack==null) return;
+                using(var dialog=new UpdateWindow(pack,profiles.Active)) {
+                    if(dialog.ShowDialog(this)==DialogResult.OK) await Run(true,dialog.Selection);
+                }
+            }
             catch(Exception e) {status.Error(e.Message);}
         },"refresh");
         addMods=ActionButton("Add mods",delegate {LocalFiles(true);},"add");
         addMods.Fill=Theme.Mint;
         managed.Add("CNO-EVIL",evil); managed.Add("Aryx Weapons Pack",aryx);
         managed.Add("NO-GPD",gpd); managed.Add("Blueprinter",blue); managed.Add("CNO-Extensions",displays);
+        managed.Add(Pack.Hotas,hotas); managed.Add(Pack.Input,inputLock);
         foreach(var pair in managed) {
             string key=pair.Key;
             var toggle=pair.Value;
@@ -609,23 +592,42 @@ partial class Launcher : Form {
         };
         FormClosing+=delegate(object sender,FormClosingEventArgs e){e.Cancel=busy;};
     }
-    async Task Run(bool apply) {
+    async Task Run(bool apply,List<string> requested=null) {
         if(busy || loading || profiles==null) return;
-        int mode=graphics.SelectedIndex;
-        bool weapons=aryx.Checked,prints=blue.Checked;
-        bool cno=evil.Checked;
-        if(apply && MessageBox.Show(Lang.Text("Update {0} with BepInEx 5 if missing and selected mods? Previous matching DLLs will be backed up and replaced.",Lang.Profile(profiles.Active))+
-            (profiles.Active==Profiles.Original?"\n\n"+Lang.Text("This changes your original setup. Cancel and choose Clone active to keep it intact."):"")+
-            (mode>0?"\n\n"+Lang.Text("Then run Talon-One-Fighter-Squadron's Setup.cmd for {0}? Graphics setup manages its own files separately.",graphics.Text):""),
-            Text,MessageBoxButtons.OKCancel)!=DialogResult.OK) return;
-        bool points=gpd.Checked, screens=displays.Checked;
+        int mode=requested==null?graphics.SelectedIndex:0;
         string path=folder.Text.Trim();
-        busy=true; Enabled=false;
+        busy=true;
         try {
+            if(pack==null) {
+                Enabled=false;
+                versions.Set("Checking GitHub releases...");
+                var next=new Pack();
+                await Task.Run(()=>next.CheckCatalog(saveLanguage));
+                pack=next;
+                Enabled=true;
+            }
+            RefreshLocalMods();
             if(apply) {
+                var selected=requested??new List<string>();
+                if(requested==null) foreach(var pair in managed) if(pair.Value.Checked) selected.Add(pair.Key);
+                var plan=pack.Plan(selected,requested==null);
+                if(mode>0) plan.Add(Pack.Graphics);
+                bool weapons=plan.Contains(Pack.Weapons) || pack.Rows[Pack.Weapons].Installed!=null;
+                if(requested!=null && plan.Count==0) return;
+                if(MessageBox.Show(this,Lang.Text("Update {0} with BepInEx 5 if missing and selected mods? Previous matching DLLs will be backed up and replaced.",Lang.Profile(profiles.Active))+
+                    "\n\n"+String.Join(", ",plan)+
+                    (profiles.Active==Profiles.Original?"\n\n"+Lang.Text("This changes your original setup. Cancel and choose Clone active to keep it intact."):"")+
+                    (mode>0?"\n\n"+Lang.Text("Then run Talon-One-Fighter-Squadron's Setup.cmd for {0}? Graphics setup manages its own files separately.",graphics.Text):""),
+                    Text,MessageBoxButtons.OKCancel,MessageBoxIcon.Question,MessageBoxDefaultButton.Button2)!=DialogResult.OK) return;
+                ClosedGame();
+                Enabled=false;
                 status.Set("Checking files and installing...");
-                await Task.Run(()=>pack.Install(path,points,screens,pack.Bundled || String.IsNullOrEmpty(pack.Repo)));
+                await Task.Run(()=>{
+                    pack.Prepare(plan,weapons);
+                    pack.Install(path,plan.Contains(Pack.Gpd),plan.Contains(Pack.Ext));
+                });
                 status.Set(pack.Result);
+                RefreshLocalMods();
                 profiles.Save(Choices());
                 if(mode>0) {
                     status.Set("Core mods installed. Running Frame Generation setup...");
@@ -639,19 +641,8 @@ partial class Launcher : Form {
                 }
                 RefreshLocalMods();
             } else {
-                pack=null; versions.Set("Checking GitHub releases...");
-                status.Set("Downloading and verifying packages...");
-                var next=await Task.Run(()=>{var p=new Pack(); p.Refresh(weapons,prints,mode>0,cno); return p;});
-                versions.Set(()=>Lang.Text("Pack")+" "+next.Version+"  /  BepInEx 5  /  "+(cno?"CNO-EVIL "+next.EvilVersion:Lang.Text("Custom selection")));
-                if(next.Warning!="") status.Error(next.Warning);
-                else {
-                    pack=next;
-                    aryx.Text="Aryx Weapons Pack  "+pack.Aryx;
-                    blue.Text="Blueprinter  "+pack.Blue;
-                    string message=!cno?"Add local plugins or install selected mods. Install also sets up BepInEx if missing.":pack.Bundled || String.IsNullOrEmpty(pack.Repo)?"Using bundled personal mods. No public pack release found.":"Packages verified. Select Install to apply.";
-                    string frame=pack.Frame;
-                    status.Set(()=>Lang.Text(message)+(mode>0?"\n"+Lang.Text("Frame Generation {0} ready for setup.",frame):""));
-                }
+                if(pack.Warning!="") status.Error(pack.Warning);
+                else status.Set("Use Check updates to compare installed and available versions.");
             }
         } catch(Exception e) {status.Error(e.Message); if(!apply) versions.Set("Download unavailable");}
         finally { busy=false; Enabled=true; install.Enabled=pack!=null; }

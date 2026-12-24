@@ -12,6 +12,15 @@ class Tests : Pack {
         }
     }
     protected override void CheckClosed() {}
+    void Refresh(bool aryx=false,bool blue=false,bool frame=false,bool evil=true) {
+        CheckCatalog(false);
+        var plan=new System.Collections.Generic.HashSet<string>();
+        if(evil) plan.UnionWith(new[]{Cno,Ext,Gpd});
+        if(aryx) plan.Add(Weapons);
+        if(blue||aryx) plan.Add(Printer);
+        if(frame) plan.Add(Graphics);
+        Prepare(plan,aryx);
+    }
     protected override Release Fetch(string repo) {
         if(Environment.GetEnvironmentVariable("NO_TEST_CACHE")!="1") return base.Fetch(repo);
         if(repo==Repo) return null;
@@ -25,6 +34,71 @@ class Tests : Pack {
         return new Release{assets=new[]{new Asset{name=name,digest="sha256:"+digest}}};
     }
     static void Assert(bool check) { if(!check) throw new Exception("Test failed"); }
+    static void CheckUpdates(string root) {
+        var pack=new Tests();
+        pack.CheckCatalog(Environment.GetEnvironmentVariable("NO_LIVE_CATALOG")=="1");
+        if(pack.Warning!="") throw new Exception(pack.Warning);
+        string json=File.ReadAllText("mods.json");
+        bool rejected=false;
+        try {pack.ParseCatalog(json.Replace("https://github.com/","https://example.com/"));} catch(InvalidDataException) {rejected=true;}
+        Assert(rejected);
+        Directory.CreateDirectory(Path.Combine(root,"NuclearOption_Data"));
+        File.WriteAllText(Path.Combine(root,"NuclearOption.exe"),"stub");
+        var profiles=new Profiles(root,delegate{});
+        pack.Scan(profiles,profiles.Inventory());
+        Assert(pack.Plan(new[]{Ext}).SetEquals(new[]{Cno,Ext}));
+        Assert(pack.Plan(new[]{Weapons}).SetEquals(new[]{Weapons,Printer}));
+        var plan=pack.Plan(new[]{Hotas,Input,Gpd,Ext});
+        pack.Prepare(plan,false);
+        pack.Install(root,true,true);
+        pack.Scan(profiles,profiles.Inventory());
+        foreach(string key in plan) {
+            var row=pack.Rows[key];
+            Console.WriteLine(key+" "+row.Installed+" / "+row.State);
+            Assert(row.State=="Up to date");
+        }
+        Assert(pack.Pending==0);
+        string prior=Path.Combine("dist","NO-ModPack-1.1.1.zip");
+        if(File.Exists(prior)) {
+            using(var zip=new ZipArchive(File.OpenRead(prior))) foreach(var entry in zip.Entries) {
+                string path=entry.FullName.Replace('\\','/');
+                if(path!=Personal[0] && path!=Personal[1]) continue;
+                using(var stream=entry.Open()) using(var dest=File.Create(Path.Combine(root,path))) stream.CopyTo(dest);
+            }
+        } else {
+            pack.Catalog[Gpd].version="0.9.0";
+            pack.Catalog[Ext].version="0.5.0";
+        }
+        pack.Scan(profiles,profiles.Inventory());
+        Assert(pack.Pending==2);
+        foreach(bool ru in new[]{true,false}) {
+            Lang.Russian=ru;
+            using(var view=new UpdateWindow(pack,"Flight group"){Opacity=0}) {
+                view.Show();Application.DoEvents();
+                using(var image=new System.Drawing.Bitmap(view.Width,view.Height)) {
+                    view.DrawToBitmap(image,new System.Drawing.Rectangle(0,0,view.Width,view.Height));
+                    image.Save(Path.Combine(Path.GetTempPath(),"opencode",ru?"updates-ru.png":"updates.png"));
+                }
+                ((Button)view.Controls["updateAll"]).PerformClick();
+                Assert(view.Selection.Count==2 && view.Selection.Contains(Gpd) && view.Selection.Contains(Ext));
+            }
+        }
+        plan=pack.Plan(new[]{Ext});
+        Assert(plan.SetEquals(new[]{Ext}));
+        string before=Convert.ToBase64String(File.ReadAllBytes(Path.Combine(root,Personal[0])));
+        pack.Prepare(plan,false);
+        pack.Install(root,false,true);
+        Assert(Convert.ToBase64String(File.ReadAllBytes(Path.Combine(root,Personal[0])))==before);
+        pack.CheckCatalog(false);
+        pack.Scan(profiles,profiles.Inventory());
+        Assert(pack.Rows[Ext].State=="Up to date");
+        profiles.SetMod(profiles.Inventory()[Hotas],false);
+        pack.Catalog[Ext].version="0.1.0";
+        pack.Scan(profiles,profiles.Inventory());
+        Assert(pack.Rows[Ext].State=="Newer local build" && pack.Rows[Hotas].State=="Enable first");
+        Assert(pack.Plan(new[]{Ext,Hotas},true).Count==0);
+        Console.WriteLine("Individual updates, update all, dependency planning, source checks and downgrade protection passed");
+    }
     static void ExpectRefusal(Action action) {
         try {action();} catch(IOException) {return;}
         throw new Exception("Expected protected profile operation to be refused");
@@ -149,12 +223,17 @@ class Tests : Pack {
             var actual=new Profiles(inspect,delegate{throw new IOException("Read-only scan");});
             Console.WriteLine("Active: "+actual.Active);
             foreach(var pair in actual.Inventory()) Console.WriteLine(pair.Key+" / "+(actual.IsOn(pair.Value)?"active":"available"));
+            var check=new Pack();
+            check.CheckCatalog(false);
+            check.Scan(actual,actual.Inventory());
+            foreach(var r in check.Rows.Values) Console.WriteLine(r.Name+" "+r.Installed+" / "+r.State);
         }
         var root=Path.Combine(Path.GetTempPath(),"opencode",Guid.NewGuid().ToString());
         Directory.CreateDirectory(Path.Combine(root,"NuclearOption_Data"));
         try {
             File.WriteAllText(Path.Combine(root,"NuclearOption.exe"),"stub");
             CheckManager(Path.Combine(root,"management"));
+            CheckUpdates(Path.Combine(root,"updates"));
             var p=new Tests();
             p.Refresh();
             Assert(p.Warning=="");
