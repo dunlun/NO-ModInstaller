@@ -86,6 +86,7 @@ static class Lang {
         {"Version","Версия"},
         {"Description","Описание"},
         {"Requires","Зависимости"},
+        {"Source","Источник"},
         {"Plugins: {0}","Плагинов: {0}"},
         {"Download pack","Скачать сборку"},
         {"Downloads go into a new inactive pack. Your current mods and settings stay in place.","Моды будут загружены в новую неактивную сборку. Ваши моды и настройки останутся на месте."},

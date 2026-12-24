@@ -1,4 +1,4 @@
-param([string]$Repository = 'dunlun/NO-ModInstaller', [version]$Version = '1.4.0', [switch]$Test)
+param([string]$Repository = 'dunlun/NO-ModInstaller', [version]$Version = '1.4.1', [switch]$Test)
 $ErrorActionPreference = 'Stop'
 if ($Repository -and $Repository -notmatch '^[\w.-]+/[\w.-]+$') { throw 'Use owner/repo' }
 Add-Type -AssemblyName System.IO.Compression.FileSystem

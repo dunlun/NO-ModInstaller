@@ -1,11 +1,12 @@
 using System;
+using System.Diagnostics;
 using System.Drawing;
 using System.Windows.Forms;
 
 sealed class PackPreview : Form {
     readonly TextBox name=new TextBox{MaxLength=48,BackColor=Theme.Field,ForeColor=Theme.White};
     public string PackName {get{return name.Text.Trim();}}
-    public PackPreview(Pack pack,SharedPack shared,bool ready) {
+    public PackPreview(Pack pack,SharedPack shared,bool ready,Action<string> openLink=null) {
         Font=new Font("Segoe UI",10);Theme.Window(this);
         Text="NO-ModInstaller  /  "+Lang.Text("Pack preview");
         StartPosition=FormStartPosition.CenterParent;ShowInTaskbar=false;
@@ -35,17 +36,30 @@ sealed class PackPreview : Form {
         table.ColumnHeadersDefaultCellStyle=new DataGridViewCellStyle(table.DefaultCellStyle){
             BackColor=Theme.Field,ForeColor=Theme.Muted,SelectionBackColor=Theme.Field};
         var labels=new[]{"Mod","Version","Description","Requires"};
-        int[] widths={24,12,46,18};
+        int[] widths={23,10,42,15};
         for(int i=0;i<labels.Length;i++) table.Columns.Add(new DataGridViewTextBoxColumn{
             HeaderText=Lang.Text(labels[i]),FillWeight=widths[i],SortMode=DataGridViewColumnSortMode.NotSortable});
+        table.Columns.Add(new DataGridViewLinkColumn{Name="repository",HeaderText=Lang.Text("Source"),
+            FillWeight=10,MinimumWidth=78,LinkColor=Theme.Mint,ActiveLinkColor=Theme.White,
+            TrackVisitedState=false,LinkBehavior=LinkBehavior.AlwaysUnderline,
+            SortMode=DataGridViewColumnSortMode.NotSortable});
         foreach(string key in shared.mods) {
             if(key==Pack.Graphics) continue;
             var entry=pack.Catalog[key];
             string dep=entry.requires.Length==0?"BepInEx 5":String.Join(", ",entry.requires);
-            int i=table.Rows.Add(key,entry.version,entry.LocalizedDescription,dep);
+            int i=table.Rows.Add(key,entry.version,entry.LocalizedDescription,dep,"GitHub");
+            table.Rows[i].Cells["repository"].ToolTipText=Pack.RepositoryUrl(key);
             table.Rows[i].Tag=pack.PreviewSource(key,shared);
             table.Rows[i].Cells[1].Style.ForeColor=Theme.Mint;
         }
+        table.CellContentClick+=delegate(object sender,DataGridViewCellEventArgs e) {
+            if(e.RowIndex<0 || e.ColumnIndex!=table.Columns["repository"].Index) return;
+            string url=Pack.RepositoryUrl((string)table.Rows[e.RowIndex].Cells[0].Value);
+            try {
+                if(openLink!=null) openLink(url);
+                else Process.Start(new ProcessStartInfo(url){UseShellExecute=true});
+            } catch(Exception error) {MessageBox.Show(this,error.Message,Text);}
+        };
         count.Text=Lang.Text("Plugins: {0}",table.Rows.Count);
         var source=new Label{ForeColor=Theme.Muted,AutoEllipsis=true};
         source.SetBounds(20,445,900,38);

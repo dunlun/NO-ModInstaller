@@ -30,17 +30,42 @@ class Tests : Pack {
         if(frame) plan.Add(Graphics);
         Prepare(plan,aryx);
     }
-    protected override Release Fetch(string repo) {
-        if(Environment.GetEnvironmentVariable("NO_TEST_CACHE")!="1") return base.Fetch(repo);
-        if(repo==Repo) return null;
-        string name,digest;
-        switch(repo) {
-            case "croezus/CNO-EVIL": throw new Exception("Unexpected CNO-EVIL release lookup");
-            case "Aryx3D/AryxWeaponryPack": name="AryxWeaponsPack_1.1.4.dll"; digest="474a10837da1152e3a1b266995904f798219b53548de8fb6c13c7415c1d402c0"; break;
-            case "nikkorap/NOBlueprinter-Releases": name="Blueprinter_2.2.2.dll"; digest="565f76e22aa4284bb5e6b463be3601660a9ae6976a5658e5418e3ef3fec84945"; break;
-            default: name="NuclearOption-FrameGeneration-0.6.4-win-x64.zip"; digest="2a5c002b480242eb3556bda0de02561283d08fcab61919eef0c76f872b1fcc1a"; break;
+    class NewEvilRelease : Pack {
+        public string Digest="sha256:"+new string('a',64);
+        protected override Release Fetch(string repo) {
+            if(repo!="croezus/CNO-EVIL") throw new Exception(repo);
+            return new Release{tag_name="v99.1.0",assets=new[]{
+                new Asset{name="CNO-EVIL-NOMM.zip",digest="sha256:"+new string('b',64)},
+                new Asset{name="CNO-EVIL-v99.1.0.zip",digest=Digest}
+            }};
         }
-        return new Release{assets=new[]{new Asset{name=name,digest="sha256:"+digest}}};
+    }
+    static void CheckEvil(Profiles profiles) {
+        var sample=new NewEvilRelease();
+        sample.CheckCatalog(false);
+        var mod=sample.Catalog[Cno];
+        string fallback=mod.version;
+        sample.Digest=null;
+        sample.CheckCommunity(Cno);
+        Assert(mod.version==fallback && sample.Warning!="");
+        sample.Digest="sha256:"+new string('a',64);
+        sample.CheckCommunity(Cno);
+        Assert(mod.version=="99.1.0" && mod.sha256==new string('a',64) &&
+            mod.url=="https://github.com/croezus/CNO-EVIL/releases/download/v99.1.0/CNO-EVIL-v99.1.0.zip");
+        sample.Scan(profiles,profiles.Inventory());
+        Assert(sample.Rows[Cno].Update && sample.Plan(new[]{Cno}).SetEquals(new[]{Cno}));
+        if(Environment.GetEnvironmentVariable("NO_LIVE_CNO")=="1") {
+            var live=new Pack();
+            live.CheckCatalog(false);
+            live.Catalog[Cno].version="0.0.0";
+            live.Catalog[Cno].url=live.Catalog[Cno].url.Replace(fallback,"0.0.0");
+            live.CheckCommunity(Cno);
+            Assert(live.Warning=="" && live.Catalog[Cno].version!="0.0.0");
+            live.Prepare(new System.Collections.Generic.HashSet<string>{Cno},false);
+            Assert(live.Files.ContainsKey(Evil));
+            Console.WriteLine("Live CNO-EVIL: "+live.Catalog[Cno].url);
+        }
+        Console.WriteLine("CNO-EVIL update detection, standard ZIP selection and missing checksum fallback passed");
     }
     static void Assert(bool check) { if(!check) throw new Exception("Test failed"); }
     static void Picture(Form view,string file) {
@@ -71,11 +96,20 @@ class Tests : Pack {
         Assert(profiles.LoaderReady && profiles.Inventory().Count==0);
         foreach(bool ru in new[]{true,false}) {
             Lang.Russian=ru;
-            using(var preview=new PackPreview(pack,preset,true){Opacity=0}) {
+            string opened=null;
+            using(var preview=new PackPreview(pack,preset,true,url=>opened=url){Opacity=0}) {
                 preview.Show();Application.DoEvents();
                 var table=(DataGridView)preview.Controls["previewMods"];
                 Assert(table.Rows.Count==9 && preview.Controls["downloadPack"].Enabled);
-                foreach(DataGridViewRow row in table.Rows) Assert((string)row.Cells[0].Value!=Graphics);
+                foreach(DataGridViewRow row in table.Rows) {
+                    string key=(string)row.Cells[0].Value;
+                    Assert(key!=Graphics && row.Cells["repository"] is DataGridViewLinkCell);
+                    opened=null;
+                    typeof(DataGridView).GetMethod("OnCellContentClick",System.Reflection.BindingFlags.NonPublic|System.Reflection.BindingFlags.Instance,
+                        null,new[]{typeof(DataGridViewCellEventArgs)},null).Invoke(table,new object[]{new DataGridViewCellEventArgs(4,row.Index)});
+                    Assert(opened!=null && pack.Catalog[key].url.StartsWith(opened+"/releases/download/"));
+                    if(key==Cno) Assert(opened=="https://github.com/croezus/CNO-EVIL");
+                }
                 Picture(preview,ru?"pack-preview-ru.png":"pack-preview.png");
                 preview.Close();
             }
@@ -113,6 +147,7 @@ class Tests : Pack {
             Assert(row.State=="Up to date");
         }
         Assert(pack.Pending==0);
+        CheckEvil(profiles);
         string prior=Path.Combine("dist","NO-ModPack-1.1.1.zip");
         if(File.Exists(prior)) {
             using(var zip=new ZipArchive(File.OpenRead(prior))) foreach(var entry in zip.Entries) {
@@ -352,7 +387,6 @@ class Tests : Pack {
             Directory.Delete(evil);
             p.Install(root,true,true);
             Console.WriteLine("Rollback passed");
-            Assert(p.EvilVersion=="1.1.9");
             var all=new Tests();
             all.Refresh(true,false,true);
             Console.WriteLine("Aryx "+all.Aryx+", Blueprinter "+all.Blue+", graphics "+all.Frame);

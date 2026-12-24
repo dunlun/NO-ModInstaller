@@ -21,7 +21,7 @@ partial class Pack {
         Plugins+"CNO-Extensions/CnoExtensions.dll", Plugins+"CNO-Extensions/ChakraPetch-SemiBold.ttf",
         Plugins+"CNO-Extensions/chakrapetch-OFL.txt" };
     public Dictionary<string,byte[]> Files = new Dictionary<string,byte[]>(StringComparer.OrdinalIgnoreCase);
-    public string Version, Repo, EvilVersion = "1.1.9", Warning = "";
+    public string Version, Repo, Warning = "";
     static Stream Resource(string name) { return Assembly.GetExecutingAssembly().GetManifestResourceStream(name); }
     const string Profile="Profiles/Aryx/NO-GPD.dll";
     public string Aryx, Blue, Frame;
@@ -59,7 +59,7 @@ partial class Pack {
     }
     static WebClient Client(bool metadata=false) {
         var client = metadata?new MetadataClient():new WebClient();
-        client.Headers["User-Agent"]="NO-ModInstaller/1.3";
+        client.Headers["User-Agent"]="NO-ModInstaller/1.4.1";
         return client;
     }
     static string Hash(byte[] bytes) {

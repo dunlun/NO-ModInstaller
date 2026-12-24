@@ -28,7 +28,7 @@
   },
   {
     "name":"CNO-EVIL", "version":"1.1.9", "requires":[],
-    "description":"Gameplay overhaul. Pinned to the supported version.", "ru":"Изменения игрового процесса. Версия зафиксирована.",
+    "description":"Gameplay overhaul.", "ru":"Изменения игрового процесса.",
     "url":"https://github.com/croezus/CNO-EVIL/releases/download/v1.1.9/CNO-EVIL-v1.1.9.zip",
     "sha256":"da975c41971a32e139edc0f1c0490be4f127bd4ae650a7f4f4376d0334026a95"
   },

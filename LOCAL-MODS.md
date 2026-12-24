@@ -6,7 +6,7 @@ Snapshot of **My original setup** and the previous BepInEx log, 24 December 2026
 |---|---|---|
 | CNO-Extensions | 0.4.1 | GitHub, test build |
 | NO-GPD | 0.8.2 | GitHub, CNO or Aryx + CNO variant |
-| CNO-EVIL | 1.1.9 | GitHub, default 1.1.9 |
+| CNO-EVIL | 1.1.9 | Latest stable GitHub release |
 | Aryx Weapons Pack | 1.1.4 (DLL filename; plugin reports 1.0.0) | GitHub |
 | Blueprinter | 2.2.1 | GitHub; 2.2.2 available in local download cache |
 | Frame Generation | 0.6.4 | Nuclear Option DLSS, including Credits and its patcher |

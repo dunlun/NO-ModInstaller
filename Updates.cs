@@ -63,8 +63,8 @@ partial class Pack {
             ValidateAsset(m.name,m.url,m.sha256);
             if(m.name==Gpd) ValidateAsset(Gpd,m.aryxUrl,m.aryxSha256);
             string required=m.name==Gpd || m.name==Ext?Cno:m.name==Weapons?Printer:null;
-            if(m.requires.Length!=(required==null?0:1) || (required!=null && m.requires[0]!=required) ||
-               (m.name==Cno && m.version!=EvilVersion)) throw new InvalidDataException("Unsupported dependency: "+m.name);
+            if(m.requires.Length!=(required==null?0:1) || (required!=null && m.requires[0]!=required))
+                throw new InvalidDataException("Unsupported dependency: "+m.name);
             parsed.Add(m.name,m);
         }
         if(parsed.Count!=Owners.Count) throw new InvalidDataException("Incomplete catalog");
@@ -82,8 +82,7 @@ partial class Pack {
                 ParseCatalog(client.DownloadString("https://raw.githubusercontent.com/"+Repo+"/main/catalog.json"));
             }
         } catch(Exception) {Warning="Using bundled catalog. Check your connection.";}
-        Parallel.ForEach(new[]{Gpd,Ext,Hotas,Input,Weapons,Printer,Graphics,Camera,Vibration},
-            new ParallelOptions{MaxDegreeOfParallelism=4},CheckCommunity);
+        Parallel.ForEach(Owners.Keys,new ParallelOptions{MaxDegreeOfParallelism=4},CheckCommunity);
     }
     static Asset FindAsset(Release release,string name,string filename) {
         foreach(var asset in release.assets) if(asset.name==filename && asset.digest!=null && asset.digest.StartsWith("sha256:")) {
@@ -92,10 +91,13 @@ partial class Pack {
         }
         throw new InvalidDataException(filename);
     }
-    static string AssetUrl(string name,string tag,string filename) {
-        return "https://github.com/"+Owners[name]+"/releases/download/"+tag+"/"+filename;
+    public static string RepositoryUrl(string name) {
+        return "https://github.com/"+Owners[name];
     }
-    void CheckCommunity(string name) {
+    static string AssetUrl(string name,string tag,string filename) {
+        return RepositoryUrl(name)+"/releases/download/"+tag+"/"+filename;
+    }
+    internal void CheckCommunity(string name) {
         try {
             var m=Catalog[name];
             var release=Fetch(Owners[name]);
@@ -196,7 +198,7 @@ partial class Pack {
             foreach(string dep in Catalog[key].requires) {
                 var row=Rows[dep];
                 if(row.CanApply) result.Add(dep);
-                else if(row.State!="Up to date" && !(dep==Printer && row.State=="Newer local build"))
+                else if(row.State!="Up to date" && row.State!="Newer local build")
                     throw new IOException(Lang.Text("Enable a compatible version of {0} first.",dep));
             }
         }

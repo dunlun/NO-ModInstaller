@@ -18,13 +18,13 @@ Click **Install BepInEx** to install only the shared loader. Skip this step if B
 
 **Скачать:** нужен только [NO-ModInstaller.exe](https://github.com/dunlun/NO-ModInstaller/releases/latest/download/NO-ModInstaller.exe). Закройте игру и проверьте папку. **Установить BepInEx** устанавливает только загрузчик. Для модов выберите **Добавить моды → Каталог модов**. Нажмите **Управление сборками → Сборка dunlun**, просмотрите список и выберите **Скачать сборку**. После загрузки переключитесь на новую сборку. Графика настраивается отдельно.
 
-Select a row in the preview to see its GitHub repository and release file. Canceling leaves profiles untouched.
+Click **GitHub** in any preview row to open the author's repository in your browser before downloading. Select the row to see the exact release filename. Canceling leaves profiles untouched.
 
 ![Preview before downloading](pack-preview.png)
 
 ## Updating mods / Обновление модов
 
-Download the new EXE once to upgrade older launchers. Open **Check updates** to compare installed plugins in the active pack with the [catalog](catalog.json). Select a row for its description and dependencies. **Update** updates one mod. **Update all** selects installed, outdated mods and any required dependencies. Review the list before confirming. The launcher backs up replaced files and leaves other profiles untouched.
+Replace older launchers with the latest EXE. The old combined download archives are no longer available. Open **Check updates** to compare installed plugins in the active pack with the [catalog](catalog.json). Select a row for its description and dependencies. **Update** updates one mod. **Update all** selects installed, outdated mods and any required dependencies. Review the list before confirming. The launcher backs up replaced files and leaves other profiles untouched.
 
 Disabled, imported, unknown-version and newer local builds stay untouched. Enable a disabled mod before updating it. Use **Graphics setup** separately for Frame Generation. Local-only plugins require an author-provided download. A warning indicates when bundled or cached catalog versions are shown instead of live results.
 
@@ -40,7 +40,7 @@ Disabled, imported, unknown-version and newer local builds stay untouched. Enabl
 
 1. Close Nuclear Option, open the launcher and check the detected Steam folder.
 2. To preserve your existing setup, enter a new name and choose **Clone active** or **Start empty** before installing anything. Your existing pack is called **My original setup**.
-3. Use **Install BepInEx** for BepInEx 5.4.23.6 x64. Existing BepInEx 5 is retained. Use **Add mods** for plugins. NO-GPD and CNO-Extensions require CNO-EVIL 1.1.9. NO-HOTAS and Input Device Lock also work independently. Downloads are checked against SHA-256 and cached under `%LOCALAPPDATA%\NO-ModInstaller\cache`.
+3. Use **Install BepInEx** for BepInEx 5.4.23.6 x64. Existing BepInEx 5 is retained. Use **Add mods** for plugins. NO-GPD and CNO-Extensions require [CNO-EVIL](https://github.com/croezus/CNO-EVIL). The launcher checks its latest stable GitHub release and uses the standard versioned ZIP. Check compatibility with your other plugins before upgrading. Downloads are checked against SHA-256 and cached under `%LOCALAPPDATA%\NO-ModInstaller\cache`.
 4. Test in single player first. CNO-EVIL changes gameplay. Check multiplayer rules and agree on versions. Play via Steam launches Steam's installed copy.
 
 ## Local modpacks
@@ -83,13 +83,13 @@ Check for duplicate DLLs in other plugin folders before installing. The launcher
 ## Publishing personal mod updates
 
 1. Publish a new stable release on the **mod's own repository**, marked latest, with tag `vX.Y.Z`. Keep asset names and ZIP layouts consistent with [catalog.json](catalog.json), replacing only the version. Include both NO-GPD variants. Never replace an asset under an existing version.
-2. Verify with **Check updates**. The launcher queries the upstream release APIs, except for pinned CNO-EVIL. Update the fallback `version`, `url` and lowercase `sha256` in `catalog.json` on `main` for clients affected by GitHub rate limits. For NO-GPD also update `aryxUrl` and `aryxSha256`. Keep `mods.json` for legacy 1.2 clients.
+2. Verify with **Check updates**. The launcher queries all upstream release APIs. Update the fallback `version`, `url` and lowercase `sha256` in `catalog.json` on `main` for clients affected by GitHub rate limits. For NO-GPD also update `aryxUrl` and `aryxSha256`.
 3. Keep the manager repository's latest release for the EXE. The catalog is trusted: protect write access. Only supported owners, dependencies and installation paths are accepted. New managed mod types or changed layouts require a launcher update.
 
 For a launcher release, build on Windows with .NET Framework. No sibling projects or mod archives are required. Tests use temporary game folders and download any missing release assets.
 
 ```powershell
-.\build.ps1 -Repository dunlun/NO-ModInstaller -Version 1.4.0 -Test
+.\build.ps1 -Repository dunlun/NO-ModInstaller -Version 1.4.1 -Test
 ```
 
 Attach only `dist/NO-ModInstaller.exe` to a stable release marked latest. The EXE itself is updated manually.

@@ -1,8 +1,8 @@
 [
   {
     "name":"NO-GPD", "version":"0.8.2", "requires":["CNO-EVIL"],
-    "description":"Ground point designator. Automatically selects the Aryx build.",
-    "ru":"Целеуказатель. Версия для Aryx выбирается автоматически.",
+    "description":"Ground point designator with automatic Aryx support.",
+    "ru":"Целеуказатель с автоматической поддержкой Aryx.",
     "url":"https://github.com/dunlun/NO-GPD/releases/download/v0.8.2/NO-GPD-0.8.2-CNO-EVIL.zip",
     "sha256":"9d1d2e8aa4e8be375ce3b02bc0ced633281f2d8ee82961c187dcd5a508e4dfaf",
     "aryxUrl":"https://github.com/dunlun/NO-GPD/releases/download/v0.8.2/NO-GPD-0.8.2-Aryx-CNO-EVIL.zip",
@@ -16,7 +16,7 @@
   },
   {
     "name":"NO-HOTAS", "version":"0.5.2", "requires":[],
-    "description":"HOTAS bindings for countermeasures (test build).", "ru":"Привязки HOTAS для средств противодействия (тестовая версия).",
+    "description":"HOTAS bindings for countermeasures (test build).", "ru":"Управление ловушками с HOTAS (тестовая версия).",
     "url":"https://github.com/dunlun/NO-HOTAS/releases/download/v0.5.2/NO-HOTAS-0.5.2-test.zip",
     "sha256":"9daa6921410b6d6cc989674b9bc859a95dce63484e4c2b83a3de2fafd3cf9029"
   },
@@ -28,7 +28,7 @@
   },
   {
     "name":"CNO-EVIL", "version":"1.1.9", "requires":[],
-    "description":"Gameplay overhaul. Pinned to the supported version.", "ru":"Изменения игрового процесса. Версия зафиксирована.",
+    "description":"Gameplay overhaul. Latest stable GitHub release.", "ru":"Изменения геймплея. Стабильный релиз GitHub.",
     "url":"https://github.com/croezus/CNO-EVIL/releases/download/v1.1.9/CNO-EVIL-v1.1.9.zip",
     "sha256":"da975c41971a32e139edc0f1c0490be4f127bd4ae650a7f4f4376d0334026a95"
   },
@@ -46,7 +46,7 @@
   },
   {
     "name":"Loadout Camera", "version":"1.5.1", "requires":[],
-    "description":"Orbit, tilt and zoom in the loadout menu.", "ru":"Вращение, наклон и масштаб камеры в меню вооружения.",
+    "description":"Orbit, tilt and zoom in the loadout menu.", "ru":"Управление камерой в меню вооружения.",
     "url":"https://github.com/hangarworkshopmods-maker/Nuclear-Option-LoadoutCamera/releases/download/v1.5.1/LoadoutCamera.dll",
     "sha256":"bc8f0a53f33bfd6fb0709fe9c133f79c15f6dfdb787f4557fb41b1accefee06d"
   },
