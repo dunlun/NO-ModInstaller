@@ -89,11 +89,27 @@ static void tests(Engine &e,QString root) {
     s.create("Копия",s.active);
     s.toggle("NO-GPD",false);
     require(s.contents("Копия").size()==9 && s.contents(s.active).size()==8,"Isolation");
+    require(s.copies()["NO-GPD"].size()==2,"Connected packs");
+    bool blocked=false;
+    try {e.run("removeMod","CNO-EVIL","Копия");} catch(const QString &){blocked=true;}
+    require(blocked,"Delete dependency guard");
+    s.create("Removal","Копия");
+    write(s.library+"/Removal/patchers/NO-GPD/test.txt","test");
+    e.run("removeMod","NO-GPD","Removal");
+    require(s.contents("Removal").size()==8 && s.contents("Копия").size()==9 &&
+        !QFileInfo::exists(s.library+"/Removal/patchers/NO-GPD") &&
+        !entries(root+"/NO-ModInstaller-backups").filter("deleted-").isEmpty(),"Scoped delete");
+    s.remove("Removal");
+    s.importFile("DeleteMe.dll","test");
+    s.toggle("DeleteMe",true);s.toggle("DeleteMe",false);
+    e.run("removeMod","DeleteMe",s.active);
+    require(!s.inventory().contains("deleteme"),"Parked import removal");
+    logLine("Linked packs, protected dependencies, scoped delete, patchers and parked imports passed");
     s.toggle("NO-GPD",true);
     s.rename("Копия","Copy");s.remove("Copy");
     for(auto entry:s.packs(true)) {
         auto key=entry.toObject()["key"].toString();
-        if(key!=singleKey) s.restore(key,"Training");
+        if(key!=singleKey && key.endsWith("_Copy")) s.restore(key,"Training");
     }
     s.activate("Training");s.importFile("Personal.dll","test");
     s.toggle("Personal",true);s.toggle("Personal",false);
@@ -165,6 +181,8 @@ public:
     bool busy() const {return running;}
     Q_INVOKABLE bool russian() {return !test && prefs.value("Language").toString()=="RUS";}
     Q_INVOKABLE bool first() {return !test && prefs.value("QuickGuideSeen").toInt()!=1;}
+    Q_INVOKABLE int viewMode() {return test?0:qBound(0,prefs.value("PluginView",0).toInt(),2);}
+    Q_INVOKABLE void saveView(int mode) {if(!test) prefs.setValue("PluginView",qBound(0,mode,2));}
     Q_INVOKABLE void language(bool ru,bool seen) {
         if(test) return;
         prefs.setValue("Language",ru?"RUS":"ENG");
@@ -192,7 +210,7 @@ public:
         connect(watcher,&QFutureWatcher<Result>::finished,this,[this,watcher,op]{
             auto r=watcher->result();watcher->deleteLater();
             engine=r.e;snapshot=r.state;running=false;
-            if(!test && !snapshot.isEmpty()) prefs.setValue("QtFolder",engine.path);
+            if(!test && snapshot["valid"].toBool()) prefs.setValue("QtFolder",engine.path);
             emit changed();
             if(!engine.installer.isEmpty()) {
                 if(QProcess::startDetached(engine.installer,{})) QCoreApplication::quit();
@@ -207,7 +225,10 @@ public:
                 emit progress(phase,file,received,total,index,count);
             };
             try {e.run(op,arg,value);} catch(const QString &msg){error=msg;}
-            try {Store s(e.path);state=e.state(s);} catch(const QString &msg){error=msg;}
+            try {Store s(e.path);state=e.state(s);} catch(const QString &msg){
+                if(op=="check" || op=="upgrade") state["update"]=e.update;
+                else error=msg;
+            }
             return Result{e,state,error};
         }));
     }
@@ -219,6 +240,7 @@ signals:
 };
 int main(int argc,char **argv) {
     QGuiApplication app(argc,argv);
+    app.setApplicationDisplayName("DNL — DunluN's Mod Launcher");
     bool test=app.arguments().contains("--test");
     if(test) {
         QDir().mkpath(QDir::tempPath()+"/opencode");
@@ -227,7 +249,7 @@ int main(int argc,char **argv) {
     }
     HANDLE mutex=CreateMutexW(nullptr,TRUE,test?nullptr:L"Local\\dunlun.NO-ModInstaller");
     if(!mutex || (!test && GetLastError()==ERROR_ALREADY_EXISTS)) {
-        MessageBoxW(nullptr,L"NO-ModInstaller is already open.",L"NO-ModInstaller",MB_OK);return 1;
+        MessageBoxW(nullptr,L"DNL is already open.",L"DNL",MB_OK);return 1;
     }
     QTemporaryDir tmp;
     QQuickStyle::setStyle("Basic");
@@ -263,6 +285,16 @@ int main(int argc,char **argv) {
         });
         QTimer::singleShot(3000,[window]{
             window->grabWindow().save(QDir::tempPath()+"/opencode/no-qt-progress.png");
+            window->setProperty("previewTransfer",false);
+            window->setProperty("viewMode",1);
+        });
+        QTimer::singleShot(3500,[window]{
+            window->grabWindow().save(QDir::tempPath()+"/opencode/dnl-list.png");
+            window->setProperty("viewMode",2);
+            window->resize(1150,760);
+        });
+        QTimer::singleShot(4050,[window]{
+            window->grabWindow().save(QDir::tempPath()+"/opencode/dnl-compact.png");
             logLine("PASS");QCoreApplication::quit();
         });
     }

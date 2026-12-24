@@ -6,13 +6,13 @@ import QtQuick.Window
 
 ApplicationWindow {
     id: win
-    title: "NO-ModInstaller   /   Qt 6"
+    title: "DNL  —  DunluN's Mod Launcher"
     width: Math.min(1150,Screen.desktopAvailableWidth-30)
     height: Math.min(760,Screen.desktopAvailableHeight-55)
     minimumWidth: 840; minimumHeight: 560
-    visible: true; color: "#0d1219"
+    visible: true; color: "#0b111b"
     font.family: "Segoe UI"; font.pixelSize: 14
-    readonly property color mint: "#6de9c1"
+    readonly property color mint: "#62edcf"
     readonly property color muted: "#95a6b9"
     readonly property color panel: "#161e29"
     readonly property color edge: "#273442"
@@ -23,6 +23,8 @@ ApplicationWindow {
     property string note: ""
     property bool failed: false
     property string query: ""
+    property int viewMode: backend.viewMode()
+    property var removing: null
     property string packName: ""
     property string exporting: ""
     property string upgradeTag: ""
@@ -51,7 +53,19 @@ ApplicationWindow {
             "No verified DLL or ZIP assets.":"В релизе нет файлов DLL или ZIP с контрольной суммой."
         })[msg]||msg
     }
-    function label(name) {return name==="My original setup"?t(name,"Моя исходная сборка"):name||"—"}
+    function label(name) {
+        if(name==="My original setup") return "default"
+        if(name && name.toLowerCase()==="default" && (db.packs||[]).some(p=>p.name==="My original setup")) return name+" (2)"
+        return name||"—"
+    }
+    function linked(m) {
+        return m.packs.length?m.packs.map(p=>label(p)).join("  ·  "):t("Unassigned","Без сборки")
+    }
+    function deleteMod(m,pack) {
+        const where=pack?t("Remove from ","Удалить из сборки ")+label(pack)+"?":t("Remove this import from the library?","Удалить импорт из библиотеки?")
+        ask(t("Delete mod","Удалить мод")+"  /  "+m.name,where+"\n\n"+
+            t("A backup will be kept in NO-ModInstaller-backups. Other packs are unchanged.","Копия сохранится в NO-ModInstaller-backups. Другие сборки не изменятся."),"removeMod",m.name,pack)
+    }
     function send(op,arg="",value="") {note=""; failed=false; backend.run(op,String(arg),String(value))}
     function go(p) {page=p;query="";search.clear();note="";failed=false}
     function full() {
@@ -115,8 +129,11 @@ ApplicationWindow {
             else if(op==="pack" || op==="new" || op==="clone" || op==="restore") go("packs")
             else if(op==="switch" || op==="asset" || op==="local" || op==="scan") go("home")
             else if(op==="check") {
-                if(db.update.tag) ask(t("Update launcher","Обновить лаунчер"),db.update.tag+"  /  "+db.update.name,"upgrade")
-                else note=t("No newer stable Qt build found.","Новая стабильная версия Qt не найдена.")
+                upgradeTag=(db.update||{}).tag||""
+                if(upgradeTag) ask(t("Update launcher","Обновить лаунчер"),"DNL  2.1.0   →   "+upgradeTag,"upgrade")
+                else note=t("DNL is up to date.","Установлена последняя версия DNL.")
+            } else if(op==="removeMod") {
+                note=t("Mod removed. Backup saved in NO-ModInstaller-backups.","Мод удалён. Копия сохранена в NO-ModInstaller-backups.")
             } else if(op==="graphics") note=t("Select DirectX 12 for DLSS or Vulkan for FSR in Steam.","Выберите DirectX 12 для DLSS или Vulkan для FSR в Steam.")
             else note=t("Done","Готово")
         }
@@ -164,32 +181,35 @@ ApplicationWindow {
     RowLayout {
         anchors.fill:parent;spacing:0;enabled:!backend.busy
         Rectangle {
-            Layout.preferredWidth:compact?184:218;Layout.fillHeight:true;color:"#111821"
+            Layout.preferredWidth:compact?190:222;Layout.fillHeight:true;color:"#101a26"
             ColumnLayout {
                 anchors.fill:parent;anchors.margins:14;spacing:5
-                RowLayout {
-                    Layout.topMargin:10;Layout.bottomMargin:30;spacing:9
-                    Image {source:"qrc:/launcher.ico";sourceSize.width:40;sourceSize.height:40;Layout.preferredWidth:40;Layout.preferredHeight:40}
-                    Column {
-                        Txt {text:"Nuclear Option";font.pixelSize:compact?15:18;font.bold:true}
-                        Caption {text:"MOD INSTALLER";color:mint;font.pixelSize:10}
+                ColumnLayout {
+                    Layout.topMargin:6;Layout.bottomMargin:win.height<630?6:20;Layout.leftMargin:7;spacing:4
+                    RowLayout {
+                        spacing:10
+                        Image {source:"qrc:/launcher.ico";sourceSize.width:44;sourceSize.height:44;Layout.preferredWidth:44;Layout.preferredHeight:44}
+                        Txt {text:"DNL";font.pixelSize:35;font.weight:Font.Black;font.italic:true;font.letterSpacing:2}
                     }
+                    Txt {text:"DunluN's Mod Launcher";color:mint;font.pixelSize:compact?12:13;font.weight:Font.DemiBold}
                 }
                 Caption {text:t("WORKSPACE","БИБЛИОТЕКА");Layout.leftMargin:12;Layout.bottomMargin:6}
                 Nav {text:t("My mods","Мои моды");symbol:"\ue8a9";selected:page==="home";onClicked:go("home")}
                 Nav {text:t("Add mods","Добавить моды");symbol:"\ue710";selected:["add","catalog","assets"].includes(page);enabled:!!db.ready;onClicked:go("add")}
                 Nav {text:t("Modpacks","Сборки");symbol:"\ue8b7";selected:["packs","preview","trash"].includes(page);enabled:!!db.valid;onClicked:go("packs")}
-                Nav {text:t("Check updates","Обновления");symbol:"\ue895";selected:page==="updates";enabled:!!db.ready;onClicked:send("updates")}
+                Nav {text:t("Mod updates",compact?"Обновить моды":"Обновления модов");symbol:"\ue895";selected:page==="updates";enabled:!!db.ready;onClicked:send("updates")}
                 Item {Layout.fillHeight:true}
                 Nav {text:t("Quick guide","Инструкция");symbol:"\ue897";onClicked:guide.open()}
-                Nav {text:t("Full screen","Во весь экран");symbol:"\ue740";onClicked:full()}
                 RowLayout {
                     Layout.fillWidth:true;Layout.topMargin:8
                     Btn {text:"ENG";primary:!ru;Layout.fillWidth:true;onClicked:{ru=false;backend.language(false,false)}}
                     Btn {text:"РУС";primary:ru;Layout.fillWidth:true;onClicked:{ru=true;backend.language(true,false)}}
                 }
-                Btn {text:upgradeTag?"↑  "+upgradeTag:"Qt 6   /   2.0.1   ↻";flatStyle:true;Layout.fillWidth:true;enabled:!!db.valid;onClicked:send("check")
-                    ToolTip.visible:hovered;ToolTip.text:t("Check for launcher updates","Проверить обновления лаунчера")}
+                Rectangle {Layout.topMargin:9;Layout.bottomMargin:4;Layout.fillWidth:true;implicitHeight:1;color:edge}
+                Caption {text:"DNL   /   v2.1.0";Layout.alignment:Qt.AlignHCenter;Layout.bottomMargin:3}
+                Btn {text:upgradeTag?t("Update to ","Обновить до ")+upgradeTag:t("Update launcher","Обновить лаунчер")
+                    primary:!!upgradeTag;Layout.fillWidth:true;onClicked:send("check")
+                    ToolTip.visible:hovered;ToolTip.text:t("Check for DNL updates","Проверить обновления DNL")}
             }
         }
         ColumnLayout {
@@ -236,42 +256,83 @@ ApplicationWindow {
                 }
                 ColumnLayout {
                     anchors.fill:parent;anchors.margins:18;spacing:4
-                    Caption {text:t("ACTIVE MODPACK","АКТИВНАЯ СБОРКА");color:mint}
+                    Caption {text:"NUCLEAR OPTION   /   "+t("ACTIVE MODPACK","АКТИВНАЯ СБОРКА");color:mint}
                     Txt {text:label(db.active);font.pixelSize:23;font.bold:true;Layout.maximumWidth:parent.width*0.72}
                     Txt {text:db.ready?t("●   BepInEx 5 installed","●   BepInEx 5 установлен"):t("BepInEx required","Требуется BepInEx");color:"#b9d9d4"}
                 }
             }
             RowLayout {
-                visible:page==="home"
+                visible:page==="home";spacing:10
                 Caption {text:t("LOCAL PLUGINS","ЛОКАЛЬНЫЕ МОДЫ")+"   /   "+(db.mods||[]).length;Layout.fillWidth:true}
-                Field {id:search;visible:(db.mods||[]).length>0;placeholderText:t("Search mods","Поиск модов");Layout.preferredWidth:200;onTextChanged:query=text.toLowerCase()}
+                Rectangle {
+                    visible:(db.mods||[]).length>0;color:panel;border.color:edge;radius:9
+                    implicitWidth:viewButtons.implicitWidth+8;implicitHeight:37
+                    Row {
+                        id:viewButtons;anchors.centerIn:parent;spacing:2
+                        Repeater {
+                            model:[t("Tiles","Плитка"),t("List","Список"),t("Compact","Компактно")]
+                            delegate:Btn {
+                                required property int index
+                                required property string modelData
+                                width:compact?38:index===2?99:76;height:29
+                                primary:viewMode===index;flatStyle:!primary
+                                Accessible.name:modelData
+                                ToolTip.visible:hovered;ToolTip.text:modelData
+                                contentItem:RowLayout {
+                                    spacing:5
+                                    Txt {text:["\ue80a","\ue8fd","\ue700"][index];font.family:"Segoe MDL2 Assets";font.pixelSize:14;color:viewMode===index?"#09271f":muted;horizontalAlignment:Text.AlignHCenter;Layout.fillWidth:compact}
+                                    Txt {text:modelData;visible:!compact;font.pixelSize:12;font.weight:Font.DemiBold;color:viewMode===index?"#09271f":muted;Layout.fillWidth:true}
+                                }
+                                onClicked:{viewMode=index;backend.saveView(index);grid.positionViewAtBeginning()}
+                            }
+                        }
+                    }
+                }
+                Field {id:search;visible:(db.mods||[]).length>0;placeholderText:t("Search mods","Поиск модов");Layout.preferredWidth:compact?165:200;onTextChanged:query=text.toLowerCase()}
             }
             Item {
                 visible:page==="home";Layout.fillHeight:true;Layout.fillWidth:true
                 GridView {
                     id:grid;anchors.fill:parent;clip:true;boundsBehavior:Flickable.StopAtBounds
-                    cellWidth:Math.floor((width-8)/Math.max(1,Math.floor(width/320)));cellHeight:72
+                    cellWidth:Math.floor((width-8)/(viewMode===0?Math.max(1,Math.floor(width/345)):1))
+                    cellHeight:[72,66,44][viewMode]
                     model:(db.mods||[]).filter(m=>m.name.toLowerCase().includes(query))
                     ScrollBar.vertical:ScrollBar {}
                     delegate:Card {
                         required property var modelData
-                        width:grid.cellWidth-8;height:64
+                        width:grid.cellWidth-8;height:grid.cellHeight-(viewMode===2?4:8)
                         color:tap.containsMouse?"#202e3a":panel
+                        MouseArea {id:tap;anchors.fill:parent;anchors.rightMargin:48;hoverEnabled:true;cursorShape:Qt.PointingHandCursor;enabled:!!db.ready
+                            onClicked:toggle(modelData);ToolTip.visible:containsMouse;ToolTip.delay:650;ToolTip.text:modelData.name+"  "+modelData.version+"\n"+linked(modelData)}
                         RowLayout {
-                            anchors.fill:parent;anchors.margins:13;spacing:12
-                            Rectangle {width:5;height:27;radius:3;color:modelData.on?mint:"#42505e"}
+                            anchors.fill:parent;anchors.leftMargin:13;anchors.rightMargin:9;spacing:10
+                            Rectangle {width:4;height:viewMode===2?18:28;radius:3;color:modelData.on?mint:"#42505e"}
                             ColumnLayout {
-                                Layout.fillWidth:true;spacing:2
-                                Txt {text:modelData.name;Layout.fillWidth:true;font.weight:Font.DemiBold;font.pixelSize:15}
-                                Txt {text:modelData.version || label(modelData.source);Layout.fillWidth:true;color:muted;font.pixelSize:12}
+                                Layout.fillWidth:true;Layout.minimumWidth:0;spacing:2
+                                RowLayout {
+                                    Layout.fillWidth:true;spacing:7
+                                    Txt {text:modelData.name;Layout.minimumWidth:0;Layout.maximumWidth:implicitWidth;Layout.fillWidth:true;font.weight:Font.DemiBold;font.pixelSize:viewMode===2?13:15}
+                                    Txt {text:modelData.version;visible:!!text;color:"#95dacf";font.pixelSize:12;Layout.minimumWidth:implicitWidth}
+                                    Item {Layout.fillWidth:true;Layout.preferredWidth:0}
+                                }
+                                Txt {text:linked(modelData);visible:viewMode!==2;Layout.fillWidth:true;Layout.minimumWidth:0;color:muted;font.pixelSize:12}
                             }
+                            Txt {visible:viewMode===2;text:linked(modelData);Layout.preferredWidth:parent.width*0.32;Layout.minimumWidth:0;color:muted;font.pixelSize:12}
                             Rectangle {
                                 width:38;height:22;radius:11;color:modelData.on?mint:"#394859"
                                 Rectangle {x:modelData.on?18:4;y:4;width:14;height:14;radius:7;color:modelData.on?"#11382e":"#c3d1db";Behavior on x {NumberAnimation{duration:130}}}
                             }
+                            Btn {
+                                id:bin;implicitWidth:32;implicitHeight:32;flatStyle:true
+                                Accessible.name:t("Delete mod","Удалить мод")+" "+modelData.name
+                                ToolTip.visible:hovered;ToolTip.text:t("Delete mod","Удалить мод")
+                                contentItem:Txt {text:"\ue74d";font.family:"Segoe MDL2 Assets";color:bin.hovered?"#ff9997":muted;horizontalAlignment:Text.AlignHCenter}
+                                onClicked:{
+                                    if(modelData.packs.length<=1) deleteMod(modelData,modelData.packs[0]||"")
+                                    else {removing=modelData;choosePack.open()}
+                                }
+                            }
                         }
-                        MouseArea {id:tap;anchors.fill:parent;hoverEnabled:true;cursorShape:Qt.PointingHandCursor;enabled:!!db.ready
-                            onClicked:toggle(modelData);ToolTip.visible:containsMouse;ToolTip.delay:650;ToolTip.text:modelData.leaf+"   /   "+label(modelData.source)}
                     }
                 }
                 Txt {anchors.centerIn:parent;visible:grid.count===0;color:muted;width:parent.width;horizontalAlignment:Text.AlignHCenter;wrapMode:Text.Wrap
@@ -337,7 +398,7 @@ ApplicationWindow {
                             Txt {visible:!!row.m.version;color:mint;text:(page!=="preview" && row.m.installed && row.m.status==="update"?row.m.installed+"  →  ":"")+(row.m.version||"")}
                             Btn {visible:!!row.m.source;text:"GitHub  ↗";flatStyle:true;implicitHeight:28;onClicked:Qt.openUrlExternally(row.m.source)}
                             Btn {visible:page==="assets";text:t("Import","Импорт");onClicked:ask(text,row.m.url,"asset",index)}
-                            Btn {visible:page==="trash";text:t("Restore","Вернуть");onClicked:ask(text,row.m.name,"restore",row.m.key,row.m.name,true)}
+                            Btn {visible:page==="trash";text:t("Restore","Вернуть");onClicked:ask(text,label(row.m.name),"restore",row.m.key,label(row.m.name),true)}
                             Btn {visible:page==="packs";enabled:!row.active;text:row.active?t("Active","Активна"):t("Switch","Включить");primary:!row.active;onClicked:send("switch",row.m.name)}
                             Btn {visible:["catalog","updates"].includes(page) && row.m.status!=="setup";implicitHeight:30
                                 text:({install:t("Install","Установить"),update:t("Update","Обновить"),ok:t("Current","Актуально"),local:t("Local copy","Локальная копия")})[row.m.status]||""
@@ -353,11 +414,11 @@ ApplicationWindow {
                             visible:page==="packs";Layout.topMargin:5
                             Btn {text:"↑";enabled:index>0;onClicked:send("order",row.m.name,-1)}
                             Btn {text:"↓";enabled:index<list.count-1;onClicked:send("order",row.m.name,1)}
-                            Btn {text:t("Rename","Название");onClicked:ask(text,row.m.name,"rename",row.m.name,row.m.name,true)}
-                            Btn {text:t("Clone","Копия");onClicked:ask(text,row.m.name,"clone",row.m.name,"",true)}
+                            Btn {text:t("Rename","Название");onClicked:ask(text,label(row.m.name),"rename",row.m.name,label(row.m.name),true)}
+                            Btn {text:t("Clone","Копия");onClicked:ask(text,label(row.m.name),"clone",row.m.name,"",true)}
                             Btn {text:t("Export","Экспорт");onClicked:{exporting=row.m.name;ask(text,t("Only catalog names are shared. Custom imports, settings and files are excluded.","Только названия из каталога. Без импортированных файлов и настроек."),"save")}}
                             Item {Layout.fillWidth:true}
-                            Btn {text:t("Delete","Удалить");danger:true;enabled:!row.active;onClicked:ask(text,row.m.name,"delete",row.m.name)}
+                            Btn {text:t("Delete","Удалить");danger:true;enabled:!row.active;onClicked:ask(text,label(row.m.name),"delete",row.m.name)}
                         }
                     }
                 }
@@ -451,6 +512,26 @@ ApplicationWindow {
     FileDialog {id:jsonOut;fileMode:FileDialog.SaveFile;defaultSuffix:"json";nameFilters:["Modpack (*.json)"];onAccepted:send("export",exporting,backend.local(selectedFile))}
     FileDialog {id:localFile;nameFilters:["Plugins (*.dll *.zip)"];onAccepted:send("local",backend.local(selectedFile))}
     Popup {
+        id:choosePack;anchors.centerIn:parent;modal:true;width:440;padding:22
+        background:Card {}
+        contentItem:ColumnLayout {
+            spacing:12
+            Txt {text:removing?removing.name:"";font.bold:true;font.pixelSize:19;Layout.fillWidth:true}
+            Txt {text:t("Remove from which modpack?","Из какой сборки удалить мод?");color:muted}
+            ListView {
+                id:choices;Layout.fillWidth:true;Layout.preferredHeight:Math.min(260,contentHeight);clip:true;spacing:5
+                model:removing?removing.packs:[]
+                ScrollBar.vertical:ScrollBar {}
+                delegate:Btn {
+                    required property string modelData
+                    width:choices.width-10;text:label(modelData)+(modelData===db.active?t("  ·  Active","  ·  Активна"):"")
+                    onClicked:{choosePack.close();deleteMod(removing,modelData)}
+                }
+            }
+            Btn {text:t("Cancel","Отмена");onClicked:choosePack.close();Layout.alignment:Qt.AlignRight}
+        }
+    }
+    Popup {
         id:prompt;anchors.centerIn:parent;modal:true;width:475;padding:24
         property string heading;property string body;property string op;property string arg;property bool edit
         background:Card {}
@@ -462,7 +543,7 @@ ApplicationWindow {
             RowLayout {
                 Item {Layout.fillWidth:true}
                 Btn {text:t("Cancel","Отмена");onClicked:prompt.close()}
-                Btn {text:t("Continue","Продолжить");primary:true;enabled:!prompt.edit || !!entry.text.trim()
+                Btn {text:prompt.op==="removeMod"?t("Delete","Удалить"):t("Continue","Продолжить");danger:prompt.op==="removeMod";primary:!danger;enabled:!prompt.edit || !!entry.text.trim()
                     onClicked:{
                         prompt.close()
                         if(prompt.op==="save") jsonOut.open()

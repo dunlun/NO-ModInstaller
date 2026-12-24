@@ -17,11 +17,11 @@ try {
     if($LASTEXITCODE){throw 'qmake failed'}
     mingw32-make -s -j4
     if($LASTEXITCODE){throw 'Compilation failed'}
-    Copy-Item release\NO-ModInstaller-Qt.exe $out
+    Copy-Item release\DNL.exe $out
     if($Package){
         $stage=New-Item -ItemType Directory -Path "$work\package-$([guid]::NewGuid().ToString('N'))"
-        Copy-Item "$out\NO-ModInstaller-Qt.exe" $stage.FullName
-        windeployqt --release --no-translations --qmldir . "$stage\NO-ModInstaller-Qt.exe"
+        Copy-Item "$out\DNL.exe" $stage.FullName
+        windeployqt --release --no-translations --qmldir . "$stage\DNL.exe"
         if($LASTEXITCODE){throw 'Deployment failed'}
         Copy-Item LICENSE "$stage\miniz-LICENSE.txt"
         Copy-Item NOTICES.txt $stage.FullName
@@ -31,9 +31,10 @@ try {
             $cmd=if($_.PSIsContainer){'RMDir'}else{'Delete'}
             $cmd+' "$INSTDIR'+$_.FullName.Substring($stage.FullName.Length)+'"'
         } | Set-Content remove.nsh -Encoding ASCII
-        & "$Nsis\makensis.exe" /V2 "/DAPP=$stage" setup.nsi
+        & "$Nsis\makensis.exe" /V2 /INPUTCHARSET UTF8 "/DAPP=$stage" setup.nsi
         if($LASTEXITCODE){throw 'Packaging failed'}
         Copy-Item .\NO-ModInstaller-Qt-Setup.exe "$root\dist"
+        Copy-Item .\NO-ModInstaller-Qt-Setup.exe "$root\dist\DNL-Setup.exe"
         New-Item "$root\dist\upgrade" -ItemType Directory -Force | Out-Null
         & "$env:windir\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /target:winexe /platform:x64 /optimize+ /define:QT_BRIDGE /win32icon:launcher.ico /resource:NO-ModInstaller-Qt-Setup.exe,setup "/out:$root\dist\upgrade\NO-ModInstaller.exe" "$root\LauncherUpdate.cs" QtBridge.cs
         if($LASTEXITCODE){throw 'Compatibility launcher failed'}
@@ -41,7 +42,7 @@ try {
         Remove-Item $stage.FullName -Recurse -Force
     }
     if($Test){
-        $p=Start-Process "$out\NO-ModInstaller-Qt.exe" -ArgumentList '--test' -PassThru -Wait
+        $p=Start-Process "$out\DNL.exe" -ArgumentList '--test' -PassThru -Wait
         Get-Content "$env:TEMP\opencode\no-qt-test.log" -Encoding UTF8
         if($p.ExitCode){throw 'Tests failed'}
     }

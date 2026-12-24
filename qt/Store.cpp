@@ -208,6 +208,8 @@ QStringList Store::names() const {
 }
 QString Store::available(QString name,QString except) const {
     auto path=slot(name);
+    if(!name.compare("default",Qt::CaseInsensitive) && except!="My original setup" && names().contains("My original setup"))
+        fail("A modpack with that name already exists.");
     if(name.compare(except,Qt::CaseInsensitive))
         require(!QFileInfo::exists(path) && active.compare(name,Qt::CaseInsensitive),"A modpack with that name already exists.");
     return path;
@@ -338,7 +340,7 @@ QList<Mod> Store::scan(QString base,QString name,bool enabled) const {
         if(dlls(base+"/plugins/"+leaf).isEmpty()) continue;
         Mod m{modName(leaf),leaf,base,name,{},enabled};
         auto label=library+"/.mods/"+leaf.mid(9)+"/name.txt";
-        if(leaf.startsWith("NO-Local-") && QFile::exists(label)) {
+        if(QRegularExpression("^NO-Local-[a-fA-F0-9]{32}$").match(leaf).hasMatch() && QFile::exists(label)) {
             m.importId=leaf.mid(9);m.name=text(label);
         }
         list.append(m);
@@ -377,6 +379,69 @@ QMap<QString,Mod> Store::inventory() const {
         add({name,"NO-Local-"+key,{},active,key,false});
     }
     return out;
+}
+// Keep the physical locations separate from the single row shown in My mods.
+QMap<QString,QList<Mod>> Store::copies() const {
+    QMap<QString,QList<Mod>> result;
+    auto key=[](const Mod &m){return m.importId.isEmpty()?"disk:"+m.name.toCaseFolded():"import:"+m.importId;};
+    QMap<QString,QString> labels;
+    for(auto m:inventory()) labels[key(m)]=m.name;
+    for(auto name:names()) {
+        auto base=slot(name);
+        auto list=scan(name==active?live:base,name,true)+scan(base+"/.disabled",name);
+        for(auto leaf:entries(base)) {
+            if(!QRegularExpression("^NO-Local-[a-fA-F0-9]{32}$").match(leaf).hasMatch()) continue;
+            auto import=leaf.mid(9);
+            if(labels.contains("import:"+import)) list.append(Mod{{},leaf,base,name,import,false});
+        }
+        for(auto m:list) if(labels.contains(key(m))) {
+            m.name=labels[key(m)];
+            result[m.name].append(m);
+        }
+    }
+    return result;
+}
+void Store::removeMod(QString name,QString profile,const QStringList &dependents) {
+    closed();
+    auto item=inventory().value(name.toCaseFolded());
+    require(item.name==name && !item.leaf.isEmpty(),"Refresh your library.");
+    auto locations=copies().value(name);
+    QStringList paths;
+    if(!profile.isEmpty()) {
+        require(names().contains(profile),"Unknown modpack.");
+        QList<Mod> matches;
+        for(auto m:locations) if(m.profile==profile) matches<<m;
+        require(matches.size()==1,"Refresh your library.");
+        auto m=matches.first();
+        if(m.on) for(auto other:contents(profile)) if(dependents.contains(other.name,Qt::CaseInsensitive))
+            fail("Disable "+other.name+" first.");
+        auto plugin=m.root+(m.importId.isEmpty() || m.on?"/plugins/":"/")+m.leaf;
+        paths<<plugin;
+        if(m.importId.isEmpty()) {
+            auto patch=m.root+"/patchers/"+(QFileInfo(plugin).isDir()?m.leaf:QFileInfo(m.leaf).completeBaseName());
+            if(QFileInfo(patch).isDir()) paths<<patch;
+        }
+    } else require(locations.isEmpty() && !item.importId.isEmpty(),"Refresh your library.");
+    if(!item.importId.isEmpty() && locations.size()<=1) {
+        bool archived=false;
+        for(auto folder:entries(library+"/.trash")) {
+            auto base=library+"/.trash/"+folder;
+            if(QFileInfo::exists(base+"/plugins/"+item.leaf) || QFileInfo::exists(base+"/"+item.leaf)) archived=true;
+        }
+        if(!archived) paths<<library+"/.mods/"+item.importId;
+        else require(!paths.isEmpty(),"Restore the deleted pack first.");
+    }
+    auto backup=game+"/NO-ModInstaller-backups/deleted-"+id();
+    QStringList done;
+    try {
+        for(auto path:paths) {
+            auto relative=path.mid(game.size());
+            move(path,backup+relative);done.prepend(relative);
+        }
+    } catch(...) {
+        for(auto relative:done) move(backup+relative,game+relative);
+        throw;
+    }
 }
 void Store::change(const Mod &m,bool enable) {
     closed();

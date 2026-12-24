@@ -1,10 +1,12 @@
 QT += quick quickcontrols2 network concurrent
 CONFIG += release c++17
-TARGET = NO-ModInstaller-Qt
+TARGET = DNL
+QMAKE_TARGET_PRODUCT = DNL
+QMAKE_TARGET_DESCRIPTION = "DunluN's Mod Launcher"
 SOURCES = Store.cpp Engine.cpp main.cpp miniz.c
 HEADERS = Store.h Engine.h
 RESOURCES = app.qrc
 LIBS += -lversion
 RC_ICONS = launcher.ico
-VERSION = 2.0.1.0
+VERSION = 2.1.0.0
 DEFINES += MINIZ_NO_STDIO

@@ -4,15 +4,16 @@ using System.IO;
 using System.Reflection;
 using System.Windows.Forms;
 
-[assembly: AssemblyVersion("2.0.1.0")]
-[assembly: AssemblyTitle("NO-ModInstaller Qt launcher")]
+[assembly: AssemblyVersion("2.1.0.0")]
+[assembly: AssemblyTitle("DNL — DunluN's Mod Launcher")]
 static class QtBridge {
-    internal const string Version="2.0.1";
+    internal const string Version="2.1.0";
     [STAThread] static int Main(string[] args) {
         if(LauncherSwap.Handle(args)) return 0;
         try {
-            string app=Path.Combine(Environment.GetEnvironmentVariable("LOCALAPPDATA"),
-                "Programs","NO-ModInstaller-Qt","NO-ModInstaller-Qt.exe");
+            string app=Path.Combine(Environment.GetEnvironmentVariable("LOCALAPPDATA"),"Programs","DNL","DNL.exe");
+            string folder=Microsoft.Win32.Registry.GetValue(@"HKEY_CURRENT_USER\Software\dunlun\DNL","InstallDir",null) as string;
+            if(!String.IsNullOrEmpty(folder) && File.Exists(Path.Combine(folder,"DNL.exe"))) app=Path.Combine(folder,"DNL.exe");
             if(File.Exists(app)) {
                 var v=FileVersionInfo.GetVersionInfo(app);
                 if(new Version(v.FileMajorPart,v.FileMinorPart,v.FileBuildPart)>=new Version(Version)) {
@@ -31,6 +32,6 @@ static class QtBridge {
                 }
             } finally {try {File.Delete(setup);} catch(IOException) {}}
             return 0;
-        } catch(Exception e) {MessageBox.Show(e.Message,"NO-ModInstaller");return 1;}
+        } catch(Exception e) {MessageBox.Show(e.Message,"DNL");return 1;}
     }
 }

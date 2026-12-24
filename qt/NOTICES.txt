@@ -1,4 +1,4 @@
-NO-ModInstaller Qt preview dynamically loads Qt 6.8.2 (The Qt Company Ltd.
+DNL (DunluN's Mod Launcher) dynamically loads Qt 6.8.2 (The Qt Company Ltd.
 and contributors), distributed under the GNU LGPL v3. Users may replace the
 Qt libraries with compatible builds and debug modifications to them.
 See licenses/COPYING3.LIB and licenses/COPYING3.

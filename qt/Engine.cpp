@@ -18,7 +18,7 @@ static bool newer(QString a,QString b) {
 static QByteArray get(QString url,int limit,std::function<void(qint64,qint64)> report={}) {
     QNetworkAccessManager net;
     QNetworkRequest req{QUrl(url)};
-    req.setRawHeader("User-Agent","NO-ModInstaller-Qt/2.0");
+    req.setRawHeader("User-Agent","DNL/2.1.0");
     req.setTransferTimeout(limit<=4194304?6000:20000);
     auto reply=net.get(req);
     if(report) QObject::connect(reply,&QNetworkReply::downloadProgress,reply,report);
@@ -173,11 +173,37 @@ Array Engine::rows(Store &s) const {
 }
 Object Engine::state(Store &s) const {
     auto data=rows(s);
+    auto locations=s.copies();
     Array mods;
     for(auto m:s.inventory()) {
         QString version;
         for(auto r:data) if(str(r.toObject(),"name")==m.name) version=str(r.toObject(),"installed");
-        mods.append(Object{{"name",m.name},{"on",m.on},{"version",version},{"source",m.profile},{"leaf",m.leaf}});
+        QStringList packs;
+        for(auto copy:locations.value(m.name)) if(!packs.contains(copy.profile)) packs<<copy.profile;
+        if(version.isEmpty()) {
+            QString path=m.root+"/plugins/"+m.leaf;
+            if(!m.importId.isEmpty() && !m.on) {
+                path=s.library+"/"+s.active+"/"+m.leaf;
+                if(!QFileInfo(path).isDir()) path=s.library+"/.mods/"+m.importId+"/files";
+            }
+            if(QFileInfo(path).isDir()) {
+                safe(path);
+                QString main=targets.value(m.name).section('/',-1);
+                if(!main.isEmpty() && QFileInfo(path+"/"+main).isFile()) path+="/"+main;
+                else {
+                    QDirIterator it(path,{"*.dll"},QDir::Files,QDirIterator::Subdirectories);
+                    QString single;
+                    while(it.hasNext()) {
+                        auto file=it.next();
+                        if(single.isEmpty()) single=file;else single="-";
+                        if(!QFileInfo(file).completeBaseName().compare(m.name,Qt::CaseInsensitive)) {single=file;break;}
+                    }
+                    path=single=="-"?QString():single;
+                }
+            }
+            if(!path.isEmpty()) version=fileVersion(path);
+        }
+        mods.append(Object{{"name",m.name},{"on",m.on},{"version",version},{"packs",Array::fromStringList(packs)},{"leaf",m.leaf}});
     }
     return {{"valid",true},{"ready",s.ready()},{"active",s.active},{"packs",s.packs()},{"trash",s.packs(true)},
         {"mods",mods},{"catalog",data},{"assets",assets},{"repo",repo},{"preview",previewName},{"warning",warning},
@@ -276,20 +302,25 @@ void Engine::checkLauncher() {
     QString project="dunlun/NO-ModInstaller";
     auto r=latest(project);auto tag=str(r,"tag_name");
     update={};
-    if(!matches(tag,"v\\d+\\.\\d+\\.\\d+") || !newer(tag.mid(1),"2.0.1")) return;
-    for(auto a:releaseFiles(project,r,"exe")) if(str(a.toObject(),"name")=="NO-ModInstaller-Qt-Setup.exe") {
+    if(!matches(tag,"v\\d+\\.\\d+\\.\\d+") || !newer(tag.mid(1),"2.1.0")) return;
+    for(auto a:releaseFiles(project,r,"exe")) if(str(a.toObject(),"name")=="DNL-Setup.exe") {
         update=a.toObject();update["tag"]=tag;
     }
 }
 void Engine::run(QString op,QString arg,QString value) {
-    Store s(path);
-    if(op=="scan") return;
     if(op=="check") {progress("check","GitHub",0,-1,1,1);checkLauncher();return;}
     if(op=="upgrade" && !update.isEmpty()) {
         auto file=QDir::tempPath()+"/NO-Qt-"+id()+".exe";
         auto bytes=download(str(update,"url"),str(update,"sha256"));
-        progress("install","NO-ModInstaller",0,-1,1,1);
+        progress("install","DNL",0,-1,1,1);
         write(file,bytes);installer=file;return;
+    }
+    Store s(path);
+    if(op=="scan") return;
+    if(op=="removeMod") {
+        QStringList dependents;
+        for(auto key:catalog.keys()) if(strings(catalog[key]["requires"]).contains(arg)) dependents<<key;
+        s.removeMod(arg,value,dependents);return;
     }
     if(op=="loader") {loader(s);return;}
     if(op=="new" || op=="clone") {s.create(arg,op=="clone"?value:"");return;}
@@ -304,7 +335,7 @@ void Engine::run(QString op,QString arg,QString value) {
         QStringList list;
         for(auto m:s.contents(arg)) if(m.importId.isEmpty() && catalog.contains(m.name)) list<<m.name;
         require(value.endsWith(".json",Qt::CaseInsensitive),"Choose a JSON file.");
-        write(value,QJsonDocument(Object{{"format",1},{"name",arg},{"mods",Array::fromStringList(list)}}).toJson());return;
+        write(value,QJsonDocument(Object{{"format",1},{"name",arg=="My original setup"?QString("default"):arg},{"mods",Array::fromStringList(list)}}).toJson());return;
     }
     require(s.ready(),"Install BepInEx first.");
     if(op=="catalog" || op=="updates") {refresh();return;}

@@ -56,6 +56,8 @@ public:
     fs::Array packs(bool deleted=false) const;
     QList<Mod> contents(QString name) const;
     QMap<QString,Mod> inventory() const;
+    QMap<QString,QList<Mod>> copies() const;
+    void removeMod(QString name,QString profile,const QStringList &dependents);
     void toggle(QString name,bool enable);
     void importFile(QString leaf,const QByteArray &data);
 };
