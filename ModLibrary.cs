@@ -8,7 +8,7 @@ using System.Threading.Tasks;
 using System.Windows.Forms;
 
 partial class Profiles {
-    public sealed class LocalMod {
+    public class LocalMod {
         public readonly Guid Id;
         public readonly string Name;
         public LocalMod(Guid id,string name) { Id=id; Name=name; }
@@ -85,7 +85,7 @@ partial class Profiles {
         string name=Path.GetFileNameWithoutExtension(file);
         if(String.IsNullOrWhiteSpace(name)) throw new IOException("Select a DLL or ZIP file.");
         if(Mods().Exists(m=>String.Equals(m.Name,name,StringComparison.OrdinalIgnoreCase)))
-            throw new IOException("Already in My mods. Use a distinct file name for another version.");
+            throw new IOException("Already imported. Use a distinct file name for another version.");
         var mod=new LocalMod(Guid.NewGuid(),name);
         string temp=Path.Combine(Catalog,".import-"+mod.Id);
         string payload=Path.Combine(temp,"files");
@@ -117,10 +117,16 @@ partial class Profiles {
             foreach(var dir in Directory.GetDirectories(plugins,"NO-Local-*")) DllNames(dir,files,false);
         return files;
     }
-    public bool IsOn(LocalMod mod) {return Directory.Exists(Path.Combine(Plugins,mod.Folder));}
+    public bool IsOn(LocalMod mod) {
+        var disk=mod as DiskMod;
+        if(disk==null) return Directory.Exists(Path.Combine(Plugins,mod.Folder));
+        string path=Path.Combine(Plugins,disk.Leaf);
+        return disk.DirectoryEntry?Directory.Exists(path):File.Exists(path);
+    }
     public void SetMod(LocalMod mod,bool on) {
         checkClosed(); Safe(live); Safe(Plugins);
         if(on==IsOn(mod)) return;
+        if(mod is DiskMod) {SetDisk((DiskMod)mod,on);return;}
         string dest=Path.Combine(Plugins,mod.Folder);
         string slot=Directory.CreateDirectory(Slot(Active)).FullName;
         string parked=Path.Combine(slot,mod.Folder);
@@ -145,12 +151,11 @@ partial class Profiles {
     }
 }
 
-// Both views use the same row layout and per-profile switch behavior.
+// The same grid hosts downloaded, imported and discovered mods.
 sealed class ModGrid : Panel {
     const int Row=32;
     readonly ToolTip tips=new ToolTip();
-    public event Action<bool> Working;
-    public event Action<string> Feedback;
+    public event Action<CheckBox,Profiles.LocalMod> Switch;
     public int Count {get;private set;}
     public ModGrid() {
         BackColor=Theme.Card;
@@ -162,94 +167,33 @@ sealed class ModGrid : Panel {
         if(disposing) tips.Dispose();
         base.Dispose(disposing);
     }
-    public void Populate(Profiles profiles,string empty) {
+    public void Populate(Profiles profiles,Dictionary<string,Profiles.LocalMod> inventory,Dictionary<string,CheckBox> managed) {
+        int scroll=-AutoScrollPosition.Y;
         SuspendLayout();
         try {
             tips.RemoveAll();
             AutoScrollPosition=Point.Empty;
+            foreach(var item in managed.Values) Controls.Remove(item);
             while(Controls.Count>0) Controls[0].Dispose();
             Count=0;
             int width=(Width-SystemInformation.VerticalScrollBarWidth-12)/2;
-            if(profiles!=null) foreach(var mod in profiles.Mods()) {
-                var toggle=new Toggle{Text=mod.Name,Checked=profiles.IsOn(mod),AutoCheck=false,AccessibleName=mod.Name};
+            var names=new SortedSet<string>(managed.Keys,StringComparer.OrdinalIgnoreCase);
+            names.UnionWith(inventory.Keys);
+            foreach(string name in names) {
+                Profiles.LocalMod mod;
+                inventory.TryGetValue(name,out mod);
+                CheckBox toggle;
+                if(!managed.TryGetValue(name,out toggle)) {
+                    toggle=new Toggle{Text=name,Checked=profiles.IsOn(mod),AutoCheck=false,AccessibleName=name};
+                    toggle.Click+=delegate {Switch(toggle,mod);};
+                } else toggle.AutoCheck=mod==null;
                 toggle.SetBounds(Count%2*(width+12),Count/2*Row,width,Row);
-                tips.SetToolTip(toggle,mod.Name);
-                toggle.Click+=async delegate {
-                    bool on=!toggle.Checked;
-                    Working(true);
-                    try {
-                        await Task.Run(()=>profiles.SetMod(mod,on));
-                        toggle.Checked=profiles.IsOn(mod);
-                        Feedback(Lang.Text(on?"Enabled: {0}":"Disabled: {0}",mod.Name));
-                    } catch(Exception e) {Feedback(Lang.Error(e.Message));}
-                    finally {Working(false);}
-                };
+                var disk=mod as Profiles.DiskMod;
+                tips.SetToolTip(toggle,disk==null?name:disk.Leaf+"  /  "+Lang.Profile(disk.PackName));
                 Controls.Add(toggle);
                 Count++;
             }
-            if(Count==0) Controls.Add(new Label{Text=empty,ForeColor=Theme.Muted,Dock=DockStyle.Fill,TextAlign=ContentAlignment.MiddleCenter});
         } finally {ResumeLayout(true);}
-    }
-}
-
-sealed class ModLibrary : Form {
-    readonly Profiles profiles;
-    readonly ModGrid list=new ModGrid();
-    readonly Label message=new Label{ForeColor=Theme.Muted};
-    readonly ModernButton add=new ModernButton{Glyph="add",Fill=Theme.Mint};
-    bool busy;
-    public ModLibrary(Profiles current,string[] dropped=null) {
-        profiles=current;
-        Text="NO-ModInstaller  /  "+Lang.Text("My mods");
-        Theme.Window(this);
-        Font=new Font("Segoe UI",10); ClientSize=new Size(650,485);
-        FormBorderStyle=FormBorderStyle.FixedDialog; MaximizeBox=MinimizeBox=false;
-        StartPosition=FormStartPosition.CenterParent;
-        Place(new Label{Text=Lang.Text("My mods"),Font=new Font("Segoe UI Semibold",18)},22,14,380,39);
-        Place(new Label{Text=Lang.Text("Active pack: {0}",Lang.Profile(profiles.Active)),AutoEllipsis=true,ForeColor=Theme.Mint},24,56,410,26);
-        add.Text=Lang.Text("Add mods");
-        Place(add,445,23,180,44);
-        add.Click+=async delegate {
-            using(var picker=new OpenFileDialog{Multiselect=true,Filter="BepInEx (*.dll, *.zip)|*.dll;*.zip"}) {
-                if(picker.ShowDialog(this)==DialogResult.OK) await ImportFiles(picker.FileNames);
-            }
-        };
-        list.Working+=Busy;
-        list.Feedback+=delegate(string text){message.Text=text;};
-        Place(list,24,95,602,256);
-        Place(message,24,377,600,94);
-        AllowDrop=true;
-        DragEnter+=delegate(object sender,DragEventArgs e) {
-            if(!busy && e.Data.GetDataPresent(DataFormats.FileDrop)) e.Effect=DragDropEffects.Copy;
-        };
-        DragDrop+=async delegate(object sender,DragEventArgs e) {
-            if(!busy) await ImportFiles((string[])e.Data.GetData(DataFormats.FileDrop));
-        };
-        FormClosing+=delegate(object sender,FormClosingEventArgs e){e.Cancel=busy;};
-        Shown+=async delegate {if(dropped!=null) await ImportFiles(dropped);};
-        ShowMods();
-    }
-    void Place(Control c,int x,int y,int w,int h) {c.SetBounds(x,y,w,h); Controls.Add(c);}
-    void ShowMods() {
-        list.Populate(profiles,Lang.Text("Drop DLL or ZIP files here, or click Add mods."));
-        message.Text=Lang.Text("Only import trusted plugins. Switches apply immediately to this pack. Close the game before switching. Install BepInEx from the main window if needed.");
-    }
-    void Busy(bool state) {
-        busy=state; list.Enabled=add.Enabled=!state; UseWaitCursor=state;
-    }
-    async Task ImportFiles(string[] paths) {
-        Busy(true);
-        try {
-            int count=0;
-            var errors=new List<string>();
-            foreach(string path in paths) {
-                try {await Task.Run(()=>profiles.Import(path)); count++;}
-                catch(Exception e) {errors.Add(Path.GetFileName(path)+": "+Lang.Error(e.Message));}
-            }
-            ShowMods();
-            message.Text=Lang.Text("Imported: {0}. Turn on a mod to enable it for this pack.",count);
-            if(errors.Count>0) MessageBox.Show(this,String.Join(Environment.NewLine,errors),Text);
-        } catch(Exception e) {message.Text=Lang.Error(e.Message);}
-        finally {Busy(false);}
+        AutoScrollPosition=new Point(0,scroll);
     }
 }

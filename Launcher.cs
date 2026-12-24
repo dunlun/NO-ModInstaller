@@ -180,7 +180,7 @@ class Pack {
         if(Process.GetProcessesByName("NuclearOption").Length!=0) throw new IOException("Close Nuclear Option first.");
     }
     public Func<string> Result;
-    public string Install(string root,bool gpd,bool displays) {
+    public string Install(string root,bool gpd,bool displays,bool keepPersonal=false) {
         root=Path.GetFullPath(root);
         if(!File.Exists(Path.Combine(root,"NuclearOption.exe")) || !Directory.Exists(Path.Combine(root,"NuclearOption_Data")))
             throw new IOException("Select the folder containing NuclearOption.exe and NuclearOption_Data.");
@@ -217,8 +217,10 @@ class Pack {
             string name=pair.Key;
             if(!name.StartsWith(Plugins) && loader) continue;
             if(name==Personal[0] && !gpd || name.StartsWith(Plugins+"CNO-Extensions/") && !displays) continue;
+            if(keepPersonal && ((name==Personal[0] && File.Exists(Path.Combine(root,name))) ||
+                (name.StartsWith(Plugins+"CNO-Extensions/") && File.Exists(Path.Combine(root,Personal[1]))))) continue;
             if(pair.Value!=null && name.StartsWith(Plugins) && imported.Contains(Profiles.PluginKey(Path.GetFileName(name))))
-                throw new IOException(Lang.Text("Disable {0} in My mods before installing the built-in version.",Path.GetFileName(name)));
+                throw new IOException(Lang.Text("Disable the imported copy of {0} before installing the built-in version.",Path.GetFileName(name)));
             string target=Path.Combine(root,name);
             for(var d=new DirectoryInfo(Path.GetDirectoryName(target));d!=null;d=d.Parent)
                 if(d.Exists && (d.Attributes&FileAttributes.ReparsePoint)!=0) throw new IOException("Linked directory: "+d.FullName);
@@ -276,8 +278,9 @@ class Launcher : Form {
     CheckBox gpd=new Toggle(), displays=new Toggle();
     CheckBox aryx=new Toggle(),blue=new Toggle();
     readonly ModGrid localMods=new ModGrid();
-    readonly Label localTitle=new Label{BackColor=Theme.Card,ForeColor=Theme.Mint,Font=new Font("Segoe UI Semibold",9)};
-    readonly ToolTip hints=new ToolTip();
+    readonly Label modTitle=new Label{BackColor=Theme.Card,ForeColor=Theme.White,Font=new Font("Segoe UI Semibold",14)};
+    readonly Dictionary<string,CheckBox> managed=new Dictionary<string,CheckBox>(StringComparer.OrdinalIgnoreCase);
+    Dictionary<string,Profiles.LocalMod> inventory=new Dictionary<string,Profiles.LocalMod>();
     ComboBox graphics=new DarkList();
     const string Settings=@"HKEY_CURRENT_USER\Software\dunlun\NO-ModInstaller";
     MessageLabel status=new MessageLabel(), versions=new MessageLabel();
@@ -323,9 +326,7 @@ class Launcher : Form {
                 packs.SelectedIndex=index;
                 active.Text=Lang.Profile(profiles.Active);
             } else active.Text=Lang.Text("Select game folder");
-            hints.SetToolTip(gpd,Lang.Text("NO-GPD   /   Map and cockpit markers"));
-            hints.SetToolTip(displays,Lang.Text("CNO-Extensions   /   Cockpit displays  (test build)"));
-            RefreshLocalMods();
+            RenderMods();
             status.Translate(); versions.Translate();
         } finally { loading=previous; }
     }
@@ -344,7 +345,7 @@ class Launcher : Form {
         Theme.Box(g,24,94,628,76,12,Theme.Card,Theme.Edge);
         Theme.Icon(g,"folder",45,135,Theme.Muted);
         Theme.Box(g,24,184,628,392,12,Theme.Card,Theme.Edge);
-        foreach(int y in new[]{252,353,482}) Theme.Line(g,46,y,584);
+        foreach(int y in new[]{252,482}) Theme.Line(g,46,y,584);
         Theme.Box(g,668,94,328,482,12,Theme.Card,Theme.Edge);
         Theme.Box(g,690,316,284,38,7,Theme.Field,newName.Focused?Theme.Mint:Theme.Edge);
         using(var b=new SolidBrush(Theme.Mint)) g.FillEllipse(b,692,116,8,8);
@@ -364,7 +365,8 @@ class Launcher : Form {
         loading=true;
         try {
             profiles=null; packs.Items.Clear(); active.Text=Lang.Text("Select game folder");
-            RefreshLocalMods();
+            inventory.Clear();
+            RenderMods();
             profiles=new Profiles(folder.Text,ClosedGame);
             packs.Items.AddRange(profiles.Names().ToArray());
             packs.SelectedIndex=0;
@@ -375,17 +377,60 @@ class Launcher : Form {
             aryx.Checked=(prefs&8)!=0;
             blue.Checked=aryx.Checked || (prefs&16)!=0; blue.Enabled=!aryx.Checked;
             graphics.SelectedIndex=Math.Min(2,(prefs>>5)&3);
-            Dependencies();
-            RefreshLocalMods();
+            RefreshLocalMods(true);
         } finally { loading=false; }
     }
-    void RefreshLocalMods() {
-        localMods.Populate(profiles,Lang.Text("Drop DLL or ZIP files here, or click Add mods."));
-        localTitle.Text=Lang.Text("My mods")+"  ·  "+localMods.Count;
+    void RefreshLocalMods(bool reset=false) {
+        inventory=profiles.Inventory();
+        bool previous=loading;
+        loading=true;
+        try {
+            foreach(var pair in managed) {
+                Profiles.LocalMod mod;
+                if(inventory.TryGetValue(pair.Key,out mod) && (reset || profiles.IsOn(mod)))
+                    pair.Value.Checked=profiles.IsOn(mod);
+            }
+            if(aryx.Checked) blue.Checked=true;
+            blue.Enabled=!aryx.Checked;
+            RenderMods();
+            Dependencies();
+        } finally {loading=previous;}
+    }
+    void RenderMods() {
+        displays.Text=Lang.Text("CNO-Extensions   /   Test");
+        localMods.Populate(profiles,inventory,managed);
+        modTitle.Text=Lang.Text("Mod selection")+"  ·  "+localMods.Count;
+    }
+    async void ToggleLocal(CheckBox toggle,Profiles.LocalMod mod) {
+        if(busy || profiles==null) return;
+        bool on=!profiles.IsOn(mod);
+        if(!on && toggle==evil && (gpd.Checked || displays.Checked)) {
+            status.Set("Disable NO-GPD and CNO-Extensions first."); return;
+        }
+        bool builtin=managed.ContainsValue(toggle);
+        busy=true; Enabled=false;
+        try {
+            Profiles.LocalMod dependency=null;
+            if(toggle==aryx) inventory.TryGetValue("Blueprinter",out dependency);
+            await Task.Run(()=>{
+                if(on) profiles.EnableWithDependency(mod,dependency);
+                else profiles.SetMod(mod,false);
+            });
+            loading=true;
+            toggle.Checked=on;
+            RefreshLocalMods(true);
+            status.Set(()=>Lang.Text(on?"Enabled: {0}":"Disabled: {0}",mod.Name));
+        } catch(Exception e) {status.Error(e.Message);return;}
+        finally {loading=false; busy=false; Enabled=true;}
+        if(builtin) await Run(false);
     }
     void Dependencies() {
-        if(!evil.Checked) gpd.Checked=displays.Checked=false;
-        gpd.Enabled=displays.Enabled=evil.Checked;
+        if(!evil.Checked) {
+            if(gpd.AutoCheck) gpd.Checked=false;
+            if(displays.AutoCheck) displays.Checked=false;
+        }
+        gpd.Enabled=evil.Checked || gpd.Checked;
+        displays.Enabled=evil.Checked || displays.Checked;
     }
     async Task Activate(bool create,bool clone) {
         try {
@@ -417,7 +462,7 @@ class Launcher : Form {
             status.Error(e.Message);
         }
     }
-    void LocalFiles(bool add,string[] dropped=null) {
+    async void LocalFiles(bool add,string[] dropped=null) {
         try {
             if(profiles==null) throw new IOException("Select the game folder first.");
             if(!add) {
@@ -426,9 +471,22 @@ class Launcher : Form {
                 Process.Start("explorer.exe","\""+profiles.Plugins+"\"");
                 return;
             }
-            using(var dialog=new ModLibrary(profiles,dropped)) dialog.ShowDialog(this);
+            if(dropped==null) using(var picker=new OpenFileDialog{Multiselect=true,Filter="BepInEx (*.dll, *.zip)|*.dll;*.zip"}) {
+                if(picker.ShowDialog(this)!=DialogResult.OK) return;
+                dropped=picker.FileNames;
+            }
+            busy=true; Enabled=false;
+            var errors=new List<string>();
+            int count=0;
+            foreach(string path in dropped) {
+                try {await Task.Run(()=>profiles.Import(path)); count++;}
+                catch(Exception e) {errors.Add(Path.GetFileName(path)+": "+Lang.Error(e.Message));}
+            }
             RefreshLocalMods();
+            status.Set(()=>Lang.Text("Imported: {0}. Turn on a mod to enable it for this pack.",count));
+            if(errors.Count>0) MessageBox.Show(this,String.Join(Environment.NewLine,errors),Text);
         } catch(Exception e) {status.Error(e.Message);}
+        finally {busy=false; Enabled=true;}
     }
     public Launcher(bool persistLanguage=true) {
         saveLanguage=persistLanguage;
@@ -483,27 +541,33 @@ class Launcher : Form {
         };
         ActionButton("Open active plugins",689,484,286,delegate {LocalFiles(false);},"folder",42);
         Add(Caption(9,Theme.Muted),"Only add mods you trust.",688,536,287,26);
-        Add(Caption(14,Theme.White,true),"Mod selection",43,194,269,31);
+        Add(modTitle,"",43,194,269,31);
         versions.ForeColor=Theme.Muted; versions.BackColor=Theme.Card; versions.Font=new Font("Segoe UI",9);
         Add(versions,"",44,225,269,23);
-        ActionButton("Check updates",316,197,164,async delegate { Pack.ResetChecks(); await Run(false); },"refresh",42);
+        ActionButton("Check updates",316,197,164,async delegate {
+            if(profiles==null) return;
+            try {RefreshLocalMods(); Pack.ResetChecks(); await Run(false);}
+            catch(Exception e) {status.Error(e.Message);}
+        },"refresh",42);
         var addMods=(ModernButton)ActionButton("Add mods",488,197,144,delegate {LocalFiles(true);},"add",42);
         addMods.Fill=Theme.Mint;
-        Add(evil,"CNO-EVIL   /   1.1.9",44,255,279,32);
-        Add(aryx,"Aryx Weapons Pack",335,255,296,32);
-        Add(gpd,"NO-GPD",44,287,279,32);
-        Add(blue,"Blueprinter",335,287,296,32);
-        Add(displays,"CNO-Extensions   /   Test",44,319,279,32);
-        Add(localTitle,"",44,358,180,22);
-        var note=Caption(9,Theme.Muted);
-        note.TextAlign=ContentAlignment.TopRight;
-        Add(note,"Changes apply immediately to this pack.",225,358,405,22);
-        localMods.Working+=delegate(bool state){busy=state; Enabled=!state;};
-        localMods.Feedback+=delegate(string text){status.Set(()=>text);};
-        Add(localMods,"",44,382,588,96);
-        Add(Caption(10.5f,Theme.White,true),"Frame Generation",43,498,190,26);
+        managed.Add("CNO-EVIL",evil); managed.Add("Aryx Weapons Pack",aryx);
+        managed.Add("NO-GPD",gpd); managed.Add("Blueprinter",blue); managed.Add("CNO-Extensions",displays);
+        foreach(var pair in managed) {
+            string key=pair.Key;
+            var toggle=pair.Value;
+            toggle.Text=key; toggle.AccessibleName=key;
+            toggle.Click+=delegate {
+                Profiles.LocalMod mod;
+                if(!toggle.AutoCheck && inventory.TryGetValue(key,out mod)) ToggleLocal(toggle,mod);
+            };
+        }
+        evil.Text="CNO-EVIL   /   1.1.9";
+        localMods.Switch+=ToggleLocal;
+        Add(localMods,"",44,255,588,224);
+        Add(Caption(10.5f,Theme.White,true),"Graphics setup",43,498,190,26);
         Add(graphics,"",242,491,388,38);
-        Add(Caption(9.5f,Theme.Muted),"NO-GPD and Extensions need CNO-EVIL. Unchecked built-ins stay installed.",44,534,585,39);
+        Add(Caption(9.5f,Theme.Muted),"Local mods switch immediately. Use Install selected for downloads.",44,534,585,39);
         status.TextAlign=ContentAlignment.MiddleLeft; status.ForeColor=Theme.Muted;status.Font=new Font("Segoe UI",9.5f);
         Add(status,"",54,597,515,65);
         install=ActionButton("Install selected",775,606,222,async delegate { await Run(true); },"install",48);
@@ -517,6 +581,7 @@ class Launcher : Form {
             await Run(false);
         };
         aryx.CheckedChanged+=async delegate {
+            if(loading) return;
             blue.Enabled=!aryx.Checked;
             if(aryx.Checked && !blue.Checked) blue.Checked=true;
             else await Run(false);
@@ -530,7 +595,6 @@ class Launcher : Form {
             catch(Exception e) { status.Error(e.Message); }
         };
         FormClosing+=delegate(object sender,FormClosingEventArgs e){e.Cancel=busy;};
-        FormClosed+=delegate {hints.Dispose();};
     }
     async Task Run(bool apply) {
         if(busy || loading || profiles==null) return;
@@ -547,7 +611,7 @@ class Launcher : Form {
         try {
             if(apply) {
                 status.Set("Checking files and installing...");
-                await Task.Run(()=>pack.Install(path,points,screens));
+                await Task.Run(()=>pack.Install(path,points,screens,pack.Bundled || String.IsNullOrEmpty(pack.Repo)));
                 status.Set(pack.Result);
                 profiles.Save(Choices());
                 if(mode>0) {
@@ -560,6 +624,7 @@ class Launcher : Form {
                         status.Set(()=>Lang.Text("Core mods installed. Graphics setup failed: ")+Lang.Error(error));
                     }
                 }
+                RefreshLocalMods();
             } else {
                 pack=null; versions.Set("Checking GitHub releases...");
                 status.Set("Downloading and verifying packages...");

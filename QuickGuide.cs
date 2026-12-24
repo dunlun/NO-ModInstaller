@@ -18,7 +18,7 @@ sealed class QuickGuide : Form {
             "Keep your current mods",
             "Enter a new pack name. Choose Clone active to copy your setup or Start empty for a clean pack. The new pack becomes active immediately.",
             "Install your mods",
-            "Choose mods and click Install selected to set up BepInEx. Click Add mods in Mod selection to import trusted DLLs or ZIPs and enable them for this pack.",
+            "All packs share one list. Switch on a local mod to copy it into this pack. Use Add mods for trusted DLLs or ZIPs and Install selected for downloads.",
             "Switch packs and play",
             "With the game closed, choose a saved pack and click Switch modpack. Plugins and settings switch together. Click Play via Steam to launch."
         },
@@ -28,7 +28,7 @@ sealed class QuickGuide : Form {
             "Сохраните свои моды",
             "Введите название новой сборки. Нажмите «Копировать» для создания копии текущей сборки или «Создать пустую», чтобы начать с нуля. Новая сборка сразу станет активной.",
             "Установите моды",
-            "Нажмите «Установить выбранное» для установки модов и BepInEx. В разделе «Выбор модов» нажмите «Добавить моды», чтобы импортировать DLL или ZIP и включить их для этой сборки.",
+            "Все моды в одном списке. Включите локальный мод, чтобы скопировать его в сборку. «Добавить моды» импортирует DLL или ZIP, а «Установить выбранное» устанавливает загрузки.",
             "Переключайте сборки и запускайте игру",
             "Закройте игру, выберите сборку из списка и нажмите «Переключить сборку». Плагины и настройки меняются вместе. Для запуска нажмите «Играть через Steam»."
         }

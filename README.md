@@ -13,15 +13,15 @@ Send friends **dist/NO-ModInstaller.exe** alone. Windows x64, .NET Framework 4.8
 
 Close the game before switching. **Start empty** creates and activates a blank pack. **Clone active** copies the current plugins, patchers and configuration into a separate pack. If BepInEx is missing, click **Install selected** even with all mods unchecked to install the loader alone.
 
-### My mods
+### Mod selection
 
-Imported mods appear in two columns in **Mod selection** and the larger **My mods** window. Scroll within either list for more entries, or hover over a shortened name to see it in full. Imported mod switches apply immediately. Built-in selections still require **Install selected**.
+One alphabetical list combines built-in downloads, imported files and plugins found in the active and saved packs. The count includes available mods. A standalone DLL or a top-level plugin directory is one package, so bundled runtime libraries stay with their mod. Hover over a discovered mod to see its filename and source pack. **Check updates** also rescans these directories.
 
-Drop trusted DLLs or ZIPs onto the launcher, or click **+ Add mods** in the **Mod selection** header to open **My mods**. Click **Add mods** there to choose files. Imports start disabled. Close the game and turn on each mod for the active pack. These switches apply immediately. Turning a mod off preserves its files for that pack. The library stores local copies in `NO-ModInstaller-profiles/.mods`, available to every profile for that game. The launcher does not bundle imports into the EXE or automatically update them.
+Drop trusted DLLs or ZIPs onto the launcher, or click **+ Add mods** to choose files. Imports start disabled. Close the game before switching local mods. Enabling one from another pack copies its files and any matching patcher into the active pack. Disabling it stores the files in the profile for restoration. Active files take priority over disabled copies, then other profiles. Imported files are stored in `NO-ModInstaller-profiles/.mods`. They are not bundled into the EXE or updated automatically.
 
 Each file becomes one entry named after the file. Import plugin-only ZIPs (up to 2,048 entries and 512 MiB extracted). For archives containing `BepInEx/plugins/`, only that subtree is imported. Other plugin archives retain their directory layout. Use the author's installer for mods requiring patchers, native game files or setup scripts. Check dependencies yourself. Import another version under a distinct filename and disable the previous version first.
 
-Choose a saved pack from the dropdown and click **Switch modpack**. No reinstall is required. Any edits made directly in the active folders travel with the pack. The checkboxes select installations and updates; they are not an inventory. **My original setup** is editable, so keep it untouched if you want to return to the exact original files.
+Choose a saved pack from the dropdown and click **Switch modpack**. No reinstall is required. Any edits made directly in the active folders travel with the pack. Local switches act immediately. For downloads, click **Install selected** to apply the selection. **My original setup** is editable, so keep it untouched if you want to return to the exact original files.
 
 The active pack uses `BepInEx/plugins`, `config`, `patchers`, `cache` and `Blueprinter_Cache`. Switching moves these directories into and out of `NO-ModInstaller-profiles` beside the game EXE. Keep that folder intact. Back up both it and BepInEx before uninstalling the game. If interrupted, reopen the launcher with the game closed to recover. BepInEx core, native graphics files, game settings and files outside those five folders are shared. An empty profile still loads any installed BepInEx core.
 
@@ -31,7 +31,7 @@ The active pack uses `BepInEx/plugins`, `config`, `patchers`, `cache` and `Bluep
 - [Frame Generation](https://github.com/Talon-One-Fighter-Squadron/nuclear-option-frame-generation) is optional. Choosing FSR or DLSS + FSR downloads about 100 MB. After confirmation the launcher runs the author's `Setup.cmd` separately, outside the launcher backup and rollback system. DLSS setup also downloads NVIDIA components. In Steam select DirectX 12 for DLSS or Vulkan for FSR. For first Vulkan use reach the main menu, exit and restart.
 - The launcher saves selections per profile on install and switch. It checks selected releases on startup and reuses release information during the session. **Check updates** requests fresh data. Graphics setup runs again each time you install with graphics selected. To skip it choose Skip graphics setup.
 
-Unchecked mods remain installed. Check for duplicate DLLs in other plugin folders before installing. The launcher only manages specific paths. Changed originals are saved under `NO-ModInstaller-backups` in the game directory; to restore, close the game, remove replacement DLLs, copy the corresponding files back to their relative paths and remove the final `.bak` extension. New files have no previous copy. There is no automated uninstall.
+Check for duplicate DLLs in other plugin folders before installing. The launcher only manages specific paths. Changed originals are saved under `NO-ModInstaller-backups` in the game directory; to restore, close the game, remove replacement DLLs, copy the corresponding files back to their relative paths and remove the final `.bak` extension. New files have no previous copy. There is no automated uninstall.
 
 ## Publishing personal mod updates
 

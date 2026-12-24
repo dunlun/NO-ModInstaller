@@ -20,7 +20,10 @@ class Tests : Pack {
     static void Assert(bool check) { if(!check) throw new Exception("Test failed"); }
     static void CheckGrid(Form window,int visible) {
         var grid=(ModGrid)window.Controls.Find("localMods",true)[0];
-        Assert(grid.Count==23 && grid.VerticalScroll.Visible && !grid.HorizontalScroll.Visible);
+        Assert(grid.Count>=28 && grid.VerticalScroll.Visible && !grid.HorizontalScroll.Visible);
+        var seen=new System.Collections.Generic.HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach(Control item in grid.Controls) Assert(seen.Add(item.AccessibleName));
+        Assert(seen.Contains("CNO-EVIL") && seen.Contains("NO-HOTAS") && seen.Contains("Frame Generation") && seen.Contains("mine"));
         Assert(grid.Controls[visible-1].Bottom<=grid.ClientSize.Height && grid.Controls[visible].Top>=grid.ClientSize.Height);
         var last=grid.Controls[grid.Count-1];
         grid.ScrollControlIntoView(last);
@@ -28,6 +31,12 @@ class Tests : Pack {
         grid.AutoScrollPosition=System.Drawing.Point.Empty;
     }
     [STAThread] static void Main() {
+        string inspect=Environment.GetEnvironmentVariable("NO_INSPECT");
+        if(!String.IsNullOrEmpty(inspect)) {
+            var actual=new Profiles(inspect,delegate{throw new IOException("Read-only scan");});
+            Console.WriteLine("Active: "+actual.Active);
+            foreach(var pair in actual.Inventory()) Console.WriteLine(pair.Key+" / "+(actual.IsOn(pair.Value)?"active":"available"));
+        }
         var root=Path.Combine(Path.GetTempPath(),"opencode",Guid.NewGuid().ToString());
         Directory.CreateDirectory(Path.Combine(root,"NuclearOption_Data"));
         try {
@@ -74,9 +83,59 @@ class Tests : Pack {
             Directory.CreateDirectory(Path.GetDirectoryName(cfg));
             File.WriteAllText(cfg,"original");
             library.Save(3);
+            string ext=Path.Combine(root,Personal[1]);
+            File.WriteAllText(ext,"local version");
+            all.Install(root,true,true,true);
+            Assert(File.ReadAllText(ext)=="local version");
+            all.Install(root,true,true);
+            string hotas=Path.Combine(library.Plugins,"NO-HOTAS");
+            string frame=Path.Combine(library.Plugins,"NuclearOptionDLSS");
+            string patch=Path.Combine(root,"BepInEx","patchers","NuclearOptionDLSS");
+            Directory.CreateDirectory(hotas);
+            Directory.CreateDirectory(Path.Combine(frame,"Runtime"));
+            Directory.CreateDirectory(patch);
+            File.WriteAllText(Path.Combine(hotas,"NoHotas.dll"),"original");
+            File.WriteAllText(Path.Combine(frame,"NuclearOptionDLSS.dll"),"test");
+            File.WriteAllText(Path.Combine(frame,"Runtime","library.dll"),"native");
+            File.WriteAllText(Path.Combine(patch,"preloader.dll"),"patch");
+            File.WriteAllText(Path.Combine(library.Plugins,"LoadoutCamera.dll"),"camera");
+            File.WriteAllText(Path.Combine(library.Plugins,"InputDeviceLock.dll"),"input");
+            File.WriteAllText(Path.Combine(library.Plugins,"Pauel3312.NOControllerVibration.dll"),"vibration");
+            Assert(library.Inventory().Count==10);
             library.Create("Custom",false,3);
             library.Switch("Custom");
             Assert(!File.Exists(gpd) && !File.Exists(cfg) && library.Selection(0)==128);
+            var discovered=library.Inventory();
+            Assert(discovered.Count==10 && !library.IsOn(discovered["NO-HOTAS"]));
+            library.EnableWithDependency(discovered["Aryx Weapons Pack"],discovered["Blueprinter"]);
+            Assert(library.IsOn(discovered["Blueprinter"]) && library.IsOn(discovered["Aryx Weapons Pack"]));
+            library.SetMod(library.Inventory()["Aryx Weapons Pack"],false);
+            library.SetMod(library.Inventory()["Blueprinter"],false);
+            library.SetMod(discovered["NO-HOTAS"],true);
+            library.SetMod(discovered["Loadout Camera"],true);
+            library.SetMod(discovered["Frame Generation"],true);
+            Assert(File.Exists(Path.Combine(patch,"preloader.dll")) && File.Exists(Path.Combine(frame,"Runtime","library.dll")));
+            library.SetMod(library.Inventory()["Frame Generation"],false);
+            Assert(!Directory.Exists(patch) && !Directory.Exists(frame));
+            library.SetMod(library.Inventory()["Frame Generation"],true);
+            Assert(Directory.Exists(patch) && Directory.Exists(frame));
+            File.WriteAllText(Path.Combine(hotas,"NoHotas.dll"),"modified");
+            library.SetMod(library.Inventory()["NO-HOTAS"],false);
+            library.SetMod(library.Inventory()["NO-HOTAS"],true);
+            Assert(File.ReadAllText(Path.Combine(hotas,"NoHotas.dll"))=="modified");
+            using(var preview=new Launcher(false){Opacity=0,ShowInTaskbar=false}) {
+                foreach(Control c in preview.Controls) if(c is FolderPath) c.Text=root;
+                preview.Show();
+                Application.DoEvents();
+                while(!preview.Enabled) {Application.DoEvents(); System.Threading.Thread.Sleep(10);}
+                var grid=(ModGrid)preview.Controls.Find("localMods",true)[0];
+                Assert(grid.Count==10 && !grid.VerticalScroll.Visible);
+                foreach(Control c in preview.Controls) if(c is FolderPath) c.Text=@"D:\SteamLibrary\steamapps\common\Nuclear Option";
+                using(var bitmap=new System.Drawing.Bitmap(preview.Width,preview.Height)) {
+                    preview.DrawToBitmap(bitmap,new System.Drawing.Rectangle(0,0,preview.Width,preview.Height));
+                    bitmap.Save(Path.Combine(Path.GetTempPath(),"opencode","no-unified.png"));
+                }
+            }
             var custom=new Tests();
             custom.Refresh(evil:false);
             custom.Install(root,false,false);
@@ -129,6 +188,7 @@ class Tests : Pack {
             library.SetMod(mine,false);
             Assert(!library.IsOn(mine));
             library.Switch(Profiles.Original);
+            Assert(File.ReadAllText(Path.Combine(hotas,"NoHotas.dll"))=="original");
             Assert(File.ReadAllText(cfg)=="original" && File.Exists(gpd) && !library.IsOn(mine));
             Assert(library.Selection(0)==3);
             library.Switch("Custom");
@@ -146,15 +206,6 @@ class Tests : Pack {
                 File.WriteAllText(example,"test");
                 var sample=library.Import(example);
                 if(i%3==1) library.SetMod(sample,true);
-            }
-            using(var mods=new ModLibrary(library){Opacity=0,ShowInTaskbar=false}) {
-                mods.Show();
-                Application.DoEvents();
-                CheckGrid(mods,16);
-                using(var bitmap=new System.Drawing.Bitmap(mods.Width,mods.Height)) {
-                    mods.DrawToBitmap(bitmap,new System.Drawing.Rectangle(0,0,mods.Width,mods.Height));
-                    bitmap.Save(Path.Combine(Path.GetTempPath(),"opencode","no-mods.png"));
-                }
             }
             Console.WriteLine("DLL and ZIP import, duplicate and traversal rejection, per-pack enable/disable passed");
             bool invalid=false;
@@ -198,10 +249,10 @@ class Tests : Pack {
                 Application.DoEvents();
                 while(!ui.Enabled) {Application.DoEvents(); System.Threading.Thread.Sleep(10);}
                 Assert(ui.Controls.Find("activeProfile",false)[0].Text=="Copy");
-                CheckGrid(ui,6);
+                CheckGrid(ui,14);
                 var language=(ComboBox)ui.Controls.Find("language",false)[0];
                 language.SelectedIndex=1;
-                CheckGrid(ui,6);
+                CheckGrid(ui,14);
                 Assert(ui.Enabled && Lang.Russian && Lang.Profile(Profiles.Original)=="Исходная сборка");
                 Assert(ui.Controls.Find("activeProfile",false)[0].Text=="Copy");
                 bool localized=false;
@@ -212,8 +263,8 @@ class Tests : Pack {
                     bitmap.Save(Path.Combine(Path.GetTempPath(),"opencode","no-modinstaller-preview.png"));
                 }
                 language.SelectedIndex=0;
-                CheckGrid(ui,6);
-                Console.WriteLine("23 imported mods: both grids scroll to the final entry in ENG and the main grid in RUS");
+                CheckGrid(ui,14);
+                Console.WriteLine("Unified grid with saved, imported and bundled plugins passed in ENG and RUS");
                 Assert(!Lang.Russian && ui.Enabled && new Profiles(root,delegate{}).Active=="Copy");
                 // Use a sample display path for the preview instead of a personal temp directory.
                 foreach(Control c in ui.Controls) if(c is FolderPath) c.Text=@"D:\SteamLibrary\steamapps\common\Nuclear Option";
