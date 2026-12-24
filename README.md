@@ -1,6 +1,12 @@
 # NO-ModInstaller
 
-Send friends **dist/NO-ModInstaller.exe** alone. Windows x64, .NET Framework 4.8 recommended. The build is unsigned. Only run copies from a trusted source.
+**[Download NO-ModInstaller.exe](https://github.com/dunlun/NO-ModInstaller/releases/latest/download/NO-ModInstaller.exe)** · [All releases and manual ZIP](https://github.com/dunlun/NO-ModInstaller/releases/latest)
+
+For Steam's Nuclear Option on Windows x64 (.NET Framework 4.8 recommended). Download just the EXE, close the game, confirm the game folder, select **CNO-EVIL**, **NO-GPD** and **CNO-Extensions**, then click **Install selected**. Internet access is required for dependencies. The build is unsigned. Only run copies from a trusted source.
+
+**Скачать:** нужен только [NO-ModInstaller.exe](https://github.com/dunlun/NO-ModInstaller/releases/latest/download/NO-ModInstaller.exe). Закройте игру, проверьте папку, выберите **CNO-EVIL**, **NO-GPD** и **CNO-Extensions**, затем нажмите **Установить выбранное**. Для скачивания зависимостей нужен интернет.
+
+**Manual install:** The `NO-ModPack-1.1.1.zip` release asset includes NO-GPD 0.6.3 and CNO-Extensions 0.3.3 test. Install BepInEx 5 x64 and CNO-EVIL 1.1.9 separately. Back up your plugins, then merge the ZIP's `BepInEx` folder into the game directory. Only if you use Aryx, replace `BepInEx/plugins/NO-GPD/NO-GPD.dll` with `Profiles/Aryx/NO-GPD.dll` from the ZIP. GitHub's source archives are for developers.
 
 **Window controls:** Drag the edges or maximize the launcher. The mod grid changes its column count with the available width. Click **Full screen** or press **F11** for borderless fullscreen on the current monitor. Press **Esc** or **F11** to restore the previous window or maximized view.
 
@@ -56,7 +62,7 @@ The default build embeds the two personal mods and checks [dunlun/NO-ModInstalle
 .\build.ps1 -Repository dunlun/NO-ModInstaller -Version 1.1.1 -Test
 ```
 
-Attach `dist/NO-ModPack-1.1.1.zip` to a stable GitHub release marked latest. Send friends the repository-configured EXE. For subsequent releases update the input archive names in `build.ps1`, increment `-Version`, rebuild and attach the new `NO-ModPack-X.Y.Z.zip` to the new latest release. Keep one matching archive per release. Publish only files you may redistribute.
+Attach both `dist/NO-ModInstaller.exe` and `dist/NO-ModPack-1.1.1.zip` to a stable GitHub release marked latest. For subsequent releases update the input archive names in `build.ps1`, increment `-Version`, rebuild and attach the EXE and new `NO-ModPack-X.Y.Z.zip` to the new latest release. Keep one matching archive per release. Publish only files you may redistribute.
 
 On startup the configured launcher downloads a newer pack automatically from that repository. Installation requires confirmation. GitHub must provide SHA-256 digests. Network or API failures can block installation. The EXE itself is updated manually. Changes to required filenames, dependencies or version pins require a new launcher. The bundled ZIP excludes third-party plugins; the build includes the CNO-Extensions font license and testing notes.
 
