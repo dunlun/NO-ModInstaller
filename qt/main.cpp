@@ -3,6 +3,7 @@
 #include <QQmlApplicationEngine>
 #include <QQmlContext>
 #include <QQuickWindow>
+#include <QQuickItem>
 #include <QQuickStyle>
 #include <QGuiApplication>
 #include <QDesktopServices>
@@ -98,13 +99,13 @@ static void tests(Engine &e,QString root) {
     e.run("removeMod","NO-GPD","Removal");
     require(s.contents("Removal").size()==8 && s.contents("Копия").size()==9 &&
         !QFileInfo::exists(s.library+"/Removal/patchers/NO-GPD") &&
-        !entries(root+"/NO-ModInstaller-backups").filter("deleted-").isEmpty(),"Scoped delete");
+        !QFileInfo::exists(root+"/NO-ModInstaller-backups"),"Permanent scoped delete");
     s.remove("Removal");
     s.importFile("DeleteMe.dll","test");
     s.toggle("DeleteMe",true);s.toggle("DeleteMe",false);
     e.run("removeMod","DeleteMe",s.active);
-    require(!s.inventory().contains("deleteme"),"Parked import removal");
-    logLine("Linked packs, protected dependencies, scoped delete, patchers and parked imports passed");
+    require(!s.inventory().contains("deleteme") && !QFileInfo::exists(root+"/NO-ModInstaller-backups"),"Parked import removal");
+    logLine("Linked packs, dependency guard, permanent deletion without backups, patchers and parked imports passed");
     s.toggle("NO-GPD",true);
     s.rename("Копия","Copy");s.remove("Copy");
     for(auto entry:s.packs(true)) {
@@ -181,8 +182,8 @@ public:
     bool busy() const {return running;}
     Q_INVOKABLE bool russian() {return !test && prefs.value("Language").toString()=="RUS";}
     Q_INVOKABLE bool first() {return !test && prefs.value("QuickGuideSeen").toInt()!=1;}
-    Q_INVOKABLE int viewMode() {return test?0:qBound(0,prefs.value("PluginView",0).toInt(),2);}
-    Q_INVOKABLE void saveView(int mode) {if(!test) prefs.setValue("PluginView",qBound(0,mode,2));}
+    Q_INVOKABLE int viewMode() {return test?0:qBound(0,prefs.value("PluginView",0).toInt(),1);}
+    Q_INVOKABLE void saveView(int mode) {if(!test) prefs.setValue("PluginView",qBound(0,mode,1));}
     Q_INVOKABLE void language(bool ru,bool seen) {
         if(test) return;
         prefs.setValue("Language",ru?"RUS":"ENG");
@@ -265,7 +266,21 @@ int main(int argc,char **argv) {
     ui.load(QUrl("qrc:/Main.qml"));
     if(ui.rootObjects().isEmpty()) return 3;
     auto window=qobject_cast<QQuickWindow*>(ui.rootObjects().first());
-    if(test) {
+    if(test && qEnvironmentVariableIsSet("NO_QT_FRAMES")) {
+        QTimer::singleShot(500,[window]{
+            auto flight=window->findChild<QQuickItem*>("flight");
+            auto dir=QDir::tempPath()+"/opencode/ifrit/";
+            if(!flight || !QDir().mkpath(dir)){QCoreApplication::exit(10);return;}
+            for(int i=0;i<140;i++) {
+                flight->setProperty("phase",i/140.0);
+                auto frame=window->grabWindow();
+                auto scale=frame.devicePixelRatio();
+                auto crop=QRectF(flight->mapToScene(QPointF())*scale,flight->size()*scale).toRect();
+                if(!frame.copy(crop).save(dir+QString::number(i)+".png")){QCoreApplication::exit(11);return;}
+            }
+            QCoreApplication::quit();
+        });
+    } else if(test) {
         bridge.run("scan","","");
         QTimer::singleShot(800,[window,&bridge]{
             if(bridge.busy() || !bridge.data()["ready"].toBool()) {logLine("Async scan failed");QCoreApplication::exit(4);return;}
@@ -290,11 +305,38 @@ int main(int argc,char **argv) {
         });
         QTimer::singleShot(3500,[window]{
             window->grabWindow().save(QDir::tempPath()+"/opencode/dnl-list.png");
-            window->setProperty("viewMode",2);
-            window->resize(1150,760);
+            window->resize(2250,760);
+        });
+        QTimer::singleShot(3750,[window]{
+            auto flight=window->findChild<QQuickItem*>("flight");
+            auto jet=window->findChild<QQuickItem*>("ifrit");
+            if(!flight || !jet || flight->width()<window->width()-320) {logLine("Flight width failed");QCoreApplication::exit(5);return;}
+            flight->setProperty("phase",0.0);
+            if(jet->x()+jet->width()>1){logLine("Left edge failed");QCoreApplication::exit(5);return;}
+            flight->setProperty("phase",1.0);
+            if(jet->x()<flight->width()){logLine("Right edge failed");QCoreApplication::exit(5);return;}
+            flight->setProperty("phase",0.1);
+            window->grabWindow().save(QDir::tempPath()+"/opencode/dnl-wide.png");
+            logLine("Full-width Ifrit path passed: "+QString::number(flight->width()));
+            window->resize(860,590);
+            flight->setProperty("animate",true);
         });
         QTimer::singleShot(4050,[window]{
-            window->grabWindow().save(QDir::tempPath()+"/opencode/dnl-compact.png");
+            auto jet=window->findChild<QObject*>("ifrit");
+            auto flight=window->findChild<QObject*>("flight");
+            if(!jet || !flight || flight->property("phase").toReal()<=0 || flight->property("phase").toReal()>=0.5) {
+                logLine("Flight did not restart");QCoreApplication::exit(6);return;
+            }
+            auto x=jet->property("x").toReal();
+            QTimer::singleShot(430,[window,jet,x]{
+                if(jet->property("x").toReal()<=x){logLine("Flight stalled");QCoreApplication::exit(7);return;}
+                logLine("Ifrit animation advanced");
+                QVariant fixture=QVariantMap{{"name","NO-GPD"},{"packs",QStringList{"Training","dunlun"}}};
+                if(!QMetaObject::invokeMethod(window,"deleteMod",Q_ARG(QVariant,fixture))) QCoreApplication::exit(8);
+            });
+        });
+        QTimer::singleShot(4900,[window]{
+            window->grabWindow().save(QDir::tempPath()+"/opencode/dnl-delete.png");
             logLine("PASS");QCoreApplication::quit();
         });
     }

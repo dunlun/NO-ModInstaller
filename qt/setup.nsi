@@ -1,10 +1,10 @@
 Unicode true
 Name "DNL — DunluN's Mod Launcher"
-BrandingText "DNL   /   2.1.0"
+BrandingText "DNL   /   2.2.0"
 OutFile "NO-ModInstaller-Qt-Setup.exe"
 RequestExecutionLevel user
 InstallDir "$LOCALAPPDATA\Programs\DNL"
-Icon "launcher.ico"
+Icon "setup.ico"
 SetCompressor /SOLID lzma
 Var Existing
 Function .onInit

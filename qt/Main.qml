@@ -24,7 +24,6 @@ ApplicationWindow {
     property bool failed: false
     property string query: ""
     property int viewMode: backend.viewMode()
-    property var removing: null
     property string packName: ""
     property string exporting: ""
     property string upgradeTag: ""
@@ -61,10 +60,10 @@ ApplicationWindow {
     function linked(m) {
         return m.packs.length?m.packs.map(p=>label(p)).join("  ·  "):t("Unassigned","Без сборки")
     }
-    function deleteMod(m,pack) {
-        const where=pack?t("Remove from ","Удалить из сборки ")+label(pack)+"?":t("Remove this import from the library?","Удалить импорт из библиотеки?")
-        ask(t("Delete mod","Удалить мод")+"  /  "+m.name,where+"\n\n"+
-            t("A backup will be kept in NO-ModInstaller-backups. Other packs are unchanged.","Копия сохранится в NO-ModInstaller-backups. Другие сборки не изменятся."),"removeMod",m.name,pack)
+    function deleteMod(m) {
+        const pack=m.packs.includes(db.active)?db.active:(m.packs[0]||"")
+        const where=pack?t(" from “"," из сборки «")+label(pack)+t("”","»"):t(" from your library"," из библиотеки")
+        ask(t("Delete mod?","Удалить мод?"),t("Permanently delete ","Удалить навсегда ")+m.name+where+"?","removeMod",m.name,pack)
     }
     function send(op,arg="",value="") {note=""; failed=false; backend.run(op,String(arg),String(value))}
     function go(p) {page=p;query="";search.clear();note="";failed=false}
@@ -130,10 +129,10 @@ ApplicationWindow {
             else if(op==="switch" || op==="asset" || op==="local" || op==="scan") go("home")
             else if(op==="check") {
                 upgradeTag=(db.update||{}).tag||""
-                if(upgradeTag) ask(t("Update launcher","Обновить лаунчер"),"DNL  2.1.0   →   "+upgradeTag,"upgrade")
+                if(upgradeTag) ask(t("Update launcher","Обновить лаунчер"),"DNL  2.2.0   →   "+upgradeTag,"upgrade")
                 else note=t("DNL is up to date.","Установлена последняя версия DNL.")
             } else if(op==="removeMod") {
-                note=t("Mod removed. Backup saved in NO-ModInstaller-backups.","Мод удалён. Копия сохранена в NO-ModInstaller-backups.")
+                note=t("Mod deleted.","Мод удалён.")
             } else if(op==="graphics") note=t("Select DirectX 12 for DLSS or Vulkan for FSR in Steam.","Выберите DirectX 12 для DLSS или Vulkan для FSR в Steam.")
             else note=t("Done","Готово")
         }
@@ -188,7 +187,7 @@ ApplicationWindow {
                     Layout.topMargin:6;Layout.bottomMargin:win.height<630?6:20;Layout.leftMargin:7;spacing:4
                     RowLayout {
                         spacing:10
-                        Image {source:"qrc:/launcher.ico";sourceSize.width:44;sourceSize.height:44;Layout.preferredWidth:44;Layout.preferredHeight:44}
+                    Image {source:"qrc:/ascent.svg";sourceSize.width:132;sourceSize.height:132;mipmap:true;Layout.preferredWidth:46;Layout.preferredHeight:46}
                         Txt {text:"DNL";font.pixelSize:35;font.weight:Font.Black;font.italic:true;font.letterSpacing:2}
                     }
                     Txt {text:"DunluN's Mod Launcher";color:mint;font.pixelSize:compact?12:13;font.weight:Font.DemiBold}
@@ -206,7 +205,7 @@ ApplicationWindow {
                     Btn {text:"РУС";primary:ru;Layout.fillWidth:true;onClicked:{ru=true;backend.language(true,false)}}
                 }
                 Rectangle {Layout.topMargin:9;Layout.bottomMargin:4;Layout.fillWidth:true;implicitHeight:1;color:edge}
-                Caption {text:"DNL   /   v2.1.0";Layout.alignment:Qt.AlignHCenter;Layout.bottomMargin:3}
+                Caption {text:"DNL   /   v2.2.0";Layout.alignment:Qt.AlignHCenter;Layout.bottomMargin:3}
                 Btn {text:upgradeTag?t("Update to ","Обновить до ")+upgradeTag:t("Update launcher","Обновить лаунчер")
                     primary:!!upgradeTag;Layout.fillWidth:true;onClicked:send("check")
                     ToolTip.visible:hovered;ToolTip.text:t("Check for DNL updates","Проверить обновления DNL")}
@@ -239,25 +238,23 @@ ApplicationWindow {
             Card {
                 visible:page==="home";Layout.fillWidth:true;Layout.preferredHeight:win.height<665?112:139
                 gradient:Gradient {orientation:Gradient.Horizontal;GradientStop {position:0;color:"#183831"}GradientStop {position:1;color:"#172434"}}
-                Canvas {
-                    anchors.right:parent.right;height:parent.height;width:Math.min(390,parent.width*0.52)
-                    onPaint:{
-                        const c=getContext("2d");c.reset();c.strokeStyle="#315054";c.lineWidth=0.65
-                        for(let i=0;i<width;i+=24){c.beginPath();c.moveTo(i,0);c.lineTo(i,height);c.stroke()}
-                        for(let j=0;j<height;j+=24){c.beginPath();c.moveTo(0,j);c.lineTo(width,j);c.stroke()}
-                        c.translate(width*0.56,height*0.38);c.rotate(1.19);c.scale(height/137,height/137)
-                        for(let s of [-1,1]) {
-                            c.save();c.scale(s,1);c.beginPath();c.moveTo(0,-95)
-                            for(let xy of [[5,-68],[7,-36],[15,-26],[17,-12],[65,34],[64,43],[21,35],[29,65],[21,64],[11,53],[9,67],[2,67],[0,59]]) c.lineTo(xy[0],xy[1])
-                            c.closePath();c.fillStyle=s===1?"#285552":"#366963";c.fill();c.strokeStyle="#66a99a";c.stroke()
-                            c.beginPath();c.moveTo(5,-30);c.lineTo(12,48);c.lineTo(17,21);c.lineTo(56,37);c.stroke();c.restore()
-                        }
+                Flight {
+                    anchors.fill:parent
+                }
+                Rectangle {
+                    anchors.left:parent.left;height:parent.height
+                    width:Math.min(parent.width*0.78,Math.max(360,activeName.implicitWidth+112))
+                    gradient:Gradient {
+                        orientation:Gradient.Horizontal
+                        GradientStop {position:0;color:"#ad12332f"}
+                        GradientStop {position:0.72;color:"#99143130"}
+                        GradientStop {position:1;color:"#00143130"}
                     }
                 }
                 ColumnLayout {
                     anchors.fill:parent;anchors.margins:18;spacing:4
                     Caption {text:"NUCLEAR OPTION   /   "+t("ACTIVE MODPACK","АКТИВНАЯ СБОРКА");color:mint}
-                    Txt {text:label(db.active);font.pixelSize:23;font.bold:true;Layout.maximumWidth:parent.width*0.72}
+                    Txt {id:activeName;text:label(db.active);font.pixelSize:23;font.bold:true;Layout.maximumWidth:parent.width*0.51-18}
                     Txt {text:db.ready?t("●   BepInEx 5 installed","●   BepInEx 5 установлен"):t("BepInEx required","Требуется BepInEx");color:"#b9d9d4"}
                 }
             }
@@ -270,17 +267,17 @@ ApplicationWindow {
                     Row {
                         id:viewButtons;anchors.centerIn:parent;spacing:2
                         Repeater {
-                            model:[t("Tiles","Плитка"),t("List","Список"),t("Compact","Компактно")]
+                            model:[t("Tiles","Плитка"),t("List","Список")]
                             delegate:Btn {
                                 required property int index
                                 required property string modelData
-                                width:compact?38:index===2?99:76;height:29
+                                width:compact?38:80;height:29
                                 primary:viewMode===index;flatStyle:!primary
                                 Accessible.name:modelData
                                 ToolTip.visible:hovered;ToolTip.text:modelData
                                 contentItem:RowLayout {
                                     spacing:5
-                                    Txt {text:["\ue80a","\ue8fd","\ue700"][index];font.family:"Segoe MDL2 Assets";font.pixelSize:14;color:viewMode===index?"#09271f":muted;horizontalAlignment:Text.AlignHCenter;Layout.fillWidth:compact}
+                                    Txt {text:["\ue80a","\ue8fd"][index];font.family:"Segoe MDL2 Assets";font.pixelSize:14;color:viewMode===index?"#09271f":muted;horizontalAlignment:Text.AlignHCenter;Layout.fillWidth:compact}
                                     Txt {text:modelData;visible:!compact;font.pixelSize:12;font.weight:Font.DemiBold;color:viewMode===index?"#09271f":muted;Layout.fillWidth:true}
                                 }
                                 onClicked:{viewMode=index;backend.saveView(index);grid.positionViewAtBeginning()}
@@ -295,29 +292,28 @@ ApplicationWindow {
                 GridView {
                     id:grid;anchors.fill:parent;clip:true;boundsBehavior:Flickable.StopAtBounds
                     cellWidth:Math.floor((width-8)/(viewMode===0?Math.max(1,Math.floor(width/345)):1))
-                    cellHeight:[72,66,44][viewMode]
+                    cellHeight:viewMode===0?72:66
                     model:(db.mods||[]).filter(m=>m.name.toLowerCase().includes(query))
                     ScrollBar.vertical:ScrollBar {}
                     delegate:Card {
                         required property var modelData
-                        width:grid.cellWidth-8;height:grid.cellHeight-(viewMode===2?4:8)
+                        width:grid.cellWidth-8;height:grid.cellHeight-8
                         color:tap.containsMouse?"#202e3a":panel
                         MouseArea {id:tap;anchors.fill:parent;anchors.rightMargin:48;hoverEnabled:true;cursorShape:Qt.PointingHandCursor;enabled:!!db.ready
                             onClicked:toggle(modelData);ToolTip.visible:containsMouse;ToolTip.delay:650;ToolTip.text:modelData.name+"  "+modelData.version+"\n"+linked(modelData)}
                         RowLayout {
                             anchors.fill:parent;anchors.leftMargin:13;anchors.rightMargin:9;spacing:10
-                            Rectangle {width:4;height:viewMode===2?18:28;radius:3;color:modelData.on?mint:"#42505e"}
+                            Rectangle {width:4;height:28;radius:3;color:modelData.on?mint:"#42505e"}
                             ColumnLayout {
                                 Layout.fillWidth:true;Layout.minimumWidth:0;spacing:2
                                 RowLayout {
                                     Layout.fillWidth:true;spacing:7
-                                    Txt {text:modelData.name;Layout.minimumWidth:0;Layout.maximumWidth:implicitWidth;Layout.fillWidth:true;font.weight:Font.DemiBold;font.pixelSize:viewMode===2?13:15}
+                                    Txt {text:modelData.name;Layout.minimumWidth:0;Layout.maximumWidth:implicitWidth;Layout.fillWidth:true;font.weight:Font.DemiBold;font.pixelSize:15}
                                     Txt {text:modelData.version;visible:!!text;color:"#95dacf";font.pixelSize:12;Layout.minimumWidth:implicitWidth}
                                     Item {Layout.fillWidth:true;Layout.preferredWidth:0}
                                 }
-                                Txt {text:linked(modelData);visible:viewMode!==2;Layout.fillWidth:true;Layout.minimumWidth:0;color:muted;font.pixelSize:12}
+                                Txt {text:linked(modelData);Layout.fillWidth:true;Layout.minimumWidth:0;color:muted;font.pixelSize:12}
                             }
-                            Txt {visible:viewMode===2;text:linked(modelData);Layout.preferredWidth:parent.width*0.32;Layout.minimumWidth:0;color:muted;font.pixelSize:12}
                             Rectangle {
                                 width:38;height:22;radius:11;color:modelData.on?mint:"#394859"
                                 Rectangle {x:modelData.on?18:4;y:4;width:14;height:14;radius:7;color:modelData.on?"#11382e":"#c3d1db";Behavior on x {NumberAnimation{duration:130}}}
@@ -327,10 +323,7 @@ ApplicationWindow {
                                 Accessible.name:t("Delete mod","Удалить мод")+" "+modelData.name
                                 ToolTip.visible:hovered;ToolTip.text:t("Delete mod","Удалить мод")
                                 contentItem:Txt {text:"\ue74d";font.family:"Segoe MDL2 Assets";color:bin.hovered?"#ff9997":muted;horizontalAlignment:Text.AlignHCenter}
-                                onClicked:{
-                                    if(modelData.packs.length<=1) deleteMod(modelData,modelData.packs[0]||"")
-                                    else {removing=modelData;choosePack.open()}
-                                }
+                                onClicked:deleteMod(modelData)
                             }
                         }
                     }
@@ -512,26 +505,6 @@ ApplicationWindow {
     FileDialog {id:jsonOut;fileMode:FileDialog.SaveFile;defaultSuffix:"json";nameFilters:["Modpack (*.json)"];onAccepted:send("export",exporting,backend.local(selectedFile))}
     FileDialog {id:localFile;nameFilters:["Plugins (*.dll *.zip)"];onAccepted:send("local",backend.local(selectedFile))}
     Popup {
-        id:choosePack;anchors.centerIn:parent;modal:true;width:440;padding:22
-        background:Card {}
-        contentItem:ColumnLayout {
-            spacing:12
-            Txt {text:removing?removing.name:"";font.bold:true;font.pixelSize:19;Layout.fillWidth:true}
-            Txt {text:t("Remove from which modpack?","Из какой сборки удалить мод?");color:muted}
-            ListView {
-                id:choices;Layout.fillWidth:true;Layout.preferredHeight:Math.min(260,contentHeight);clip:true;spacing:5
-                model:removing?removing.packs:[]
-                ScrollBar.vertical:ScrollBar {}
-                delegate:Btn {
-                    required property string modelData
-                    width:choices.width-10;text:label(modelData)+(modelData===db.active?t("  ·  Active","  ·  Активна"):"")
-                    onClicked:{choosePack.close();deleteMod(removing,modelData)}
-                }
-            }
-            Btn {text:t("Cancel","Отмена");onClicked:choosePack.close();Layout.alignment:Qt.AlignRight}
-        }
-    }
-    Popup {
         id:prompt;anchors.centerIn:parent;modal:true;width:475;padding:24
         property string heading;property string body;property string op;property string arg;property bool edit
         background:Card {}
@@ -542,8 +515,8 @@ ApplicationWindow {
             Field {id:entry;visible:prompt.edit;Layout.fillWidth:true}
             RowLayout {
                 Item {Layout.fillWidth:true}
-                Btn {text:t("Cancel","Отмена");onClicked:prompt.close()}
-                Btn {text:prompt.op==="removeMod"?t("Delete","Удалить"):t("Continue","Продолжить");danger:prompt.op==="removeMod";primary:!danger;enabled:!prompt.edit || !!entry.text.trim()
+                Btn {text:prompt.op==="removeMod"?t("No","Нет"):t("Cancel","Отмена");onClicked:prompt.close()}
+                Btn {text:prompt.op==="removeMod"?t("Yes","Да"):t("Continue","Продолжить");danger:prompt.op==="removeMod";primary:!danger;enabled:!prompt.edit || !!entry.text.trim()
                     onClicked:{
                         prompt.close()
                         if(prompt.op==="save") jsonOut.open()

@@ -1,4 +1,4 @@
-# DNL 2.1 • DunluN's Mod Launcher
+# DNL 2.2 • DunluN's Mod Launcher
 
 Windows x64. The Qt Quick interface uses a native C++17 backend. [Download DNL](https://github.com/dunlun/NO-ModInstaller/releases/latest/download/DNL-Setup.exe). Choose a writable installation folder or accept `%LOCALAPPDATA%\Programs\DNL`. Upgrades reuse the installed location. Start **DNL** from the Start menu or run `DNL.exe` from its installed directory. Keep the Qt DLLs and `qml` directory together. Run `Uninstall.exe` there to remove the launcher.
 
@@ -25,7 +25,7 @@ Use Qt 6.8.2 for MinGW x64, MinGW 13.1, Windows PowerShell, tar, curl and Unicod
 .\qt\build.ps1 -Sdk C:\Qt\6.8.2\mingw_64 -Mingw C:\Qt\Tools\mingw1310_64 -Nsis 'C:\Program Files (x86)\NSIS' -Package -Test
 ```
 
-The script downloads and checks miniz 3.1.2. If the launcher icon is missing, it runs the legacy build once to generate it. The Qt executable has no .NET runtime dependency. Outputs are `dist\qt\DNL.exe` and `dist\DNL-Setup.exe`. The installer is unsigned.
+The script downloads and checks miniz 3.1.2 and uses Qt SVG to render `monument.svg` and `ascent.svg` into Windows icons. The Qt executable has no .NET runtime dependency. Outputs are `dist\qt\DNL.exe` and `dist\DNL-Setup.exe`. The installer is unsigned.
 
 Publish `dist\DNL-Setup.exe`, its identical compatibility copy `dist\NO-ModInstaller-Qt-Setup.exe` for Qt 2.0.x and `dist\upgrade\NO-ModInstaller.exe` for v1.5.0. Run `.\qt\TestUpgrade.ps1 -Legacy <path-to-public-1.5.0-exe>` on a clean test account to test the old updater protocol and installed Qt app separately.
 

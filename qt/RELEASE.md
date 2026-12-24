@@ -1,16 +1,13 @@
-## DNL 2.1.0 — DunluN's Mod Launcher
+## DNL 2.2.0 — New flight banner and simpler mod deletion
 
-**[Download DNL-Setup.exe for Windows x64](https://github.com/dunlun/NO-ModInstaller/releases/download/v2.1.0/DNL-Setup.exe)** · [Guide](https://github.com/dunlun/NO-ModInstaller#readme)
+**[Download DNL-Setup.exe for Windows x64](https://github.com/dunlun/NO-ModInstaller/releases/download/v2.2.0/DNL-Setup.exe)** · [Guide](https://github.com/dunlun/NO-ModInstaller#readme)
 
-NO-ModInstaller is now DNL. Existing packs and settings carry over. New installations let you choose the launcher folder separately from the game folder.
+- A new KR-67 Ifrit illustration flies from edge to edge across the active modpack banner. Two aircraft monument designs replace the old launcher and setup icons.
+- Choose **Tiles** or **List**. Former Compact users will see List.
+- The trash button asks one **Yes/No** question. **Yes permanently deletes the mod from the named pack without creating a backup.** Other packs retain their copies. Use the switch to disable a mod temporarily.
 
-- Switch between **Tiles**, **List** and **Compact** beside search. DNL remembers the view.
-- See plugin versions next to their names and connected packs underneath.
-- Click the trash icon to remove a mod from a selected pack. DNL keeps a backup in `NO-ModInstaller-backups`.
-- **Update launcher** and **Mod updates** are separate. The original profile is now labeled **default**. F11 still toggles fullscreen.
+![KR-67 Ifrit flying across the active modpack banner](https://raw.githubusercontent.com/dunlun/NO-ModInstaller/v2.2.0/qt/flight.gif)
 
-![DNL mod library](https://raw.githubusercontent.com/dunlun/NO-ModInstaller/v2.1.0/qt/library.png)
+To upgrade, click **Update launcher** in DNL. The two `NO-ModInstaller` files support older updaters. New users only need **DNL-Setup.exe**. The build is unsigned.
 
-**Upgrading?** In Qt 2.0.x, click the version at the bottom left. In v1.5.0, use **Check launcher**. The two files named `NO-ModInstaller…` support those older updaters. New users only need **DNL-Setup.exe**. The installer is unsigned.
-
-**Русский:** при первой установке выберите отдельную папку для DNL. Рядом с поиском доступны три вида списка. Корзина удаляет мод из выбранной сборки с резервным копированием. Для обновления DNL нажмите **Обновить лаунчер**.
+**Русский:** на панели активной сборки теперь летит KR-67 Ifrit. Обновлены значки приложения и установщика. Доступны два вида: **Плитка** и **Список**. Корзина запрашивает одно подтверждение. **Да** навсегда удалит копию мода из указанной сборки без создания резервной копии.

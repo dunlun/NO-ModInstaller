@@ -418,7 +418,9 @@ void Store::removeMod(QString name,QString profile,const QStringList &dependents
         auto plugin=m.root+(m.importId.isEmpty() || m.on?"/plugins/":"/")+m.leaf;
         paths<<plugin;
         if(m.importId.isEmpty()) {
-            auto patch=m.root+"/patchers/"+(QFileInfo(plugin).isDir()?m.leaf:QFileInfo(m.leaf).completeBaseName());
+            auto stem=QFileInfo(plugin).isDir()?m.leaf:QFileInfo(m.leaf).completeBaseName();
+            require(!stem.isEmpty() && !stem.endsWith('.') && stem==stem.trimmed(),"Invalid plugin name.");
+            auto patch=m.root+"/patchers/"+stem;
             if(QFileInfo(patch).isDir()) paths<<patch;
         }
     } else require(locations.isEmpty() && !item.importId.isEmpty(),"Refresh your library.");
@@ -431,17 +433,19 @@ void Store::removeMod(QString name,QString profile,const QStringList &dependents
         if(!archived) paths<<library+"/.mods/"+item.importId;
         else require(!paths.isEmpty(),"Restore the deleted pack first.");
     }
-    auto backup=game+"/NO-ModInstaller-backups/deleted-"+id();
-    QStringList done;
-    try {
-        for(auto path:paths) {
-            auto relative=path.mid(game.size());
-            move(path,backup+relative);done.prepend(relative);
+    for(const auto &path:paths) {
+        require(QDir::cleanPath(path)==path && (path.startsWith(live+"/") || path.startsWith(library+"/")),
+                "Invalid plugin location.");
+        safe(path);
+        require(QFileInfo::exists(path),"Refresh your library.");
+        if(QFileInfo(path).isDir()) {
+            QDirIterator it(path,QDir::AllEntries|QDir::Hidden|QDir::System|QDir::NoDotAndDotDot,QDirIterator::Subdirectories);
+            while(it.hasNext()) safe(it.next());
         }
-    } catch(...) {
-        for(auto relative:done) move(backup+relative,game+relative);
-        throw;
     }
+    closed();
+    for(const auto &path:paths)
+        require(QFileInfo(path).isDir()?QDir(path).removeRecursively():QFile::remove(path),"Cannot delete "+path);
 }
 void Store::change(const Mod &m,bool enable) {
     closed();

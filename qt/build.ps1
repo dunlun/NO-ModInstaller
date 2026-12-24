@@ -11,8 +11,13 @@ try {
     if(!(Test-Path $zip)){curl.exe -fsSL https://github.com/richgel999/miniz/releases/download/3.1.2/miniz-3.1.2.zip -o $zip}
     if((Get-FileHash $zip).Hash -ne 'f0446d863f9c19926ad9483c523fdc42e42b8d4a6a431d27e09d49c79a140d9a'){throw 'Invalid miniz'}
     tar -xf $zip miniz.c miniz.h LICENSE
-    if(!(Test-Path "$root\dist\launcher.ico")){& "$root\build.ps1"}
-    Copy-Item "$PSScriptRoot\*","$root\catalog.json","$root\dunlun.json","$root\dist\launcher.ico" .
+    Copy-Item "$PSScriptRoot\*","$root\catalog.json","$root\dunlun.json" .
+    g++ -std=c++17 -O2 icon.cpp "-I$Sdk\include" "-I$Sdk\include\QtCore" "-I$Sdk\include\QtGui" "-I$Sdk\include\QtSvg" "-L$Sdk\lib" -lQt6Svg -lQt6Gui -lQt6Core -o render-icon.exe
+    if($LASTEXITCODE){throw 'Icon tool build failed'}
+    & .\render-icon.exe monument.svg launcher.ico
+    if($LASTEXITCODE){throw 'Launcher icon failed'}
+    & .\render-icon.exe ascent.svg setup.ico
+    if($LASTEXITCODE){throw 'Setup icon failed'}
     qmake launcher.pro
     if($LASTEXITCODE){throw 'qmake failed'}
     mingw32-make -s -j4

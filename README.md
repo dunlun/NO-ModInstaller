@@ -1,10 +1,12 @@
-# DNL — DunluN's Mod Launcher
+# <img src="qt/monument.svg" width="46" alt=""> DNL — DunluN's Mod Launcher
 
 Manage BepInEx mods for Nuclear Option on Windows x64. Switch between modpacks, import your own plugins, and check for updates directly from the authors’ GitHub releases.
 
 **[Download DNL for Windows x64](https://github.com/dunlun/NO-ModInstaller/releases/latest/download/DNL-Setup.exe)** · [Release notes](https://github.com/dunlun/NO-ModInstaller/releases/latest) · [Русский](#русский)
 
 ![Qt launcher showing local mods, versions and switches for the active pack](qt/library.png)
+
+![KR-67 Ifrit flying across the full width of the active modpack banner](qt/flight.gif)
 
 ## Get started
 
@@ -16,13 +18,11 @@ The Windows build is unsigned. Plugins run code on your PC, so only install file
 
 ## Organize your mods
 
-Choose **Tiles**, **List** or **Compact** beside the search field. DNL remembers your choice. Each entry shows the detected version beside the name and lists the packs containing a copy. The original profile now appears as **default**.
+Choose **Tiles** or **List** beside the search field. DNL remembers your choice. Each entry shows the detected version beside the name and lists the packs containing a copy. The original profile appears as **default**.
 
-The switch enables or disables a plugin in the active pack. The trash button removes a copy after confirmation. If several packs contain it, choose one. DNL backs up the removed files under `NO-ModInstaller-backups` in the game folder. Removing the last copy of an imported mod also removes its library entry unless a deleted pack still needs it.
+Use the switch to disable a mod temporarily. To delete it, click the trash icon and check the pack named in the confirmation. **Yes permanently deletes that copy.** DNL uses the active pack when possible, otherwise the first pack listed. Copies in other packs stay intact.
 
-![Compact view showing versions, connected packs and removal controls](qt/compact.png)
-
-[See the single-column list](qt/list.png)
+![Single-column list showing mod versions, connected packs and removal controls](qt/list.png)
 
 ## Downloads and updates
 
@@ -52,7 +52,7 @@ The Qt and Windows Forms editions share the same profiles. Back up `BepInEx` and
 
 **[Скачать DNL для Windows x64](https://github.com/dunlun/NO-ModInstaller/releases/latest/download/DNL-Setup.exe)**. Закройте игру. При первой установке выберите отдельную папку для DNL. В лаунчере проверьте путь к папке Nuclear Option. Кнопка **Установить BepInEx** устанавливает только загрузчик. Для модов выберите **Добавить моды**, а для просмотра готовой сборки — **Сборки → Сборка dunlun**.
 
-Рядом с поиском выберите вид списка: **Плитка**, **Список** или **Компактно**. Корзина удаляет мод из выбранной сборки с резервным копированием. Чтобы обновить DNL, нажмите **Обновить лаунчер** слева внизу.
+Рядом с поиском выберите **Плитка** или **Список**. Для временного отключения мода используйте переключатель. Чтобы удалить мод, нажмите на корзину и проверьте название сборки. **Да** удалит эту копию навсегда. Чтобы обновить DNL, нажмите **Обновить лаунчер** слева внизу.
 
 ![Управление сборками на русском языке в компактном окне](qt/packs-ru.png)
 

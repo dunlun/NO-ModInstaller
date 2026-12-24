@@ -18,7 +18,7 @@ static bool newer(QString a,QString b) {
 static QByteArray get(QString url,int limit,std::function<void(qint64,qint64)> report={}) {
     QNetworkAccessManager net;
     QNetworkRequest req{QUrl(url)};
-    req.setRawHeader("User-Agent","DNL/2.1.0");
+    req.setRawHeader("User-Agent","DNL/2.2.0");
     req.setTransferTimeout(limit<=4194304?6000:20000);
     auto reply=net.get(req);
     if(report) QObject::connect(reply,&QNetworkReply::downloadProgress,reply,report);
@@ -302,7 +302,7 @@ void Engine::checkLauncher() {
     QString project="dunlun/NO-ModInstaller";
     auto r=latest(project);auto tag=str(r,"tag_name");
     update={};
-    if(!matches(tag,"v\\d+\\.\\d+\\.\\d+") || !newer(tag.mid(1),"2.1.0")) return;
+    if(!matches(tag,"v\\d+\\.\\d+\\.\\d+") || !newer(tag.mid(1),"2.2.0")) return;
     for(auto a:releaseFiles(project,r,"exe")) if(str(a.toObject(),"name")=="DNL-Setup.exe") {
         update=a.toObject();update["tag"]=tag;
     }

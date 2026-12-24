@@ -1,4 +1,4 @@
-QT += quick quickcontrols2 network concurrent
+QT += quick quickcontrols2 network concurrent svg
 CONFIG += release c++17
 TARGET = DNL
 QMAKE_TARGET_PRODUCT = DNL
@@ -8,5 +8,5 @@ HEADERS = Store.h Engine.h
 RESOURCES = app.qrc
 LIBS += -lversion
 RC_ICONS = launcher.ico
-VERSION = 2.1.0.0
+VERSION = 2.2.0.0
 DEFINES += MINIZ_NO_STDIO

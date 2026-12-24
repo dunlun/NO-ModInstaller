@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <defs>
+    <linearGradient id="stone" x1="0" x2="0.9" y1="0" y2="1">
+      <stop stop-color="#98ffe3"/><stop offset="1" stop-color="#23b5a3"/>
+    </linearGradient>
+  </defs>
+  <rect x="2" y="2" width="124" height="124" rx="29" fill="#0b1c29"/>
+  <!-- Swept concrete pedestal, seen from below. -->
+  <path fill="url(#stone)" d="M47 64L61 65Q71 99 114 104L110 110H57Z"/>
+  <path fill="#287e81" d="M47 64L57 110H39L42 73Z"/>
+  <path fill="#59e8c8" d="M27 109H111L105 115H24Z"/>
+  <g transform="rotate(-23 55 48)">
+    <path fill="#eafffb" d="M55 8Q62 9 63 33L107 52Q113 57 105 60L62 53L59 73L73 82L73 86L55 83L37 86L37 82L51 73L48 53L5 60Q-3 57 3 52L47 33Q48 9 55 8Z"/>
+    <path fill="#5aebca" d="M55 8Q62 9 63 33L107 52Q113 57 105 60L62 53L59 73L73 82L73 86L55 83Z"/>
+    <path fill="#239b92" d="M48 53L5 60L46 44ZM63 44L105 60L62 53Z"/>
+    <path fill="#112d3b" d="M55 20Q61 24 58 38L55 41L52 38Q49 24 55 20Z"/>
+  </g>
+</svg>
