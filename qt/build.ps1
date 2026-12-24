@@ -34,6 +34,9 @@ try {
         & "$Nsis\makensis.exe" /V2 "/DAPP=$stage" setup.nsi
         if($LASTEXITCODE){throw 'Packaging failed'}
         Copy-Item .\NO-ModInstaller-Qt-Setup.exe "$root\dist"
+        New-Item "$root\dist\upgrade" -ItemType Directory -Force | Out-Null
+        & "$env:windir\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /target:winexe /platform:x64 /optimize+ /define:QT_BRIDGE /win32icon:launcher.ico /resource:NO-ModInstaller-Qt-Setup.exe,setup "/out:$root\dist\upgrade\NO-ModInstaller.exe" "$root\LauncherUpdate.cs" QtBridge.cs
+        if($LASTEXITCODE){throw 'Compatibility launcher failed'}
         Copy-Item "$stage\*" $out -Recurse -Force
         Remove-Item $stage.FullName -Recurse -Force
     }

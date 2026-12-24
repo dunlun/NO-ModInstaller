@@ -255,7 +255,7 @@ void Engine::checkLauncher() {
     QString project="dunlun/NO-ModInstaller";
     auto r=latest(project);auto tag=str(r,"tag_name");
     update={};
-    if(!matches(tag,"v\\d+\\.\\d+\\.\\d+") || newer("2.0.0",tag.mid(1))) return;
+    if(!matches(tag,"v\\d+\\.\\d+\\.\\d+") || !newer(tag.mid(1),"2.0.0")) return;
     for(auto a:releaseFiles(project,r,"exe")) if(str(a.toObject(),"name")=="NO-ModInstaller-Qt-Setup.exe") {
         update=a.toObject();update["tag"]=tag;
     }

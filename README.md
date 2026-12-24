@@ -1,8 +1,12 @@
 # NO-ModInstaller
 
-> **Qt 6 preview branch.** See the [Qt launcher, screenshots and build instructions](qt/README.md). The stable download below is the Windows Forms edition. Both editions use the same game folders and modpacks.
+**[Download the Qt 6 installer for Windows x64](https://github.com/dunlun/NO-ModInstaller/releases/latest/download/NO-ModInstaller-Qt-Setup.exe)** · [Screenshots and instructions](qt/README.md) · [Release notes](https://github.com/dunlun/NO-ModInstaller/releases/latest)
 
-**[Download NO-ModInstaller.exe](https://github.com/dunlun/NO-ModInstaller/releases/latest/download/NO-ModInstaller.exe)** · [Release notes](https://github.com/dunlun/NO-ModInstaller/releases/latest)
+**Upgrading from v1.5.0?** Close Nuclear Option, click **Check launcher** beside the version, then **Update launcher to v2.0.0** and confirm. If the update is already shown, just select it. **Check updates** is for mods. The old `NO-ModInstaller.exe` link also works and includes the installer. Versions before 1.5 need the installer above once.
+
+The Qt edition shares your existing game folders and modpacks. Back up `BepInEx` and `NO-ModInstaller-profiles` before switching. The sections below document the legacy Windows Forms interface.
+
+## Windows Forms v1.5.0
 
 For Steam's Nuclear Option on Windows x64 (.NET Framework 4.8 recommended). Download the EXE, close the game and confirm the game folder. The launcher downloads plugins directly from their authors' public GitHub releases. No GitHub account is required. This build is unsigned. Plugins run code on your computer, so only use trusted projects.
 

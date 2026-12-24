@@ -1,6 +1,10 @@
-## NO-ModInstaller 2.0 • Qt 6 preview 1
+## NO-ModInstaller 2.0 • Qt 6
 
-Download **NO-ModInstaller-Qt-Setup.exe** for Windows x64. This unsigned preview installs alongside the stable launcher and adds a Start menu shortcut. Close the game and the old launcher first.
+Close Nuclear Option before upgrading. Windows x64, unsigned build.
+
+- **v1.5.0:** Click **Check launcher** beside the version, then **Update launcher to v2.0.0** and confirm. The launcher downloads `NO-ModInstaller.exe`, which includes setup. **Check updates** checks mods only.
+- **Qt preview:** Click the version at bottom left and confirm the update.
+- **New users and older versions:** [Download NO-ModInstaller-Qt-Setup.exe](https://github.com/dunlun/NO-ModInstaller/releases/download/v2.0.0/NO-ModInstaller-Qt-Setup.exe) and run it. You only need one file.
 
 **Both editions use the same game files and modpacks.** Back up `BepInEx` and `NO-ModInstaller-profiles` before testing. In **Modpacks**, clone your current pack and switch to the copy to try changes.
 
@@ -8,8 +12,8 @@ Download **NO-ModInstaller-Qt-Setup.exe** for Windows x64. This unsigned preview
 - Use **Add mods** for the catalog, GitHub releases or local DLL/ZIP imports.
 - English and Russian UI, resizable window and F11 fullscreen.
 
-Tested in temporary game folders with release assets and live GitHub checks. Gameplay, the external graphics setup and upgrading to a future Qt release are unverified. Some technical errors are displayed in English.
+Tested in temporary game folders with release assets, live GitHub checks and the v1.5.0 update protocol. Gameplay and external graphics setup are unverified. Some technical errors are displayed in English.
 
-**Русский:** закройте игру и старый лаунчер. Обе версии используют одни и те же файлы игры и сборки. Перед тестированием сохраните копии `BepInEx` и `NO-ModInstaller-profiles`. В разделе «Сборки» создайте копию своей сборки и переключитесь на неё.
+**Русский:** закройте игру. В версии 1.5.0 нажмите на номер версии лаунчера и подтвердите обновление до 2.0.0. Для более ранних версий скачайте `NO-ModInstaller-Qt-Setup.exe`. Обе версии используют одни и те же файлы игры и сборки. Сохраните копии `BepInEx` и `NO-ModInstaller-profiles`.
 
-[Screenshots and instructions](https://github.com/dunlun/NO-ModInstaller/tree/v2.0.0-preview.1/qt) · [Stable launcher](https://github.com/dunlun/NO-ModInstaller/releases/latest)
+[Screenshots and instructions](https://github.com/dunlun/NO-ModInstaller/tree/v2.0.0/qt)

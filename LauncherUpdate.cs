@@ -6,6 +6,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 
+#if !QT_BRIDGE
 partial class Pack {
     const string LauncherFile="NO-ModInstaller.exe";
     internal Release LauncherRelease() {
@@ -97,6 +98,7 @@ partial class Launcher {
     }
 }
 
+#endif
 // The verified new EXE runs beside the old one until Windows releases its file lock.
 // Only the running parent can be replaced. No destination path is accepted from arguments.
 static class LauncherSwap {
@@ -140,7 +142,12 @@ static class LauncherSwap {
         if(args.Length==0 || args[0]!="--apply-update") return false;
         int pid;
         if(args.Length!=4 || !Int32.TryParse(args[1],out pid) ||
-            !Guid.TryParseExact(args[2],"N",out token) || args[3]!="v"+new Pack().Version) return true;
+            !Guid.TryParseExact(args[2],"N",out token) ||
+#if QT_BRIDGE
+            args[3]!="v"+QtBridge.Version) return true;
+#else
+            args[3]!="v"+new Pack().Version) return true;
+#endif
         string id=args[2],target;
         try {
             using(var parent=Process.GetProcessById(pid))
@@ -152,7 +159,11 @@ static class LauncherSwap {
             }
             Replace(self,target,id,()=>Process.Start(new ProcessStartInfo(target,"--updated "+id){UseShellExecute=false}).Dispose());
         } catch(Exception e) {
+#if QT_BRIDGE
+            MessageBox.Show(e.Message,"NO-ModInstaller");
+#else
             MessageBox.Show(Lang.Text("Launcher update failed.")+"\n"+e.Message,"NO-ModInstaller");
+#endif
         }
         return true;
     }

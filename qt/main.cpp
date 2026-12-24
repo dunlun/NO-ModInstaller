@@ -128,6 +128,9 @@ public:
         if(test) {tests(engine,root);Store s(root);snapshot=engine.state(s);}
         else {
             engine.path=prefs.value("QtFolder").toString();
+            auto upgradeFolder=QDir::fromNativeSeparators(qEnvironmentVariable("NO_UPDATE_FOLDER"));
+            qunsetenv("NO_UPDATE_FOLDER");
+            if(!upgradeFolder.isEmpty() && QFile::exists(upgradeFolder+"/NuclearOption.exe")) engine.path=upgradeFolder;
             if(!QFile::exists(engine.path+"/NuclearOption.exe")) engine.path=detect();
         }
     }
