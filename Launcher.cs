@@ -275,6 +275,9 @@ class Launcher : Form {
     FolderPath folder=new FolderPath();
     CheckBox gpd=new Toggle(), displays=new Toggle();
     CheckBox aryx=new Toggle(),blue=new Toggle();
+    readonly ModGrid localMods=new ModGrid();
+    readonly Label localTitle=new Label{BackColor=Theme.Card,ForeColor=Theme.Mint,Font=new Font("Segoe UI Semibold",9)};
+    readonly ToolTip hints=new ToolTip();
     ComboBox graphics=new DarkList();
     const string Settings=@"HKEY_CURRENT_USER\Software\dunlun\NO-ModInstaller";
     MessageLabel status=new MessageLabel(), versions=new MessageLabel();
@@ -320,6 +323,9 @@ class Launcher : Form {
                 packs.SelectedIndex=index;
                 active.Text=Lang.Profile(profiles.Active);
             } else active.Text=Lang.Text("Select game folder");
+            hints.SetToolTip(gpd,Lang.Text("NO-GPD   /   Map and cockpit markers"));
+            hints.SetToolTip(displays,Lang.Text("CNO-Extensions   /   Cockpit displays  (test build)"));
+            RefreshLocalMods();
             status.Translate(); versions.Translate();
         } finally { loading=previous; }
     }
@@ -338,7 +344,7 @@ class Launcher : Form {
         Theme.Box(g,24,94,628,76,12,Theme.Card,Theme.Edge);
         Theme.Icon(g,"folder",45,135,Theme.Muted);
         Theme.Box(g,24,184,628,392,12,Theme.Card,Theme.Edge);
-        foreach(int y in new[]{252,302,352,402,452}) Theme.Line(g,46,y,584);
+        foreach(int y in new[]{252,353,482}) Theme.Line(g,46,y,584);
         Theme.Box(g,668,94,328,482,12,Theme.Card,Theme.Edge);
         Theme.Box(g,690,316,284,38,7,Theme.Field,newName.Focused?Theme.Mint:Theme.Edge);
         using(var b=new SolidBrush(Theme.Mint)) g.FillEllipse(b,692,116,8,8);
@@ -358,6 +364,7 @@ class Launcher : Form {
         loading=true;
         try {
             profiles=null; packs.Items.Clear(); active.Text=Lang.Text("Select game folder");
+            RefreshLocalMods();
             profiles=new Profiles(folder.Text,ClosedGame);
             packs.Items.AddRange(profiles.Names().ToArray());
             packs.SelectedIndex=0;
@@ -369,7 +376,12 @@ class Launcher : Form {
             blue.Checked=aryx.Checked || (prefs&16)!=0; blue.Enabled=!aryx.Checked;
             graphics.SelectedIndex=Math.Min(2,(prefs>>5)&3);
             Dependencies();
+            RefreshLocalMods();
         } finally { loading=false; }
+    }
+    void RefreshLocalMods() {
+        localMods.Populate(profiles,Lang.Text("Drop DLL or ZIP files here, or click Add mods."));
+        localTitle.Text=Lang.Text("My mods")+"  ·  "+localMods.Count;
     }
     void Dependencies() {
         if(!evil.Checked) gpd.Checked=displays.Checked=false;
@@ -415,6 +427,7 @@ class Launcher : Form {
                 return;
             }
             using(var dialog=new ModLibrary(profiles,dropped)) dialog.ShowDialog(this);
+            RefreshLocalMods();
         } catch(Exception e) {status.Error(e.Message);}
     }
     public Launcher(bool persistLanguage=true) {
@@ -476,14 +489,21 @@ class Launcher : Form {
         ActionButton("Check updates",316,197,164,async delegate { Pack.ResetChecks(); await Run(false); },"refresh",42);
         var addMods=(ModernButton)ActionButton("Add mods",488,197,144,delegate {LocalFiles(true);},"add",42);
         addMods.Fill=Theme.Mint;
-        Add(evil,"CNO-EVIL   /   1.1.9",44,255,588,44);
-        Add(gpd,"NO-GPD   /   Map and cockpit markers",44,305,588,44);
-        Add(displays,"CNO-Extensions   /   Cockpit displays  (test build)",44,355,588,44);
-        Add(aryx,"Aryx Weapons Pack",44,405,311,44);
-        Add(blue,"Blueprinter",365,405,267,44);
-        Add(Caption(10.5f,Theme.White,true),"Frame Generation",43,476,190,26);
-        Add(graphics,"",242,468,388,38);
-        Add(Caption(9.5f,Theme.Muted),"NO-GPD and Extensions need CNO-EVIL. Unchecked mods stay installed.",44,524,585,46);
+        Add(evil,"CNO-EVIL   /   1.1.9",44,255,279,32);
+        Add(aryx,"Aryx Weapons Pack",335,255,296,32);
+        Add(gpd,"NO-GPD",44,287,279,32);
+        Add(blue,"Blueprinter",335,287,296,32);
+        Add(displays,"CNO-Extensions   /   Test",44,319,279,32);
+        Add(localTitle,"",44,358,180,22);
+        var note=Caption(9,Theme.Muted);
+        note.TextAlign=ContentAlignment.TopRight;
+        Add(note,"Changes apply immediately to this pack.",225,358,405,22);
+        localMods.Working+=delegate(bool state){busy=state; Enabled=!state;};
+        localMods.Feedback+=delegate(string text){status.Set(()=>text);};
+        Add(localMods,"",44,382,588,96);
+        Add(Caption(10.5f,Theme.White,true),"Frame Generation",43,498,190,26);
+        Add(graphics,"",242,491,388,38);
+        Add(Caption(9.5f,Theme.Muted),"NO-GPD and Extensions need CNO-EVIL. Unchecked built-ins stay installed.",44,534,585,39);
         status.TextAlign=ContentAlignment.MiddleLeft; status.ForeColor=Theme.Muted;status.Font=new Font("Segoe UI",9.5f);
         Add(status,"",54,597,515,65);
         install=ActionButton("Install selected",775,606,222,async delegate { await Run(true); },"install",48);
@@ -510,6 +530,7 @@ class Launcher : Form {
             catch(Exception e) { status.Error(e.Message); }
         };
         FormClosing+=delegate(object sender,FormClosingEventArgs e){e.Cancel=busy;};
+        FormClosed+=delegate {hints.Dispose();};
     }
     async Task Run(bool apply) {
         if(busy || loading || profiles==null) return;

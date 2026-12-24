@@ -123,7 +123,7 @@ class Toggle : CheckBox {
         using(var b=new SolidBrush(Checked?Theme.Bg:Theme.White)) g.FillEllipse(b,Checked?21:5,y+3,13,13);
         var parts=Text.Split(new[]{"   /   "},StringSplitOptions.None);
         Color fg=Enabled?Theme.White:Theme.Muted;
-        var flags=TextFormatFlags.VerticalCenter|TextFormatFlags.SingleLine|TextFormatFlags.EndEllipsis;
+        var flags=TextFormatFlags.VerticalCenter|TextFormatFlags.SingleLine|TextFormatFlags.EndEllipsis|TextFormatFlags.NoPrefix;
         TextRenderer.DrawText(g,parts[0],Font,new Rectangle(48,0,Width-48,Height),fg,flags);
         if(parts.Length>1) {
             int left=60+TextRenderer.MeasureText(parts[0],Font).Width;

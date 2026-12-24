@@ -18,6 +18,15 @@ class Tests : Pack {
         return new Release{assets=new[]{new Asset{name=name,digest="sha256:"+digest}}};
     }
     static void Assert(bool check) { if(!check) throw new Exception("Test failed"); }
+    static void CheckGrid(Form window,int visible) {
+        var grid=(ModGrid)window.Controls.Find("localMods",true)[0];
+        Assert(grid.Count==23 && grid.VerticalScroll.Visible && !grid.HorizontalScroll.Visible);
+        Assert(grid.Controls[visible-1].Bottom<=grid.ClientSize.Height && grid.Controls[visible].Top>=grid.ClientSize.Height);
+        var last=grid.Controls[grid.Count-1];
+        grid.ScrollControlIntoView(last);
+        Assert(last.Bottom<=grid.ClientSize.Height && last.Top>=0);
+        grid.AutoScrollPosition=System.Drawing.Point.Empty;
+    }
     [STAThread] static void Main() {
         var root=Path.Combine(Path.GetTempPath(),"opencode",Guid.NewGuid().ToString());
         Directory.CreateDirectory(Path.Combine(root,"NuclearOption_Data"));
@@ -132,9 +141,16 @@ class Tests : Pack {
             Assert(library.Active=="Custom" && !File.Exists(Path.Combine(store,"switch.txt")));
             library.Switch("Copy");
             Assert(File.ReadAllText(cfg)=="copy" && !library.IsOn(mine) && library.IsOn(extra));
+            for(int i=1;i<=20;i++) {
+                string example=Path.Combine(root,"Test plugin "+i.ToString("00")+".dll");
+                File.WriteAllText(example,"test");
+                var sample=library.Import(example);
+                if(i%3==1) library.SetMod(sample,true);
+            }
             using(var mods=new ModLibrary(library){Opacity=0,ShowInTaskbar=false}) {
                 mods.Show();
                 Application.DoEvents();
+                CheckGrid(mods,16);
                 using(var bitmap=new System.Drawing.Bitmap(mods.Width,mods.Height)) {
                     mods.DrawToBitmap(bitmap,new System.Drawing.Rectangle(0,0,mods.Width,mods.Height));
                     bitmap.Save(Path.Combine(Path.GetTempPath(),"opencode","no-mods.png"));
@@ -182,8 +198,10 @@ class Tests : Pack {
                 Application.DoEvents();
                 while(!ui.Enabled) {Application.DoEvents(); System.Threading.Thread.Sleep(10);}
                 Assert(ui.Controls.Find("activeProfile",false)[0].Text=="Copy");
+                CheckGrid(ui,6);
                 var language=(ComboBox)ui.Controls.Find("language",false)[0];
                 language.SelectedIndex=1;
+                CheckGrid(ui,6);
                 Assert(ui.Enabled && Lang.Russian && Lang.Profile(Profiles.Original)=="Исходная сборка");
                 Assert(ui.Controls.Find("activeProfile",false)[0].Text=="Copy");
                 bool localized=false;
@@ -194,6 +212,8 @@ class Tests : Pack {
                     bitmap.Save(Path.Combine(Path.GetTempPath(),"opencode","no-modinstaller-preview.png"));
                 }
                 language.SelectedIndex=0;
+                CheckGrid(ui,6);
+                Console.WriteLine("23 imported mods: both grids scroll to the final entry in ENG and the main grid in RUS");
                 Assert(!Lang.Russian && ui.Enabled && new Profiles(root,delegate{}).Active=="Copy");
                 // Use a sample display path for the preview instead of a personal temp directory.
                 foreach(Control c in ui.Controls) if(c is FolderPath) c.Text=@"D:\SteamLibrary\steamapps\common\Nuclear Option";

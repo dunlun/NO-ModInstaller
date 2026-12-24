@@ -145,9 +145,56 @@ partial class Profiles {
     }
 }
 
+// Both views use the same row layout and per-profile switch behavior.
+sealed class ModGrid : Panel {
+    const int Row=32;
+    readonly ToolTip tips=new ToolTip();
+    public event Action<bool> Working;
+    public event Action<string> Feedback;
+    public int Count {get;private set;}
+    public ModGrid() {
+        BackColor=Theme.Card;
+        AutoScroll=true;
+        DoubleBuffered=true;
+        Name="localMods";
+    }
+    protected override void Dispose(bool disposing) {
+        if(disposing) tips.Dispose();
+        base.Dispose(disposing);
+    }
+    public void Populate(Profiles profiles,string empty) {
+        SuspendLayout();
+        try {
+            tips.RemoveAll();
+            AutoScrollPosition=Point.Empty;
+            while(Controls.Count>0) Controls[0].Dispose();
+            Count=0;
+            int width=(Width-SystemInformation.VerticalScrollBarWidth-12)/2;
+            if(profiles!=null) foreach(var mod in profiles.Mods()) {
+                var toggle=new Toggle{Text=mod.Name,Checked=profiles.IsOn(mod),AutoCheck=false,AccessibleName=mod.Name};
+                toggle.SetBounds(Count%2*(width+12),Count/2*Row,width,Row);
+                tips.SetToolTip(toggle,mod.Name);
+                toggle.Click+=async delegate {
+                    bool on=!toggle.Checked;
+                    Working(true);
+                    try {
+                        await Task.Run(()=>profiles.SetMod(mod,on));
+                        toggle.Checked=profiles.IsOn(mod);
+                        Feedback(Lang.Text(on?"Enabled: {0}":"Disabled: {0}",mod.Name));
+                    } catch(Exception e) {Feedback(Lang.Error(e.Message));}
+                    finally {Working(false);}
+                };
+                Controls.Add(toggle);
+                Count++;
+            }
+            if(Count==0) Controls.Add(new Label{Text=empty,ForeColor=Theme.Muted,Dock=DockStyle.Fill,TextAlign=ContentAlignment.MiddleCenter});
+        } finally {ResumeLayout(true);}
+    }
+}
+
 sealed class ModLibrary : Form {
     readonly Profiles profiles;
-    readonly Panel list=new Panel{AutoScroll=true,BackColor=Theme.Card};
+    readonly ModGrid list=new ModGrid();
     readonly Label message=new Label{ForeColor=Theme.Muted};
     readonly ModernButton add=new ModernButton{Glyph="add",Fill=Theme.Mint};
     bool busy;
@@ -167,7 +214,9 @@ sealed class ModLibrary : Form {
                 if(picker.ShowDialog(this)==DialogResult.OK) await ImportFiles(picker.FileNames);
             }
         };
-        Place(list,24,95,602,265);
+        list.Working+=Busy;
+        list.Feedback+=delegate(string text){message.Text=text;};
+        Place(list,24,95,602,256);
         Place(message,24,377,600,94);
         AllowDrop=true;
         DragEnter+=delegate(object sender,DragEventArgs e) {
@@ -182,27 +231,7 @@ sealed class ModLibrary : Form {
     }
     void Place(Control c,int x,int y,int w,int h) {c.SetBounds(x,y,w,h); Controls.Add(c);}
     void ShowMods() {
-        while(list.Controls.Count>0) list.Controls[0].Dispose();
-        list.AutoScrollPosition=Point.Empty;
-        int y=8;
-        foreach(var mod in profiles.Mods()) {
-            var toggle=new Toggle{Text=mod.Name,Checked=profiles.IsOn(mod),AutoCheck=false};
-            toggle.SetBounds(14,y,552,43); y+=46;
-            toggle.Click+=async delegate {
-                if(busy) return;
-                bool on=!toggle.Checked;
-                Busy(true);
-                try {
-                    await Task.Run(()=>profiles.SetMod(mod,on));
-                    toggle.Checked=profiles.IsOn(mod);
-                    message.Text=Lang.Text(on?"Enabled: {0}":"Disabled: {0}",mod.Name);
-                } catch(Exception e) {message.Text=Lang.Error(e.Message);}
-                finally {Busy(false);}
-            };
-            list.Controls.Add(toggle);
-        }
-        if(y==8) list.Controls.Add(new Label{Text=Lang.Text("Drop DLL or ZIP files here, or click Add mods."),
-            ForeColor=Theme.Muted,Dock=DockStyle.Fill,TextAlign=ContentAlignment.MiddleCenter});
+        list.Populate(profiles,Lang.Text("Drop DLL or ZIP files here, or click Add mods."));
         message.Text=Lang.Text("Only import trusted plugins. Switches apply immediately to this pack. Close the game before switching. Install BepInEx from the main window if needed.");
     }
     void Busy(bool state) {

@@ -15,6 +15,8 @@ Close the game before switching. **Start empty** creates and activates a blank p
 
 ### My mods
 
+Imported mods appear in two columns in **Mod selection** and the larger **My mods** window. Scroll within either list for more entries, or hover over a shortened name to see it in full. Imported mod switches apply immediately. Built-in selections still require **Install selected**.
+
 Drop trusted DLLs or ZIPs onto the launcher, or click **+ Add mods** in the **Mod selection** header to open **My mods**. Click **Add mods** there to choose files. Imports start disabled. Close the game and turn on each mod for the active pack. These switches apply immediately. Turning a mod off preserves its files for that pack. The library stores local copies in `NO-ModInstaller-profiles/.mods`, available to every profile for that game. The launcher does not bundle imports into the EXE or automatically update them.
 
 Each file becomes one entry named after the file. Import plugin-only ZIPs (up to 2,048 entries and 512 MiB extracted). For archives containing `BepInEx/plugins/`, only that subtree is imported. Other plugin archives retain their directory layout. Use the author's installer for mods requiring patchers, native game files or setup scripts. Check dependencies yourself. Import another version under a distinct filename and disable the previous version first.
