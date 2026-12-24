@@ -6,6 +6,8 @@ using System.Windows.Forms;
 
 sealed class PackManager : Form {
     readonly Profiles profiles;
+    readonly Pack catalog;
+    readonly ModernButton preset,export,import;
     int currentPrefs;
     bool deleted,busy,reloading;
     readonly ListBox list=new ListBox(), contents=new ListBox();
@@ -21,7 +23,9 @@ sealed class PackManager : Form {
         b.Click+=click; Controls.Add(b);
         return b;
     }
-    public PackManager(Profiles library,int prefs) {
+    public PackManager(Profiles library,int prefs,Pack source=null) {
+        catalog=source??new Pack();
+        if(catalog.Catalog.Count==0) catalog.CheckCatalog(false);
         profiles=library; currentPrefs=prefs;
         Text="NO-ModInstaller  /  "+Lang.Text("Manage modpacks");
         Font=new Font("Segoe UI",10); Theme.Window(this);
@@ -82,6 +86,11 @@ sealed class PackManager : Form {
         },"switch");
         activate.Fill=Theme.Tint;
         close=ButtonFor("Close",delegate {Close();}); close.BackColor=Theme.Bg;
+        preset=ButtonFor("dunlun pack",delegate {Import(true);},"packs");
+        import=ButtonFor("Import pack",delegate {Import(false);});
+        export=ButtonFor("Export pack",delegate {Export();});
+        preset.Fill=Theme.Tint;
+        preset.BackColor=import.BackColor=export.BackColor=Theme.Bg;
         CancelButton=close;
         FormClosing+=delegate(object sender,FormClosingEventArgs e){e.Cancel=busy;};
         Reload(profiles.Active);
@@ -96,9 +105,31 @@ sealed class PackManager : Form {
         string name=Selected.Name;
         Run(()=>profiles.Reorder(name,delta),name);
     }
-    void Edit(string command) {
+    void Export() {
+        try {
+            System.Collections.Generic.List<string> skipped;
+            string json=catalog.Export(Selected,out skipped);
+            if(skipped.Count>0 && !Confirm(Lang.Text("These local mods will be omitted: {0}",String.Join(", ",skipped)))) return;
+            using(var save=new SaveFileDialog{FileName=Selected.Name+".json",Filter="NO-ModInstaller (*.json)|*.json"}) {
+                if(save.ShowDialog(this)==DialogResult.OK) File.WriteAllText(save.FileName,json);
+            }
+        } catch(Exception e) {MessageBox.Show(this,Lang.Error(e.Message),Text);}
+    }
+    void Import(bool builtIn) {
+        try {
+            string path=null;
+            if(!builtIn) using(var open=new OpenFileDialog{Filter="NO-ModInstaller (*.json)|*.json"}) {
+                if(open.ShowDialog(this)!=DialogResult.OK) return;
+                path=open.FileName;
+            }
+            var shared=catalog.ReadShared(path);
+            if(Confirm(Lang.Text("Download these GitHub releases into a new inactive pack? BepInEx 5 will be installed if missing.")+
+                "\n\n"+catalog.Preview(shared))) Edit("Import pack",shared);
+        } catch(Exception e) {MessageBox.Show(this,Lang.Error(e.Message),Text);}
+    }
+    void Edit(string command,SharedPack shared=null) {
         var item=Selected;
-        string initial=command=="New pack"?"":item.Name;
+        string initial=shared!=null?shared.name:command=="New pack"?"":item.Name;
         using(var dialog=new Form{Text=Lang.Text(command),Font=Font,ClientSize=new Size(424,164),
             FormBorderStyle=FormBorderStyle.FixedDialog,StartPosition=FormStartPosition.CenterParent,
             MaximizeBox=false,MinimizeBox=false,ShowInTaskbar=false}) {
@@ -116,6 +147,7 @@ sealed class PackManager : Form {
             string name=field.Text.Trim();
             Run(delegate {
                 switch(command) {
+                    case "Import pack": profiles.ImportPack(name,shared,catalog);break;
                     case "Restore": profiles.RestorePack(item.TrashId,name);break;
                     case "New pack": profiles.Create(name,false,128);break;
                     case "Duplicate": profiles.CreateFrom(name,item.Name,currentPrefs);break;
@@ -146,6 +178,7 @@ sealed class PackManager : Form {
             trash.Text=Lang.Text(deleted?"Back":"Deleted");
             sort.SelectedIndex=profiles.SortMode;
             sort.Enabled=create.Enabled=!deleted;
+            preset.Enabled=import.Enabled=export.Enabled=!deleted;
             list.Items.Clear();
             int index=0;
             foreach(var item in rows) {
@@ -198,17 +231,21 @@ sealed class PackManager : Form {
         title.SetBounds(19,15,w-355,47); trash.SetBounds(w-327,17,134,42); create.SetBounds(w-185,17,165,42);
         sort.SetBounds(32,89,divider-152,38);
         up.SetBounds(divider-114,88,40,40); down.SetBounds(divider-70,88,40,40);
-        list.SetBounds(32,139,divider-62,h-225);
+        list.SetBounds(32,139,divider-62,h-265);
         detail.SetBounds(x,88,inner,34); summary.SetBounds(x,124,inner,23);
-        contents.SetBounds(x,153,inner,h-340);
-        rename.SetBounds(x,h-177,third,40); duplicate.SetBounds(x+third+7,h-177,third,40);
-        remove.SetBounds(x+2*third+14,h-177,third,40); activate.SetBounds(x,h-129,inner,42);
-        note.SetBounds(20,h-63,w-196,54); close.SetBounds(w-159,h-57,139,42);
+        contents.SetBounds(x,153,inner,h-380);
+        rename.SetBounds(x,h-217,third,40); duplicate.SetBounds(x+third+7,h-217,third,40);
+        remove.SetBounds(x+2*third+14,h-217,third,40); activate.SetBounds(x,h-169,inner,42);
+        note.SetBounds(20,h-106,w-40,41);
+        preset.SetBounds(20,h-57,168,42);
+        import.SetBounds(196,h-57,160,42);
+        export.SetBounds(364,h-57,160,42);
+        close.SetBounds(w-159,h-57,139,42);
     }
     protected override void OnPaint(PaintEventArgs e) {
         base.OnPaint(e);
         if(divider<=0) return;
-        Theme.Box(e.Graphics,20,76,divider-38,ClientSize.Height-148,12,Theme.Card,Theme.Edge);
-        Theme.Box(e.Graphics,divider,76,ClientSize.Width-divider-20,ClientSize.Height-148,12,Theme.Card,Theme.Edge);
+        Theme.Box(e.Graphics,20,76,divider-38,ClientSize.Height-188,12,Theme.Card,Theme.Edge);
+        Theme.Box(e.Graphics,divider,76,ClientSize.Width-divider-20,ClientSize.Height-188,12,Theme.Card,Theme.Edge);
     }
 }

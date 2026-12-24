@@ -6,13 +6,16 @@ using System.Net;
 using System.Reflection;
 using System.Text;
 using System.Text.RegularExpressions;
+using System.Threading.Tasks;
 using System.Web.Script.Serialization;
 
 partial class Pack {
     public const string Gpd="NO-GPD", Ext="CNO-Extensions", Hotas="NO-HOTAS", Input="Input Device Lock",
-        Cno="CNO-EVIL", Weapons="Aryx Weapons Pack", Printer="Blueprinter", Graphics="Frame Generation";
+        Cno="CNO-EVIL", Weapons="Aryx Weapons Pack", Printer="Blueprinter", Graphics="Frame Generation",
+        Camera="Loadout Camera", Vibration="NOControllerVibration";
     static readonly Dictionary<string,string> Owners=new Dictionary<string,string>{
-        {Gpd,"dunlun/NO-ModInstaller"},{Ext,"dunlun/NO-ModInstaller"},{Hotas,"dunlun/NO-ModInstaller"},
+        {Gpd,"dunlun/NO-GPD"},{Ext,"dunlun/CNO-Extensions"},{Hotas,"dunlun/NO-HOTAS"},
+        {Camera,"hangarworkshopmods-maker/Nuclear-Option-LoadoutCamera"},{Vibration,"pauel3312/NOControllerVibration"},
         {Input,"dunlun/NOInputDeviceLock"},{Cno,Author},{Weapons,"Aryx3D/AryxWeaponryPack"},
         {Printer,"nikkorap/NOBlueprinter-Releases"},{Graphics,"Talon-One-Fighter-Squadron/nuclear-option-frame-generation"}
     };
@@ -74,30 +77,44 @@ partial class Pack {
         try {
             using(var client=Client(true)) {
                 client.Encoding=Encoding.UTF8;
-                ParseCatalog(client.DownloadString("https://raw.githubusercontent.com/"+Repo+"/main/mods.json"));
+                ParseCatalog(client.DownloadString("https://raw.githubusercontent.com/"+Repo+"/main/catalog.json"));
             }
         } catch(Exception) {Warning="Using bundled catalog. Check your connection.";}
-        CheckCommunity(Weapons,@"^AryxWeaponsPack_([0-9.]+)\.dll$");
-        CheckCommunity(Printer,@"^Blueprinter_([0-9.]+)\.dll$");
-        CheckCommunity(Graphics,@"^NuclearOption-FrameGeneration-([0-9.]+)-win-x64\.zip$");
+        Parallel.ForEach(new[]{Gpd,Ext,Hotas,Input,Weapons,Printer,Graphics,Camera,Vibration},
+            new ParallelOptions{MaxDegreeOfParallelism=4},CheckCommunity);
     }
-    void CheckCommunity(string name,string pattern) {
+    static Asset FindAsset(Release release,string name,string filename) {
+        foreach(var asset in release.assets) if(asset.name==filename && asset.digest!=null && asset.digest.StartsWith("sha256:")) {
+            ValidateAsset(name,AssetUrl(name,release.tag_name,filename),asset.digest.Substring(7));
+            return asset;
+        }
+        throw new InvalidDataException(filename);
+    }
+    static string AssetUrl(string name,string tag,string filename) {
+        return "https://github.com/"+Owners[name]+"/releases/download/"+tag+"/"+filename;
+    }
+    void CheckCommunity(string name) {
         try {
             var m=Catalog[name];
             var release=Fetch(Owners[name]);
-            foreach(var asset in release.assets) {
-                var match=Regex.Match(asset.name,pattern);
-                if(!match.Success) continue;
-                string v=match.Groups[1].Value;
-                if(Number(v)<=Number(m.version)) return;
-                string url="https://github.com/"+Owners[name]+"/releases/download/"+release.tag_name+"/"+asset.name;
-                if(!asset.digest.StartsWith("sha256:")) throw new InvalidDataException();
-                string digest=asset.digest.Substring(7);
-                ValidateAsset(name,url,digest);
-                m.url=url;m.sha256=digest;m.version=v;
-                return;
+            string v=release.tag_name.TrimStart('v','V');
+            if(name==Input) {
+                foreach(var asset in release.assets) {
+                    var match=Regex.Match(asset.name,@"^InputDeviceLock_([0-9.]+)\.zip$");
+                    if(match.Success) v=match.Groups[1].Value;
+                }
             }
-            throw new InvalidDataException();
+            if(Number(v)<=Number(m.version)) return;
+            string filename=Path.GetFileName(m.url).Replace(m.version,v);
+            var primary=FindAsset(release,name,filename);
+            if(name==Gpd) {
+                var alt=FindAsset(release,name,Path.GetFileName(m.aryxUrl).Replace(m.version,v));
+                m.aryxUrl=AssetUrl(name,release.tag_name,alt.name);
+                m.aryxSha256=alt.digest.Substring(7);
+            }
+            m.url=AssetUrl(name,release.tag_name,primary.name);
+            m.sha256=primary.digest.Substring(7);
+            m.version=v;
         } catch(Exception) {if(Warning=="") Warning="Some GitHub checks failed. Using catalog versions.";}
     }
     static string Target(string name) {
@@ -106,6 +123,8 @@ partial class Pack {
             case Ext:return Personal[1];
             case Hotas:return Plugins+"NO-HOTAS/NoHotas.dll";
             case Input:return Plugins+"InputDeviceLock.dll";
+            case Camera:return Plugins+"LoadoutCamera.dll";
+            case Vibration:return Plugins+"Pauel3312.NOControllerVibration.dll";
             case Cno:return Evil;
             case Graphics:return Plugins+"NuclearOptionDLSS/NuclearOptionDLSS.dll";
             default:return null;
@@ -184,27 +203,17 @@ partial class Pack {
     public void Prepare(HashSet<string> plan,bool aryx) {
         Files.Clear();
         Aryx=Blue=Frame=null;
-        // The build checks these archives against the embedded catalog. Newer
-        // catalog entries always go through the digest-verified download cache.
-        var bundled=new Pack();
-        bundled.CheckCatalog(false);
         foreach(string key in plan) {
             var m=Catalog[key];
             bool variant=key==Gpd && aryx;
             string url=variant?m.aryxUrl:m.url, digest=variant?m.aryxSha256:m.sha256;
-            if(key==Gpd && digest==(variant?bundled.Catalog[Gpd].aryxSha256:bundled.Catalog[Gpd].sha256)) {
-                string path=variant?Profile:Personal[0];
-                Files[path]=bundled.Files[path];
-                continue;
-            }
-            if(key==Ext && digest==bundled.Catalog[Ext].sha256) {
-                for(int i=1;i<Personal.Length;i++) Files[Personal[i]]=bundled.Files[Personal[i]];
-                continue;
-            }
             string[] parts=url.Split('/');
             string leaf=parts[parts.Length-1];
             using(var stream=(MemoryStream)Download(Owners[key],parts[parts.Length-2],leaf,"sha256:"+digest)) {
                 switch(key) {
+                    case Camera: case Vibration:
+                        if(leaf!=Path.GetFileName(Target(key))) throw new InvalidDataException(leaf);
+                        Files.Add(Target(key),stream.ToArray());break;
                     case Gpd: case Input:
                         string source=key==Gpd?"NO-GPD.dll":"InputDeviceLock/InputDeviceLock.dll";
                         Read(stream,new[]{source});

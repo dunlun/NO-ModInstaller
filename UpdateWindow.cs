@@ -27,7 +27,7 @@ sealed class UpdateWindow : Form {
         table.GridColor=Theme.Edge; table.CellBorderStyle=DataGridViewCellBorderStyle.SingleHorizontal;
         table.EnableHeadersVisualStyles=false; table.ColumnHeadersBorderStyle=DataGridViewHeaderBorderStyle.None;
         table.ColumnHeadersHeightSizeMode=DataGridViewColumnHeadersHeightSizeMode.DisableResizing;
-        table.ColumnHeadersHeight=36;table.RowTemplate.Height=36;
+        table.ColumnHeadersHeight=36;table.RowTemplate.Height=30;
         table.DefaultCellStyle=new DataGridViewCellStyle{BackColor=Theme.Card,ForeColor=Theme.White,
             SelectionBackColor=Theme.Tint,SelectionForeColor=Theme.White,Padding=new Padding(6,0,2,0),Font=Font};
         table.ColumnHeadersDefaultCellStyle=new DataGridViewCellStyle(table.DefaultCellStyle){BackColor=Theme.Field,

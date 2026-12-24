@@ -31,11 +31,6 @@ partial class Pack {
         using(var reader = new StreamReader(Resource("feed"))) {
             Version = reader.ReadLine(); Repo = reader.ReadLine();
         }
-        using(var stream = Resource("pack")) ReadPack(stream);
-    }
-    void ReadPack(Stream stream) {
-        var files=new List<string>(Personal){Profile};
-        Read(stream,files.ToArray());
     }
     void Read(Stream stream, string[] required) {
         var result = new Dictionary<string,byte[]>(StringComparer.OrdinalIgnoreCase);
@@ -64,7 +59,7 @@ partial class Pack {
     }
     static WebClient Client(bool metadata=false) {
         var client = metadata?new MetadataClient():new WebClient();
-        client.Headers["User-Agent"]="NO-ModInstaller/1.0";
+        client.Headers["User-Agent"]="NO-ModInstaller/1.3";
         return client;
     }
     static string Hash(byte[] bytes) {
@@ -87,15 +82,13 @@ partial class Pack {
         public Asset[] assets {get;set;}
     }
     public class Asset {
+        public long size {get;set;}
         public string name {get;set;}
         public string digest {get;set;}
     }
     const string Author = "croezus/CNO-EVIL";
-    static Dictionary<string,Release> releases=new Dictionary<string,Release>();
-    public static void ResetChecks() { releases.Clear(); }
     protected virtual Release Fetch(string repo) {
         Release result;
-        if(releases.TryGetValue(repo,out result)) return result;
         try {
             using(var client=Client(true)) result=new JavaScriptSerializer().Deserialize<Release>(
                 client.DownloadString("https://api.github.com/repos/"+repo+"/releases/latest"));
@@ -106,7 +99,6 @@ partial class Pack {
             if(response==null || response.StatusCode!=HttpStatusCode.NotFound || repo!=Repo) throw;
             result=null;
         }
-        releases[repo]=result;
         return result;
     }
     public void ExtractGraphics(string dir) {
@@ -242,6 +234,7 @@ partial class Launcher : Form {
     FolderPath folder=new FolderPath();
     CheckBox gpd=new Toggle(), displays=new Toggle();
     CheckBox hotas=new Toggle(), inputLock=new Toggle();
+    CheckBox camera=new Toggle(),vibration=new Toggle();
     CheckBox aryx=new Toggle(),blue=new Toggle();
     readonly ModGrid localMods=new ModGrid();
     readonly Label modTitle=new Label{BackColor=Theme.Card,ForeColor=Theme.White,Font=new Font("Segoe UI Semibold",14)};
@@ -310,7 +303,7 @@ partial class Launcher : Form {
     int Choices() {
         return (gpd.Checked?1:0)|(displays.Checked?2:0)|(aryx.Checked?8:0)|
             (blue.Checked?16:0)|(graphics.SelectedIndex<<5)|(evil.Checked?0:128)|
-            (hotas.Checked?256:0)|(inputLock.Checked?512:0);
+            (hotas.Checked?256:0)|(inputLock.Checked?512:0)|(camera.Checked?1024:0)|(vibration.Checked?2048:0);
     }
     void LoadProfiles() {
         loading=true;
@@ -322,7 +315,8 @@ partial class Launcher : Form {
             packs.Items.AddRange(profiles.DisplayNames().ToArray());
             packs.SelectedItem=profiles.Active;
             active.Text=Lang.Profile(profiles.Active);
-            int prefs=profiles.Selection(Registry.GetValue(Settings,"Selection",3) as int? ?? 3);
+            int prefs=profiles.Selection(128);
+            camera.Checked=(prefs&1024)!=0; vibration.Checked=(prefs&2048)!=0;
             evil.Checked=(prefs&128)==0;
             hotas.Checked=(prefs&256)!=0; inputLock.Checked=(prefs&512)!=0;
             gpd.Checked=(prefs&1)!=0; displays.Checked=(prefs&2)!=0;
@@ -425,7 +419,7 @@ partial class Launcher : Form {
     async void ManagePacks(object sender,EventArgs args) {
         try {
             if(profiles==null) throw new IOException("Select the game folder first.");
-            using(var manager=new PackManager(profiles,Choices())) {
+            using(var manager=new PackManager(profiles,Choices(),pack)) {
                 manager.ShowDialog(this);
                 if(!manager.Changed) return;
                 if(manager.Switched) {
@@ -534,7 +528,7 @@ partial class Launcher : Form {
         updatesButton=ActionButton("Check updates",async delegate {
             if(profiles==null) return;
             try {
-                Pack.ResetChecks(); pack=null; await Run(false);
+                pack=null; await Run(false);
                 if(pack==null) return;
                 using(var dialog=new UpdateWindow(pack,profiles.Active)) {
                     if(dialog.ShowDialog(this)==DialogResult.OK) await Run(true,dialog.Selection);
@@ -542,11 +536,22 @@ partial class Launcher : Form {
             }
             catch(Exception e) {status.Error(e.Message);}
         },"refresh");
-        addMods=ActionButton("Add mods",delegate {LocalFiles(true);},"add");
+        addMods=ActionButton("Add mods",delegate {
+            if(profiles==null) {status.Error("Select the game folder first.");return;}
+            using(var dialog=new GitHubImport(profiles)) {
+                var result=dialog.ShowDialog(this);
+                if(result==DialogResult.Retry) LocalFiles(true);
+                if(result==DialogResult.OK) {
+                    try {RefreshLocalMods();status.Set(()=>Lang.Text("Imported: {0}. Turn on a mod to enable it for this pack.",1));}
+                    catch(Exception ex) {status.Error(ex.Message);}
+                }
+            }
+        },"add");
         addMods.Fill=Theme.Mint;
         managed.Add("CNO-EVIL",evil); managed.Add("Aryx Weapons Pack",aryx);
         managed.Add("NO-GPD",gpd); managed.Add("Blueprinter",blue); managed.Add("CNO-Extensions",displays);
         managed.Add(Pack.Hotas,hotas); managed.Add(Pack.Input,inputLock);
+        managed.Add(Pack.Camera,camera); managed.Add(Pack.Vibration,vibration);
         foreach(var pair in managed) {
             string key=pair.Key;
             var toggle=pair.Value;

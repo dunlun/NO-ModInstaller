@@ -18,7 +18,7 @@ sealed class QuickGuide : Form {
             "Keep your current mods",
             "Enter a new pack name. Choose Clone active to copy your setup or Start empty for a clean pack. The new pack becomes active immediately.",
             "Install your mods",
-            "All packs share one list. Switch on a local mod to copy it into this pack. Use Add mods for trusted DLLs or ZIPs and Install selected for downloads.",
+            "Use Manage modpacks to import a shared pack or the dunlun preset. Choose Add mods for GitHub or local files. Install selected downloads your choices.",
             "Switch packs and play",
             "With the game closed, choose a saved pack and click Switch modpack. Plugins and settings switch together. Click Play via Steam to launch."
         },
@@ -28,7 +28,7 @@ sealed class QuickGuide : Form {
             "Сохраните свои моды",
             "Введите название новой сборки. Нажмите «Копировать» для создания копии текущей сборки или «Создать пустую», чтобы начать с нуля. Новая сборка сразу станет активной.",
             "Установите моды",
-            "Все моды в одном списке. Включите локальный мод, чтобы скопировать его в сборку. «Добавить моды» импортирует DLL или ZIP, а «Установить выбранное» устанавливает загрузки.",
+            "В «Управлении сборками» импортируйте сборку или выберите сборку dunlun. «Добавить моды» открывает импорт с GitHub или из файлов DLL и ZIP.",
             "Переключайте сборки и запускайте игру",
             "Закройте игру, выберите сборку из списка и нажмите «Переключить сборку». Плагины и настройки меняются вместе. Для запуска нажмите «Играть через Steam»."
         }

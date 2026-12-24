@@ -79,7 +79,7 @@ partial class Profiles {
     public void Create(string name,bool clone,int prefs) {
         CreateFrom(name,clone?Active:null,prefs);
     }
-    public void CreateFrom(string name,string source,int prefs) {
+    public void CreateFrom(string name,string source,int prefs,Action<string> populate=null) {
         checkClosed();
         string dest=Available(name,null);
         bool clone=source!=null;
@@ -101,6 +101,8 @@ partial class Profiles {
                         CopyTree(dir,Path.Combine(temp,leaf));
                 }
             }
+            if(populate!=null) populate(temp);
+            checkClosed();
             Write(Path.Combine(temp,"selection.txt"),(clone?prefs:128).ToString());
             Directory.Move(temp,dest);
         } finally { if(Directory.Exists(temp)) Directory.Delete(temp,true); }

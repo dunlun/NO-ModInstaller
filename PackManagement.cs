@@ -7,6 +7,7 @@ partial class Profiles {
         public string Name,TrashId;
         public DateTime Deleted;
         public List<string> Mods;
+        public List<string> Imports=new List<string>();
     }
     string RenameJournal {get{return Path.Combine(library,"rename.txt");}}
     string OrderFile {get{return Path.Combine(library,"order.txt");}}
@@ -127,9 +128,13 @@ partial class Profiles {
         var enabled=new Dictionary<string,LocalMod>(StringComparer.OrdinalIgnoreCase);
         Scan(enabled,root,name);
         var titles=new List<string>(enabled.Keys);
-        foreach(var mod in imports) if(Directory.Exists(Path.Combine(root,"plugins",mod.Folder))) titles.Add(mod.Name);
+        var info=new PackInfo{Name=name,Mods=titles};
+        foreach(var mod in imports) if(Directory.Exists(Path.Combine(root,"plugins",mod.Folder))) {
+            titles.Add(mod.Name);
+            info.Imports.Add(mod.Name);
+        }
         titles.Sort(StringComparer.CurrentCultureIgnoreCase);
-        return new PackInfo{Name=name,Mods=titles};
+        return info;
     }
     public List<PackInfo> DescribePacks(bool deleted) {
         var result=new List<PackInfo>();

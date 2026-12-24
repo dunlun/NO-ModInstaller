@@ -12,6 +12,15 @@ class Tests : Pack {
         }
     }
     protected override void CheckClosed() {}
+    class SampleRepo : Pack {
+        protected override Release Fetch(string repo) {
+            return new Release{tag_name="v1.5.1",assets=new[]{
+                new Asset{name="../plugin.dll",size=5,digest="sha256:"+Catalog[Camera].sha256},
+                new Asset{name="missing-checksum.zip",size=5},
+                new Asset{name="LoadoutCamera.dll",size=12345,digest="sha256:"+Catalog[Camera].sha256}
+            }};
+        }
+    }
     void Refresh(bool aryx=false,bool blue=false,bool frame=false,bool evil=true) {
         CheckCatalog(false);
         var plan=new System.Collections.Generic.HashSet<string>();
@@ -38,7 +47,7 @@ class Tests : Pack {
         var pack=new Tests();
         pack.CheckCatalog(Environment.GetEnvironmentVariable("NO_LIVE_CATALOG")=="1");
         if(pack.Warning!="") throw new Exception(pack.Warning);
-        string json=File.ReadAllText("mods.json");
+        string json=File.ReadAllText("catalog.json");
         bool rejected=false;
         try {pack.ParseCatalog(json.Replace("https://github.com/","https://example.com/"));} catch(InvalidDataException) {rejected=true;}
         Assert(rejected);
@@ -97,6 +106,45 @@ class Tests : Pack {
         pack.Scan(profiles,profiles.Inventory());
         Assert(pack.Rows[Ext].State=="Newer local build" && pack.Rows[Hotas].State=="Enable first");
         Assert(pack.Plan(new[]{Ext,Hotas},true).Count==0);
+        pack.CheckCatalog(false);
+        var shared=pack.ReadShared(null);
+        Assert(shared.mods.Length==10);
+        string priorName=profiles.Active;
+        profiles.ImportPack("Flight",shared,pack);
+        Assert(profiles.Active==priorName && !File.Exists(Path.Combine(profiles.Plugins,"LoadoutCamera.dll")));
+        var saved=profiles.DescribePacks(false).Find(x=>x.Name=="Flight");
+        Assert(saved.Mods.Count==9 && saved.Mods.Contains(Camera) && saved.Mods.Contains(Vibration));
+        System.Collections.Generic.List<string> skipped;
+        string list=pack.Export(saved,out skipped);
+        Assert(skipped.Count==0 && !list.Contains("http") && !list.Contains(root));
+        string file=Path.Combine(root,"pack.json");
+        File.WriteAllText(file,list);
+        Assert(pack.ReadShared(file).mods.Length==9);
+        File.WriteAllText(file,list.Replace(Camera,"../../other.dll"));
+        ExpectRefusal(()=>pack.ReadShared(file));
+        ExpectRefusal(()=>profiles.ImportPack("Flight",shared,pack));
+        profiles.Switch("Flight");
+        pack.Scan(profiles,profiles.Inventory());
+        Assert(pack.Rows[Camera].Installed=="1.5.1" && pack.Rows[Vibration].State=="Up to date");
+        Assert(Convert.ToBase64String(File.ReadAllBytes(Path.Combine(root,Personal[0])))==Convert.ToBase64String(pack.Files["Profiles/Aryx/NO-GPD.dll"]));
+        profiles.Switch(priorName);
+        Assert(RepositoryName("https://github.com/example/plugin/releases/latest")=="example/plugin");
+        ExpectRefusal(()=>RepositoryName("https://github.com.example.com/repo/mod"));
+        ExpectRefusal(()=>RepositoryName("https://github.com/user/../mod"));
+        ExpectRefusal(()=>pack.PluginRelease("dunlun/NO-HOTAS"));
+        var sample=new SampleRepo();
+        sample.CheckCatalog(false);
+        var release=sample.PluginRelease("example/plugin");
+        Assert(release.assets.Length==1 && release.assets[0].name=="LoadoutCamera.dll");
+        using(var dialog=new GitHubImport(profiles){Opacity=0}) {
+            dialog.Show();Application.DoEvents();
+            using(var image=new System.Drawing.Bitmap(dialog.Width,dialog.Height)) {
+                dialog.DrawToBitmap(image,new System.Drawing.Rectangle(0,0,dialog.Width,dialog.Height));
+                image.Save(Path.Combine(Path.GetTempPath(),"opencode","github-import.png"));
+            }
+        }
+        Console.WriteLine("GitHub repository validation and release asset filtering passed");
+        Console.WriteLine("Shared preset, isolated GitHub downloads, export and unsafe import rejection passed");
         Console.WriteLine("Individual updates, update all, dependency planning, source checks and downgrade protection passed");
     }
     static void ExpectRefusal(Action action) {

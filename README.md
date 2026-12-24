@@ -1,16 +1,22 @@
 # NO-ModInstaller
 
-**[Download NO-ModInstaller.exe](https://github.com/dunlun/NO-ModInstaller/releases/latest/download/NO-ModInstaller.exe)** · [All releases and manual ZIP](https://github.com/dunlun/NO-ModInstaller/releases/latest)
+**[Download NO-ModInstaller.exe](https://github.com/dunlun/NO-ModInstaller/releases/latest/download/NO-ModInstaller.exe)** · [Release notes](https://github.com/dunlun/NO-ModInstaller/releases/latest)
 
-For Steam's Nuclear Option on Windows x64 (.NET Framework 4.8 recommended). Download just the EXE, close the game, confirm the game folder, select **CNO-EVIL**, **NO-GPD** and **CNO-Extensions**, then click **Install selected**. Internet access is required for dependencies. The build is unsigned. Only run copies from a trusted source.
+For Steam's Nuclear Option on Windows x64 (.NET Framework 4.8 recommended). Download the EXE, close the game and confirm the game folder. The launcher downloads plugins directly from their authors' public GitHub releases. No GitHub account is required. This build is unsigned. Plugins run code on your computer, so only use trusted projects.
 
-**Скачать:** нужен только [NO-ModInstaller.exe](https://github.com/dunlun/NO-ModInstaller/releases/latest/download/NO-ModInstaller.exe). Закройте игру, проверьте папку, выберите **CNO-EVIL**, **NO-GPD** и **CNO-Extensions**, затем нажмите **Установить выбранное**. Для скачивания зависимостей нужен интернет.
+### Choose a pack
 
-**Manual install:** The `NO-ModPack-1.2.0.zip` release asset includes NO-GPD 0.8.2 and CNO-Extensions 0.4.1 test. Install BepInEx 5 x64 and CNO-EVIL 1.1.9 separately. Back up your plugins, then merge the ZIP's `BepInEx` folder into the game directory. Only if you use Aryx, replace `BepInEx/plugins/NO-GPD/NO-GPD.dll` with `Profiles/Aryx/NO-GPD.dll` from the ZIP. NO-HOTAS is a separate optional download. GitHub's source archives are for developers.
+- **Your own:** Enter a pack name, choose **Start empty**, select the plugins you want and click **Install selected**. Use **Add mods** for other public GitHub repositories or local files.
+- **dunlun's preset:** Open **Manage modpacks → dunlun pack**, review the sources, name your pack and choose **Switch modpack** after import. It includes [NO-GPD](https://github.com/dunlun/NO-GPD), [CNO-Extensions](https://github.com/dunlun/CNO-Extensions), [NO-HOTAS](https://github.com/dunlun/NO-HOTAS), [Input Device Lock](https://github.com/dunlun/NOInputDeviceLock), [Loadout Camera](https://github.com/hangarworkshopmods-maker/Nuclear-Option-LoadoutCamera), [NOControllerVibration](https://github.com/pauel3312/NOControllerVibration) (DLL), CNO-EVIL, Aryx and Blueprinter. Frame Generation requires a separate choice in **Graphics setup** after switching.
+- **Share a pack:** Select a profile in **Manage modpacks → Export pack** and send the JSON file. Your friend chooses **Import pack**, reviews the list and saves it under a new name. The file contains catalog names only. It excludes settings, binaries, custom imports and local-only mods. The launcher lists omissions before export. Imports resolve current versions and dependencies, install BepInEx 5 if needed, and keep the current pack active until you switch.
+
+**Скачать:** нужен только [NO-ModInstaller.exe](https://github.com/dunlun/NO-ModInstaller/releases/latest/download/NO-ModInstaller.exe). Закройте игру и проверьте папку. Нажмите **Управление сборками → Сборка dunlun**, подтвердите загрузку модов с GitHub и переключитесь на новую сборку. Графика настраивается отдельно. Для своей сборки выберите **Создать пустую**. Кнопки **Экспорт сборки** и **Импорт сборки** позволяют обмениваться списками модов из каталога в формате JSON.
+
+![Manage modpacks](modpacks.png)
 
 ## Updating mods / Обновление модов
 
-Download the new EXE once to upgrade from launcher 1.1.1. Open **Check updates** to compare the active pack with the [catalog](mods.json). Select a row for its description and dependencies. **Install** adds a missing mod. **Update** updates one mod. **Update all** selects installed, outdated mods and any required dependencies. Review the list before confirming. The launcher backs up replaced files and leaves other profiles untouched.
+Download the new EXE once to upgrade older launchers. Open **Check updates** to compare the active pack with the [catalog](catalog.json). Select a row for its description and dependencies. **Install** adds a missing mod. **Update** updates one mod. **Update all** selects installed, outdated mods and any required dependencies. Review the list before confirming. The launcher backs up replaced files and leaves other profiles untouched.
 
 Disabled, imported, unknown-version and newer local builds stay untouched. Enable a disabled mod before updating it. Use **Graphics setup** separately for Frame Generation. Local-only plugins require an author-provided download. A warning indicates when bundled or cached catalog versions are shown instead of live results.
 
@@ -48,7 +54,9 @@ Open **Manage modpacks** in the right sidebar. The manager shows the enabled mod
 
 One alphabetical list combines built-in downloads, imported files and plugins found in the active and saved packs. The count includes available mods. A standalone DLL or a top-level plugin directory is one package, so bundled runtime libraries stay with their mod. Hover over a discovered mod to see its filename and source pack. **Check updates** also rescans these directories.
 
-Drop trusted DLLs or ZIPs onto the launcher, or click **+ Add mods** to choose files. Imports start disabled. Close the game before switching local mods. Enabling one from another pack copies its files and any matching patcher into the active pack. Disabling it stores the files in the profile for restoration. Active files take priority over disabled copies, then other profiles. Imported files are stored in `NO-ModInstaller-profiles/.mods`. They are not bundled into the EXE or updated automatically.
+In **Add mods**, paste a public GitHub repository URL, click **Find release**, choose a plugin-only DLL or ZIP and click **Add mod**. This uses the latest stable release and requires a GitHub SHA-256 digest (128 MiB maximum). For projects already in the catalog use the main switches. GitHub limits anonymous requests; on errors, retry later or use **Local DLL / ZIP** or drag and drop.
+
+Custom imports start disabled. Close the game before switching local mods. Enabling one from another pack copies its files and any matching patcher into the active pack. Disabling it stores the files in the profile for restoration. Active files take priority over disabled copies, then other profiles. Imported files are stored in `NO-ModInstaller-profiles/.mods`. They are not bundled into the EXE or updated automatically.
 
 Each file becomes one entry named after the file. Import plugin-only ZIPs (up to 2,048 entries and 512 MiB extracted). For archives containing `BepInEx/plugins/`, only that subtree is imported. Other plugin archives retain their directory layout. Use the author's installer for mods requiring patchers, native game files or setup scripts. Check dependencies yourself. Import another version under a distinct filename and disable the previous version first.
 
@@ -66,14 +74,14 @@ Check for duplicate DLLs in other plugin folders before installing. The launcher
 
 ## Publishing personal mod updates
 
-1. Upload only the changed mod's compiled ZIP to a public GitHub release. Use a unique tag and filename. Mark mod-only releases **not latest** (`gh release create ... --latest=false`) so the main EXE link keeps working. Keep both NO-GPD variants at the same version.
-2. Update that mod's `version`, `url` and lowercase `sha256` in `mods.json` on `main`. For NO-GPD also update `aryxUrl` and `aryxSha256`. Use `(Get-FileHash .\file.zip -Algorithm SHA256).Hash.ToLowerInvariant()`. Never replace an asset under an existing version.
-3. Verify with **Check updates** after GitHub's raw file cache refreshes. The launcher reads `main/mods.json` at startup and on manual checks. Aryx, Blueprinter and Frame Generation also check their upstream GitHub releases. The catalog is trusted: protect write access to this repository. Only supported owners, dependencies and installation paths are accepted. New mod types or changed layouts require a launcher update.
+1. Publish a new stable release on the **mod's own repository**, marked latest, with tag `vX.Y.Z`. Keep asset names and ZIP layouts consistent with [catalog.json](catalog.json), replacing only the version. Include both NO-GPD variants. Never replace an asset under an existing version.
+2. Verify with **Check updates**. The launcher queries the upstream release APIs, except for pinned CNO-EVIL. Update the fallback `version`, `url` and lowercase `sha256` in `catalog.json` on `main` for clients affected by GitHub rate limits. For NO-GPD also update `aryxUrl` and `aryxSha256`. Keep `mods.json` for legacy 1.2 clients.
+3. Keep the manager repository's latest release for the EXE. The catalog is trusted: protect write access. Only supported owners, dependencies and installation paths are accepted. New managed mod types or changed layouts require a launcher update.
 
-For a launcher release, build with the sibling NO-GPD and CNO-Extensions archives matching the catalog:
+For a launcher release, build on Windows with .NET Framework. No sibling projects or mod archives are required. Tests use temporary game folders and download any missing release assets.
 
 ```powershell
-.\build.ps1 -Repository dunlun/NO-ModInstaller -Version 1.2.0 -Test
+.\build.ps1 -Repository dunlun/NO-ModInstaller -Version 1.3.0 -Test
 ```
 
-Attach `dist/NO-ModInstaller.exe` and `dist/NO-ModPack-X.Y.Z.zip` to a stable release marked latest. The combined archive preserves compatibility with 1.1.1. The EXE itself is updated manually. Publish only files you may redistribute.
+Attach only `dist/NO-ModInstaller.exe` to a stable release marked latest. The EXE itself is updated manually.
