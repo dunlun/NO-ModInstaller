@@ -15,7 +15,7 @@ partial class Pack {
     public Release PluginRelease(string repo) {
         if(RepositoryName(repo)!=repo) throw new IOException("Enter a public GitHub repository URL.");
         foreach(var pair in Owners) if(String.Equals(pair.Value,repo,StringComparison.OrdinalIgnoreCase))
-            throw new IOException(Lang.Text("Already in Mod selection: {0}",pair.Key));
+            throw new IOException(Lang.Text("Already in catalog: {0}",pair.Key));
         var release=Fetch(repo);
         var files=new List<Asset>();
         if(release!=null && release.assets!=null && Regex.IsMatch(release.tag_name??"",@"\A[\w-][\w.-]*\z"))
@@ -55,7 +55,9 @@ sealed class GitHubImport : Form {
         Theme.Window(this);Text=Lang.Text("Add mods");
         Font=new Font("Segoe UI",10);StartPosition=FormStartPosition.CenterParent;
         FormBorderStyle=FormBorderStyle.FixedDialog;MaximizeBox=MinimizeBox=ShowInTaskbar=false;
-        ClientSize=new Size(584,304);
+        ClientSize=new Size(584,366);
+        var catalog=new ModernButton{Text=Lang.Text("Browse catalog"),Glyph="packs",Fill=Theme.Tint,DialogResult=DialogResult.Yes};
+        catalog.SetBounds(20,18,544,44);
         var label=new Label{Text=Lang.Text("GitHub repository URL"),ForeColor=Theme.Mint};
         find=new ModernButton{Text=Lang.Text("Find release")};
         add=new ModernButton{Text=Lang.Text("Add mod"),Fill=Theme.Mint,Enabled=false};
@@ -66,7 +68,8 @@ sealed class GitHubImport : Form {
         message.SetBounds(18,156,548,70);
         message.Text=Lang.Text("Choose a trusted plugin-only release or add local files. Imports start disabled.");
         local.SetBounds(20,240,195,44);cancel.SetBounds(264,240,134,44);add.SetBounds(408,240,156,44);
-        Controls.AddRange(new Control[]{label,url,find,files,message,local,cancel,add});
+        foreach(Control item in new Control[]{label,url,find,files,message,local,cancel,add}) item.Top+=62;
+        Controls.AddRange(new Control[]{catalog,label,url,find,files,message,local,cancel,add});
         AcceptButton=find;CancelButton=cancel;
         url.TextChanged+=delegate {files.Items.Clear();add.Enabled=false;release=null;};
         find.Click+=async delegate {

@@ -3,7 +3,7 @@ using System.Drawing;
 using System.Windows.Forms;
 
 partial class Launcher {
-    Label titleLabel,subtitle,folderLabel,activeLabel,nameLabel,trustNote,graphicsLabel,installNote;
+    Label titleLabel,subtitle,folderLabel,activeLabel,nameLabel,trustNote,loaderLabel,installNote;
     ModernButton screenButton,helpButton,browseButton,switchButton,emptyButton,cloneButton,
         pluginsButton,updatesButton,addMods,playButton,manageButton;
     bool layoutReady,fullScreen;
@@ -84,11 +84,8 @@ partial class Launcher {
             addMods.SetBounds(narrow?52+buttonWidth:right-164,actions,narrow?buttonWidth:144,42);
             int listTop=mainTop+(narrow?112:71);
             localMods.SetBounds(44,listTop,right-64,bottom-97-listTop);
-            int graphicsLeft=narrow?196:242;
-            graphicsLabel.SetBounds(43,bottom-78,graphicsLeft-47,26);
-            graphics.SetBounds(graphicsLeft,bottom-85,right-graphicsLeft-22,38);
-            graphics.DropDownWidth=Math.Max(graphics.Width,380);
-            installNote.SetBounds(44,bottom-42,right-64,40);
+            loaderLabel.SetBounds(43,bottom-80,right-64,26);
+            installNote.SetBounds(44,bottom-50,right-64,44);
 
             int x=profileCard.Left+22, width=side-44;
             activeLabel.SetBounds(x+17,top+(compact?9:16),width-17,21);

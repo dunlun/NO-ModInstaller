@@ -41,13 +41,10 @@ partial class Pack {
         data.mods=new List<string>(chosen).ToArray();
         return data;
     }
-    public string Preview(SharedPack shared) {
-        var lines=new List<string>();
-        foreach(var key in shared.mods) {
-            if(key!=Graphics) lines.Add(key+"  "+Catalog[key].version+"   /   "+Owners[key]);
-        }
-        if(Array.IndexOf(shared.mods,Graphics)>=0) lines.Add("\n"+Lang.Text("Choose Graphics setup separately after switching."));
-        return String.Join("\n",lines);
+    public string PreviewSource(string key,SharedPack shared) {
+        var mod=Catalog[key];
+        string url=key==Gpd && Array.IndexOf(shared.mods,Weapons)>=0?mod.aryxUrl:mod.url;
+        return Owners[key]+"   /   "+Path.GetFileName(url);
     }
     public void PopulatePack(string stage,SharedPack shared) {
         var plan=new HashSet<string>(shared.mods);
@@ -65,10 +62,9 @@ partial class Pack {
 
 partial class Profiles {
     public void ImportPack(string name,SharedPack shared,Pack catalog) {
+        if(!LoaderReady) throw new IOException("Install BepInEx first.");
         CreateFrom(name,null,128,delegate(string stage) {
             catalog.PopulatePack(stage,shared);
-            // Install only the shared loader, leaving the active plugin tree alone.
-            new Pack().Install(Directory.GetParent(live).FullName,false,false);
         });
     }
 }

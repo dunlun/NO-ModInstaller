@@ -15,20 +15,20 @@ sealed class QuickGuide : Form {
         new[]{
             "Check the game folder",
             "Close Nuclear Option. If the detected path is wrong, use Browse to select the folder containing NuclearOption.exe.",
-            "Keep your current mods",
-            "Enter a new pack name. Choose Clone active to copy your setup or Start empty for a clean pack. The new pack becomes active immediately.",
-            "Install your mods",
-            "Use Manage modpacks to import a shared pack or the dunlun preset. Choose Add mods for GitHub or local files. Install selected downloads your choices.",
+            "Install BepInEx",
+            "Click Install BepInEx to set up the loader only. If BepInEx 5 is already installed, you can skip this step. No plugins are included.",
+            "Choose mods or preview a pack",
+            "Add mods opens the catalog, GitHub and local imports. Manage modpacks lets you preview the dunlun pack or a shared file before downloading.",
             "Switch packs and play",
             "With the game closed, choose a saved pack and click Switch modpack. Plugins and settings switch together. Click Play via Steam to launch."
         },
         new[]{
             "Проверьте папку игры",
             "Закройте Nuclear Option. Если путь неверный, нажмите «Обзор» и выберите папку с файлом NuclearOption.exe.",
-            "Сохраните свои моды",
-            "Введите название новой сборки. Нажмите «Копировать» для создания копии текущей сборки или «Создать пустую», чтобы начать с нуля. Новая сборка сразу станет активной.",
-            "Установите моды",
-            "В «Управлении сборками» импортируйте сборку или выберите сборку dunlun. «Добавить моды» открывает импорт с GitHub или из файлов DLL и ZIP.",
+            "Установите BepInEx",
+            "Нажмите «Установить BepInEx». Установится только загрузчик, без модов. Если BepInEx 5 уже установлен, пропустите этот шаг.",
+            "Выберите моды или просмотрите сборку",
+            "«Добавить моды» открывает каталог, GitHub и локальные файлы. В разделе «Управление сборками» можно просмотреть сборку dunlun или файл сборки до загрузки.",
             "Переключайте сборки и запускайте игру",
             "Закройте игру, выберите сборку из списка и нажмите «Переключить сборку». Плагины и настройки меняются вместе. Для запуска нажмите «Играть через Steam»."
         }

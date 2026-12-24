@@ -32,6 +32,7 @@ partial class Pack {
         public string LocalizedDescription {get{return Lang.Russian?ru:description;}}
     }
     public readonly Dictionary<string,Mod> Catalog=new Dictionary<string,Mod>();
+    public bool CheckedOnline {get;private set;}
     public sealed class Row {
         public string Name,Installed,State;
         public Mod Entry;
@@ -71,6 +72,7 @@ partial class Pack {
         foreach(var pair in parsed) Catalog.Add(pair.Key,pair.Value);
     }
     public void CheckCatalog(bool online) {
+        CheckedOnline=online;
         using(var reader=new StreamReader(Resource("mods"))) ParseCatalog(reader.ReadToEnd());
         Warning="";
         if(!online) return;

@@ -151,7 +151,7 @@ partial class Profiles {
     }
 }
 
-// The same grid hosts downloaded, imported and discovered mods.
+// Only packages already available on this PC belong in the main grid.
 sealed class ModGrid : Panel {
     const int Row=32;
     bool arranging;
@@ -192,25 +192,30 @@ sealed class ModGrid : Panel {
             arranging=false;
         }
     }
-    public void Populate(Profiles profiles,Dictionary<string,Profiles.LocalMod> inventory,Dictionary<string,CheckBox> managed) {
+    protected override void OnPaint(PaintEventArgs e) {
+        base.OnPaint(e);
+        if(Count!=0) return;
+        TextRenderer.DrawText(e.Graphics,Lang.Text("No local mods yet. Use Add mods or preview a pack in Manage modpacks."),
+            Font,ClientRectangle,Theme.Muted,TextFormatFlags.HorizontalCenter|TextFormatFlags.VerticalCenter|TextFormatFlags.WordBreak);
+    }
+    public void Populate(Profiles profiles,Dictionary<string,Profiles.LocalMod> inventory,Pack pack) {
         int scroll=-AutoScrollPosition.Y;
         SuspendLayout();
         try {
             tips.RemoveAll();
             AutoScrollPosition=Point.Empty;
-            foreach(var item in managed.Values) Controls.Remove(item);
             while(Controls.Count>0) Controls[0].Dispose();
             Count=0;
-            var names=new SortedSet<string>(managed.Keys,StringComparer.OrdinalIgnoreCase);
-            names.UnionWith(inventory.Keys);
+            var names=new SortedSet<string>(inventory.Keys,StringComparer.OrdinalIgnoreCase);
             foreach(string name in names) {
                 Profiles.LocalMod mod;
                 inventory.TryGetValue(name,out mod);
-                CheckBox toggle;
-                if(!managed.TryGetValue(name,out toggle)) {
-                    toggle=new Toggle{Text=name,Checked=profiles.IsOn(mod),AutoCheck=false,AccessibleName=name};
-                    toggle.Click+=delegate {Switch(toggle,mod);};
-                } else toggle.AutoCheck=mod==null;
+                string text=name;
+                Pack.Row row;
+                if(pack!=null && pack.Rows.TryGetValue(name,out row) && row.Installed!=null)
+                    text+="  "+row.Installed+(pack.CheckedOnline && row.Update?"  ↑":"");
+                var toggle=new Toggle{Text=text,Checked=profiles.IsOn(mod),AutoCheck=false,AccessibleName=name};
+                toggle.Click+=delegate {Switch(toggle,mod);};
                 var disk=mod as Profiles.DiskMod;
                 tips.SetToolTip(toggle,disk==null?name:disk.Leaf+"  /  "+Lang.Profile(disk.PackName));
                 Controls.Add(toggle);
@@ -219,5 +224,6 @@ sealed class ModGrid : Panel {
             Reflow();
         } finally {ResumeLayout(true);}
         AutoScrollPosition=new Point(0,scroll);
+        Invalidate();
     }
 }

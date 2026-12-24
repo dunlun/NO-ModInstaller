@@ -43,6 +43,46 @@ class Tests : Pack {
         return new Release{assets=new[]{new Asset{name=name,digest="sha256:"+digest}}};
     }
     static void Assert(bool check) { if(!check) throw new Exception("Test failed"); }
+    static void Picture(Form view,string file) {
+        using(var image=new System.Drawing.Bitmap(view.Width,view.Height)) {
+            view.DrawToBitmap(image,new System.Drawing.Rectangle(0,0,view.Width,view.Height));
+            image.Save(Path.Combine(Path.GetTempPath(),"opencode",file));
+        }
+    }
+    static void CheckCleanInstall(string root,Profiles profiles,Pack pack) {
+        Assert(!profiles.LoaderReady);
+        profiles.Save(4095);
+        var preset=pack.ReadShared(null);
+        ExpectRefusal(()=>profiles.ImportPack("Flight",preset,pack));
+        using(var window=new Launcher(false){Opacity=0,ShowInTaskbar=false}) {
+            foreach(Control c in window.Controls) if(c is FolderPath) c.Text=root;
+            window.Show();Application.DoEvents();
+            while(!window.Enabled) {Application.DoEvents();System.Threading.Thread.Sleep(10);}
+            Assert(((ModGrid)window.Controls["localMods"]).Count==0 && window.Controls["loader"].Enabled && !window.Controls["addMods"].Enabled);
+            foreach(Control c in window.Controls) if(c is FolderPath) c.Text=@"D:\SteamLibrary\steamapps\common\Nuclear Option";
+            Picture(window,"clean-install.png");
+        }
+        using(var preview=new PackPreview(pack,preset,false){Opacity=0}) {
+            preview.Show();Application.DoEvents();
+            Assert(!preview.Controls["downloadPack"].Enabled);
+        }
+        Assert(profiles.Names().Count==1 && profiles.Inventory().Count==0 && !profiles.LoaderReady);
+        new Tests().Install(root,false,false);
+        Assert(profiles.LoaderReady && profiles.Inventory().Count==0);
+        foreach(bool ru in new[]{true,false}) {
+            Lang.Russian=ru;
+            using(var preview=new PackPreview(pack,preset,true){Opacity=0}) {
+                preview.Show();Application.DoEvents();
+                var table=(DataGridView)preview.Controls["previewMods"];
+                Assert(table.Rows.Count==9 && preview.Controls["downloadPack"].Enabled);
+                foreach(DataGridViewRow row in table.Rows) Assert((string)row.Cells[0].Value!=Graphics);
+                Picture(preview,ru?"pack-preview-ru.png":"pack-preview.png");
+                preview.Close();
+            }
+        }
+        Assert(profiles.Names().Count==1 && profiles.Inventory().Count==0);
+        Console.WriteLine("Clean install, loader-only path, preview before download and cancellation passed");
+    }
     static void CheckUpdates(string root) {
         var pack=new Tests();
         pack.CheckCatalog(Environment.GetEnvironmentVariable("NO_LIVE_CATALOG")=="1");
@@ -54,7 +94,13 @@ class Tests : Pack {
         Directory.CreateDirectory(Path.Combine(root,"NuclearOption_Data"));
         File.WriteAllText(Path.Combine(root,"NuclearOption.exe"),"stub");
         var profiles=new Profiles(root,delegate{});
+        CheckCleanInstall(root,profiles,pack);
         pack.Scan(profiles,profiles.Inventory());
+        using(var browse=new UpdateWindow(pack,"Flight group",true){Opacity=0}) {
+            browse.Show();Application.DoEvents();
+            Assert(((DataGridView)browse.Controls["updates"]).Rows.Count==10);
+            Picture(browse,"catalog.png");
+        }
         Assert(pack.Plan(new[]{Ext}).SetEquals(new[]{Cno,Ext}));
         Assert(pack.Plan(new[]{Weapons}).SetEquals(new[]{Weapons,Printer}));
         var plan=pack.Plan(new[]{Hotas,Input,Gpd,Ext});
@@ -84,6 +130,7 @@ class Tests : Pack {
             Lang.Russian=ru;
             using(var view=new UpdateWindow(pack,"Flight group"){Opacity=0}) {
                 view.Show();Application.DoEvents();
+                Assert(((DataGridView)view.Controls["updates"]).Rows.Count==5);
                 using(var image=new System.Drawing.Bitmap(view.Width,view.Height)) {
                     view.DrawToBitmap(image,new System.Drawing.Rectangle(0,0,view.Width,view.Height));
                     image.Save(Path.Combine(Path.GetTempPath(),"opencode",ru?"updates-ru.png":"updates.png"));
@@ -497,7 +544,7 @@ class Tests : Pack {
                 Assert(ui.Enabled && Lang.Russian && Lang.Profile(Profiles.Original)=="Исходная сборка");
                 Assert(ui.Controls.Find("activeProfile",false)[0].Text=="Copy");
                 bool localized=false;
-                foreach(Control c in ui.Controls) if(c.Text=="Установить выбранное") localized=true;
+                foreach(Control c in ui.Controls) if(c.Text=="BepInEx установлен") localized=true;
                 Assert(localized);
                 CheckWindow(ui,800,564,1,"no-small.png");
                 CheckWindow(ui,960,648,1,null);
@@ -508,7 +555,7 @@ class Tests : Pack {
                 }
                 language.SelectedIndex=0;
                 CheckGrid(ui,14);
-                Console.WriteLine("Unified grid with saved, imported and bundled plugins passed in ENG and RUS");
+                Console.WriteLine("Local grid with saved and imported plugins passed in ENG and RUS");
                 Assert(!Lang.Russian && ui.Enabled && new Profiles(root,delegate{}).Active=="Copy");
                 // Use a sample display path for the preview instead of a personal temp directory.
                 foreach(Control c in ui.Controls) if(c is FolderPath) c.Text=@"D:\SteamLibrary\steamapps\common\Nuclear Option";

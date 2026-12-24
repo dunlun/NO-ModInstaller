@@ -11,6 +11,15 @@ partial class Profiles {
     readonly Action checkClosed;
     public string Active {get;private set;}
     public string Plugins {get{return Path.Combine(live,"plugins");}}
+    public bool LoaderReady {
+        get {
+            string core=Path.Combine(live,"core","BepInEx.dll");
+            if(!File.Exists(core) || !File.Exists(Path.Combine(Directory.GetParent(live).FullName,"winhttp.dll"))) return false;
+            try {return System.Reflection.AssemblyName.GetAssemblyName(core).Version.Major==5;}
+            catch(BadImageFormatException) {return false;}
+            catch(IOException) {return false;}
+        }
+    }
     static string Validate(string name) {
         if(String.IsNullOrEmpty(name) || name.Length>48 || name.Trim()!=name ||
            !Regex.IsMatch(name,@"\A[\p{L}\p{N}_ -]+\z") ||

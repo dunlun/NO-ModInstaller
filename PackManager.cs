@@ -115,7 +115,7 @@ sealed class PackManager : Form {
             }
         } catch(Exception e) {MessageBox.Show(this,Lang.Error(e.Message),Text);}
     }
-    void Import(bool builtIn) {
+    async void Import(bool builtIn) {
         try {
             string path=null;
             if(!builtIn) using(var open=new OpenFileDialog{Filter="NO-ModInstaller (*.json)|*.json"}) {
@@ -123,13 +123,20 @@ sealed class PackManager : Form {
                 path=open.FileName;
             }
             var shared=catalog.ReadShared(path);
-            if(Confirm(Lang.Text("Download these GitHub releases into a new inactive pack? BepInEx 5 will be installed if missing.")+
-                "\n\n"+catalog.Preview(shared))) Edit("Import pack",shared);
+            busy=true;Enabled=false;UseWaitCursor=true;
+            note.Text=Lang.Text("Checking GitHub releases...");
+            try {await Task.Run(()=>catalog.CheckCatalog(true));}
+            finally {busy=false;Enabled=true;UseWaitCursor=false;Details();}
+            using(var preview=new PackPreview(catalog,shared,profiles.LoaderReady)) {
+                if(preview.ShowDialog(this)!=DialogResult.OK) return;
+                string name=preview.PackName;
+                Run(()=>profiles.ImportPack(name,shared,catalog),name);
+            }
         } catch(Exception e) {MessageBox.Show(this,Lang.Error(e.Message),Text);}
     }
-    void Edit(string command,SharedPack shared=null) {
+    void Edit(string command) {
         var item=Selected;
-        string initial=shared!=null?shared.name:command=="New pack"?"":item.Name;
+        string initial=command=="New pack"?"":item.Name;
         using(var dialog=new Form{Text=Lang.Text(command),Font=Font,ClientSize=new Size(424,164),
             FormBorderStyle=FormBorderStyle.FixedDialog,StartPosition=FormStartPosition.CenterParent,
             MaximizeBox=false,MinimizeBox=false,ShowInTaskbar=false}) {
@@ -147,7 +154,6 @@ sealed class PackManager : Form {
             string name=field.Text.Trim();
             Run(delegate {
                 switch(command) {
-                    case "Import pack": profiles.ImportPack(name,shared,catalog);break;
                     case "Restore": profiles.RestorePack(item.TrashId,name);break;
                     case "New pack": profiles.Create(name,false,128);break;
                     case "Duplicate": profiles.CreateFrom(name,item.Name,currentPrefs);break;

@@ -4,19 +4,27 @@
 
 For Steam's Nuclear Option on Windows x64 (.NET Framework 4.8 recommended). Download the EXE, close the game and confirm the game folder. The launcher downloads plugins directly from their authors' public GitHub releases. No GitHub account is required. This build is unsigned. Plugins run code on your computer, so only use trusted projects.
 
+### First launch
+
+Click **Install BepInEx** to install only the shared loader. Skip this step if BepInEx 5 is already installed. No mod is selected or downloaded on first launch. The main list shows only plugins already on your PC. You can preview a pack before installing the loader.
+
+![Fresh installation](clean-install.png)
+
 ### Choose a pack
 
-- **Your own:** Enter a pack name, choose **Start empty**, select the plugins you want and click **Install selected**. Use **Add mods** for other public GitHub repositories or local files.
-- **dunlun's preset:** Open **Manage modpacks → dunlun pack**, review the sources, name your pack and choose **Switch modpack** after import. It includes [NO-GPD](https://github.com/dunlun/NO-GPD), [CNO-Extensions](https://github.com/dunlun/CNO-Extensions), [NO-HOTAS](https://github.com/dunlun/NO-HOTAS), [Input Device Lock](https://github.com/dunlun/NOInputDeviceLock), [Loadout Camera](https://github.com/hangarworkshopmods-maker/Nuclear-Option-LoadoutCamera), [NOControllerVibration](https://github.com/pauel3312/NOControllerVibration) (DLL), CNO-EVIL, Aryx and Blueprinter. Frame Generation requires a separate choice in **Graphics setup** after switching.
-- **Share a pack:** Select a profile in **Manage modpacks → Export pack** and send the JSON file. Your friend chooses **Import pack**, reviews the list and saves it under a new name. The file contains catalog names only. It excludes settings, binaries, custom imports and local-only mods. The launcher lists omissions before export. Imports resolve current versions and dependencies, install BepInEx 5 if needed, and keep the current pack active until you switch.
+- **Your own:** Enter a pack name, choose **Start empty**, then open **Add mods → Browse catalog**. Click **Install** beside a plugin and review its dependencies. Use **Add mods** for other public GitHub repositories or local files.
+- **dunlun's preset:** Open **Manage modpacks → dunlun pack**, review the preview, name your pack and click **Download pack**. Choose **Switch modpack** after import. It includes [NO-GPD](https://github.com/dunlun/NO-GPD), [CNO-Extensions](https://github.com/dunlun/CNO-Extensions), [NO-HOTAS](https://github.com/dunlun/NO-HOTAS), [Input Device Lock](https://github.com/dunlun/NOInputDeviceLock), [Loadout Camera](https://github.com/hangarworkshopmods-maker/Nuclear-Option-LoadoutCamera), [NOControllerVibration](https://github.com/pauel3312/NOControllerVibration) (DLL), CNO-EVIL, Aryx and Blueprinter. Frame Generation requires a separate choice in **Add mods → Browse catalog → Frame Generation → Setup** after switching.
+- **Share a pack:** Select a profile in **Manage modpacks → Export pack** and send the JSON file. Your friend chooses **Import pack**, reviews the list and saves it under a new name. The file contains catalog names only. It excludes settings, binaries, custom imports and local-only mods. The launcher lists omissions before export. Imports resolve current versions and dependencies and keep the current pack active until you switch.
 
-**Скачать:** нужен только [NO-ModInstaller.exe](https://github.com/dunlun/NO-ModInstaller/releases/latest/download/NO-ModInstaller.exe). Закройте игру и проверьте папку. Нажмите **Управление сборками → Сборка dunlun**, подтвердите загрузку модов с GitHub и переключитесь на новую сборку. Графика настраивается отдельно. Для своей сборки выберите **Создать пустую**. Кнопки **Экспорт сборки** и **Импорт сборки** позволяют обмениваться списками модов из каталога в формате JSON.
+**Скачать:** нужен только [NO-ModInstaller.exe](https://github.com/dunlun/NO-ModInstaller/releases/latest/download/NO-ModInstaller.exe). Закройте игру и проверьте папку. **Установить BepInEx** устанавливает только загрузчик. Для модов выберите **Добавить моды → Каталог модов**. Нажмите **Управление сборками → Сборка dunlun**, просмотрите список и выберите **Скачать сборку**. После загрузки переключитесь на новую сборку. Графика настраивается отдельно.
 
-![Manage modpacks](modpacks.png)
+Select a row in the preview to see its GitHub repository and release file. Canceling leaves profiles untouched.
+
+![Preview before downloading](pack-preview.png)
 
 ## Updating mods / Обновление модов
 
-Download the new EXE once to upgrade older launchers. Open **Check updates** to compare the active pack with the [catalog](catalog.json). Select a row for its description and dependencies. **Install** adds a missing mod. **Update** updates one mod. **Update all** selects installed, outdated mods and any required dependencies. Review the list before confirming. The launcher backs up replaced files and leaves other profiles untouched.
+Download the new EXE once to upgrade older launchers. Open **Check updates** to compare installed plugins in the active pack with the [catalog](catalog.json). Select a row for its description and dependencies. **Update** updates one mod. **Update all** selects installed, outdated mods and any required dependencies. Review the list before confirming. The launcher backs up replaced files and leaves other profiles untouched.
 
 Disabled, imported, unknown-version and newer local builds stay untouched. Enable a disabled mod before updating it. Use **Graphics setup** separately for Frame Generation. Local-only plugins require an author-provided download. A warning indicates when bundled or cached catalog versions are shown instead of live results.
 
@@ -32,12 +40,12 @@ Disabled, imported, unknown-version and newer local builds stay untouched. Enabl
 
 1. Close Nuclear Option, open the launcher and check the detected Steam folder.
 2. To preserve your existing setup, enter a new name and choose **Clone active** or **Start empty** before installing anything. Your existing pack is called **My original setup**.
-3. Select CNO-EVIL to enable NO-GPD and CNO-Extensions. CNO-EVIL is pinned to 1.1.9. NO-HOTAS and Input Device Lock also work independently. Click **Install selected** to apply. BepInEx 5.4.23.6 x64 downloads from BepInEx/BepInEx on first install if needed. Existing BepInEx 5 is retained. Downloads are checked against SHA-256 and cached under `%LOCALAPPDATA%\NO-ModInstaller\cache`.
+3. Use **Install BepInEx** for BepInEx 5.4.23.6 x64. Existing BepInEx 5 is retained. Use **Add mods** for plugins. NO-GPD and CNO-Extensions require CNO-EVIL 1.1.9. NO-HOTAS and Input Device Lock also work independently. Downloads are checked against SHA-256 and cached under `%LOCALAPPDATA%\NO-ModInstaller\cache`.
 4. Test in single player first. CNO-EVIL changes gameplay. Check multiplayer rules and agree on versions. Play via Steam launches Steam's installed copy.
 
 ## Local modpacks
 
-Close the game before switching. **Start empty** creates and activates a blank pack. **Clone active** copies the current plugins, patchers and configuration into a separate pack. If BepInEx is missing, click **Install selected** even with all mods unchecked to install the loader alone.
+Close the game before switching. **Start empty** creates and activates a blank pack. **Clone active** copies the current plugins, patchers and configuration into a separate pack.
 
 ### Manage modpacks / Управление сборками
 
@@ -52,7 +60,7 @@ Open **Manage modpacks** in the right sidebar. The manager shows the enabled mod
 
 ### Mod selection
 
-One alphabetical list combines built-in downloads, imported files and plugins found in the active and saved packs. The count includes available mods. A standalone DLL or a top-level plugin directory is one package, so bundled runtime libraries stay with their mod. Hover over a discovered mod to see its filename and source pack. **Check updates** also rescans these directories.
+One alphabetical list combines imported files and plugins found in the active and saved packs. A standalone DLL or a top-level plugin directory is one package, so bundled runtime libraries stay with their mod. Hover over a discovered mod to see its filename and source pack. **Check updates** also rescans these directories.
 
 In **Add mods**, paste a public GitHub repository URL, click **Find release**, choose a plugin-only DLL or ZIP and click **Add mod**. This uses the latest stable release and requires a GitHub SHA-256 digest (128 MiB maximum). For projects already in the catalog use the main switches. GitHub limits anonymous requests; on errors, retry later or use **Local DLL / ZIP** or drag and drop.
 
@@ -60,7 +68,7 @@ Custom imports start disabled. Close the game before switching local mods. Enabl
 
 Each file becomes one entry named after the file. Import plugin-only ZIPs (up to 2,048 entries and 512 MiB extracted). For archives containing `BepInEx/plugins/`, only that subtree is imported. Other plugin archives retain their directory layout. Use the author's installer for mods requiring patchers, native game files or setup scripts. Check dependencies yourself. Import another version under a distinct filename and disable the previous version first.
 
-Choose a saved pack from the dropdown and click **Switch modpack**. No reinstall is required. Any edits made directly in the active folders travel with the pack. Local switches act immediately. For downloads, click **Install selected** to apply the selection. **My original setup** is editable, so keep it untouched if you want to return to the exact original files.
+Choose a saved pack from the dropdown and click **Switch modpack**. No reinstall is required. Any edits made directly in the active folders travel with the pack. Local switches act immediately. **My original setup** is editable, so keep it untouched if you want to return to the exact original files.
 
 The active pack uses `BepInEx/plugins`, `config`, `patchers`, `cache` and `Blueprinter_Cache`. Switching moves these directories into and out of `NO-ModInstaller-profiles` beside the game EXE. Keep that folder intact. Back up both it and BepInEx before uninstalling the game. If interrupted, reopen the launcher with the game closed to recover. BepInEx core, native graphics files, game settings and files outside those five folders are shared. An empty profile still loads any installed BepInEx core.
 
@@ -68,7 +76,7 @@ The active pack uses `BepInEx/plugins`, `config`, `patchers`, `cache` and `Bluep
 
 - [Aryx Weapons Pack](https://github.com/Aryx3D/AryxWeaponryPack) selects [Blueprinter](https://github.com/nikkorap/NOBlueprinter-Releases) automatically. Selecting Aryx switches the selected NO-GPD build to the Aryx + CNO-EVIL profile. Keep Aryx checked if you use it; otherwise NO-GPD installs the CNO-EVIL profile. Previous versioned DLLs directly under `BepInEx/plugins` are backed up and removed during upgrade.
 - [Frame Generation](https://github.com/Talon-One-Fighter-Squadron/nuclear-option-frame-generation) is optional. Choosing FSR or DLSS + FSR downloads about 100 MB. After confirmation the launcher runs the author's `Setup.cmd` separately, outside the launcher backup and rollback system. DLSS setup also downloads NVIDIA components. In Steam select DirectX 12 for DLSS or Vulkan for FSR. For first Vulkan use reach the main menu, exit and restart.
-- The launcher saves selections per profile on install and switch. It checks selected releases on startup and reuses release information during the session. **Check updates** requests fresh data. Graphics setup runs again each time you install with graphics selected. To skip it choose Skip graphics setup.
+- Startup reads local files. Browsing the catalog, previewing a pack or checking updates fetches current release metadata. Plugin downloads require confirmation.
 
 Check for duplicate DLLs in other plugin folders before installing. The launcher only manages specific paths. Changed originals are saved under `NO-ModInstaller-backups` in the game directory; to restore, close the game, remove replacement DLLs, copy the corresponding files back to their relative paths and remove the final `.bak` extension. New files have no previous copy. There is no automated uninstall.
 
@@ -81,7 +89,7 @@ Check for duplicate DLLs in other plugin folders before installing. The launcher
 For a launcher release, build on Windows with .NET Framework. No sibling projects or mod archives are required. Tests use temporary game folders and download any missing release assets.
 
 ```powershell
-.\build.ps1 -Repository dunlun/NO-ModInstaller -Version 1.3.0 -Test
+.\build.ps1 -Repository dunlun/NO-ModInstaller -Version 1.4.0 -Test
 ```
 
 Attach only `dist/NO-ModInstaller.exe` to a stable release marked latest. The EXE itself is updated manually.

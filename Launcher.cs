@@ -229,22 +229,14 @@ partial class Launcher : Form {
     ComboBox packs=new DarkList();
     TextBox newName=new TextBox{MaxLength=48};
     Label active=new Label{AutoEllipsis=true};
-    CheckBox evil=new Toggle();
     bool loading;
     FolderPath folder=new FolderPath();
-    CheckBox gpd=new Toggle(), displays=new Toggle();
-    CheckBox hotas=new Toggle(), inputLock=new Toggle();
-    CheckBox camera=new Toggle(),vibration=new Toggle();
-    CheckBox aryx=new Toggle(),blue=new Toggle();
     readonly ModGrid localMods=new ModGrid();
     readonly Label modTitle=new Label{BackColor=Theme.Card,ForeColor=Theme.White,Font=new Font("Segoe UI Semibold",14)};
-    readonly Dictionary<string,CheckBox> managed=new Dictionary<string,CheckBox>(StringComparer.OrdinalIgnoreCase);
     Dictionary<string,Profiles.LocalMod> inventory=new Dictionary<string,Profiles.LocalMod>();
-    ComboBox graphics=new DarkList();
     const string Settings=@"HKEY_CURRENT_USER\Software\dunlun\NO-ModInstaller";
     MessageLabel status=new MessageLabel(), versions=new MessageLabel();
     ComboBox language=new DarkList{Name="language",AccessibleName="Language / Язык"};
-    static readonly string[] modes={"Skip graphics setup","FSR only","DLSS + FSR (downloads NVIDIA files)"};
     readonly bool saveLanguage;
     Button install=new Button();
     Pack pack;
@@ -264,7 +256,7 @@ partial class Launcher : Form {
         return "";
     }
     void Add(Control c,string text) {
-        if(text!="" && !(c is TextBox) && c!=folder && c!=aryx && c!=blue) c.Tag=text;
+        if(text!="" && !(c is TextBox) && c!=folder) c.Tag=text;
         c.Text=text; Controls.Add(c);
     }
     void Translate() {
@@ -274,10 +266,7 @@ partial class Launcher : Form {
             Lang.Russian=language.SelectedIndex==1;
             foreach(Control c in Controls) if(c.Tag is string) c.Text=Lang.Text((string)c.Tag);
             UpdateScreenButton();
-            int mode=graphics.SelectedIndex, index=packs.SelectedIndex;
-            graphics.Items.Clear();
-            foreach(var item in modes) graphics.Items.Add(Lang.Text(item));
-            graphics.SelectedIndex=mode;
+            int index=packs.SelectedIndex;
             if(profiles!=null) {
                 var names=new object[packs.Items.Count];
                 packs.Items.CopyTo(names,0);
@@ -300,10 +289,14 @@ partial class Launcher : Form {
     static void ClosedGame() {
         if(Process.GetProcessesByName("NuclearOption").Length!=0) throw new IOException("Close Nuclear Option before changing modpacks.");
     }
+    bool ActiveMod(string name) {
+        Profiles.LocalMod mod;
+        return inventory.TryGetValue(name,out mod) && profiles.IsOn(mod);
+    }
     int Choices() {
-        return (gpd.Checked?1:0)|(displays.Checked?2:0)|(aryx.Checked?8:0)|
-            (blue.Checked?16:0)|(graphics.SelectedIndex<<5)|(evil.Checked?0:128)|
-            (hotas.Checked?256:0)|(inputLock.Checked?512:0)|(camera.Checked?1024:0)|(vibration.Checked?2048:0);
+        return (ActiveMod(Pack.Gpd)?1:0)|(ActiveMod(Pack.Ext)?2:0)|(ActiveMod(Pack.Weapons)?8:0)|
+            (ActiveMod(Pack.Printer)?16:0)|(ActiveMod(Pack.Cno)?0:128)|(ActiveMod(Pack.Hotas)?256:0)|
+            (ActiveMod(Pack.Input)?512:0)|(ActiveMod(Pack.Camera)?1024:0)|(ActiveMod(Pack.Vibration)?2048:0);
     }
     void LoadProfiles() {
         loading=true;
@@ -315,76 +308,53 @@ partial class Launcher : Form {
             packs.Items.AddRange(profiles.DisplayNames().ToArray());
             packs.SelectedItem=profiles.Active;
             active.Text=Lang.Profile(profiles.Active);
-            int prefs=profiles.Selection(128);
-            camera.Checked=(prefs&1024)!=0; vibration.Checked=(prefs&2048)!=0;
-            evil.Checked=(prefs&128)==0;
-            hotas.Checked=(prefs&256)!=0; inputLock.Checked=(prefs&512)!=0;
-            gpd.Checked=(prefs&1)!=0; displays.Checked=(prefs&2)!=0;
-            aryx.Checked=(prefs&8)!=0;
-            blue.Checked=aryx.Checked || (prefs&16)!=0; blue.Enabled=!aryx.Checked;
-            graphics.SelectedIndex=Math.Min(2,(prefs>>5)&3);
-            RefreshLocalMods(true);
+            RefreshLocalMods();
         } finally { loading=false; }
     }
-    void RefreshLocalMods(bool reset=false) {
+    void RefreshLocalMods() {
         inventory=profiles.Inventory();
-        bool previous=loading;
-        loading=true;
-        try {
-            foreach(var pair in managed) {
-                Profiles.LocalMod mod;
-                if(inventory.TryGetValue(pair.Key,out mod) && (reset || profiles.IsOn(mod)))
-                    pair.Value.Checked=profiles.IsOn(mod);
-            }
-            if(aryx.Checked) blue.Checked=true;
-            blue.Enabled=!aryx.Checked;
-            RenderMods();
-            Dependencies();
-        } finally {loading=previous;}
+        RenderMods();
     }
     void RenderMods() {
         if(pack!=null && profiles!=null) {
             pack.Scan(profiles,inventory);
-            foreach(var pair in managed) {
-                var row=pack.Rows[pair.Key];
-                pair.Value.Text=pair.Key+"  "+(row.Installed??(row.State=="Not installed"?row.Entry.version:""))+(row.Update?"  ↑":"");
-            }
             int count=pack.Pending;
-            versions.Set(()=>Lang.Text("Updates available: {0}",count));
+            if(pack.CheckedOnline) versions.Set(()=>Lang.Text("Updates available: {0}",count));
+            else versions.Set("Local files");
         }
-        localMods.Populate(profiles,inventory,managed);
+        bool ready=profiles!=null && profiles.LoaderReady;
+        install.Text=Lang.Text(ready?"BepInEx installed":"Install BepInEx");
+        install.Enabled=profiles!=null && !ready;
+        loaderLabel.Text=Lang.Text(ready?"BepInEx 5   /   Installed":"BepInEx 5   /   Required");
+        addMods.Enabled=ready;
+        updatesButton.Enabled=ready && inventory.Count>0;
+        localMods.Populate(profiles,inventory,pack);
         modTitle.Text=Lang.Text("Mod selection")+"  ·  "+localMods.Count;
     }
     async void ToggleLocal(CheckBox toggle,Profiles.LocalMod mod) {
         if(busy || profiles==null) return;
         bool on=!profiles.IsOn(mod);
-        if(!on && toggle==evil && (gpd.Checked || displays.Checked)) {
+        string key=toggle.AccessibleName;
+        if(!on && key==Pack.Cno && (ActiveMod(Pack.Gpd) || ActiveMod(Pack.Ext))) {
             status.Set("Disable NO-GPD and CNO-Extensions first."); return;
         }
-        bool builtin=managed.ContainsValue(toggle);
+        if(!on && key==Pack.Printer && ActiveMod(Pack.Weapons)) {
+            status.Set("Disable Aryx Weapons Pack first.");return;
+        }
         busy=true; Enabled=false;
         try {
             Profiles.LocalMod dependency=null;
-            if(toggle==aryx) inventory.TryGetValue("Blueprinter",out dependency);
+            string required=key==Pack.Weapons?Pack.Printer:key==Pack.Gpd || key==Pack.Ext?Pack.Cno:null;
+            if(on && required!=null && !inventory.TryGetValue(required,out dependency))
+                throw new IOException(Lang.Text("Enable a compatible version of {0} first.",required));
             await Task.Run(()=>{
                 if(on) profiles.EnableWithDependency(mod,dependency);
                 else profiles.SetMod(mod,false);
             });
-            loading=true;
-            toggle.Checked=on;
-            RefreshLocalMods(true);
+            RefreshLocalMods();
             status.Set(()=>Lang.Text(on?"Enabled: {0}":"Disabled: {0}",mod.Name));
         } catch(Exception e) {status.Error(e.Message);return;}
         finally {loading=false; busy=false; Enabled=true;}
-        if(builtin) await Run(false);
-    }
-    void Dependencies() {
-        if(!evil.Checked) {
-            if(gpd.AutoCheck) gpd.Checked=false;
-            if(displays.AutoCheck) displays.Checked=false;
-        }
-        gpd.Enabled=evil.Checked || gpd.Checked;
-        displays.Enabled=evil.Checked || displays.Checked;
     }
     async Task Activate(bool create,bool clone) {
         try {
@@ -525,21 +495,12 @@ partial class Launcher : Form {
         Add(modTitle,"");
         versions.ForeColor=Theme.Muted; versions.BackColor=Theme.Card; versions.Font=new Font("Segoe UI",9);
         Add(versions,"");
-        updatesButton=ActionButton("Check updates",async delegate {
-            if(profiles==null) return;
-            try {
-                pack=null; await Run(false);
-                if(pack==null) return;
-                using(var dialog=new UpdateWindow(pack,profiles.Active)) {
-                    if(dialog.ShowDialog(this)==DialogResult.OK) await Run(true,dialog.Selection);
-                }
-            }
-            catch(Exception e) {status.Error(e.Message);}
-        },"refresh");
-        addMods=ActionButton("Add mods",delegate {
+        updatesButton=ActionButton("Check updates",async delegate {await BrowseMods(false);},"refresh");
+        addMods=ActionButton("Add mods",async delegate {
             if(profiles==null) {status.Error("Select the game folder first.");return;}
             using(var dialog=new GitHubImport(profiles)) {
                 var result=dialog.ShowDialog(this);
+                if(result==DialogResult.Yes) await BrowseMods(true);
                 if(result==DialogResult.Retry) LocalFiles(true);
                 if(result==DialogResult.OK) {
                     try {RefreshLocalMods();status.Set(()=>Lang.Text("Imported: {0}. Turn on a mod to enable it for this pack.",1));}
@@ -548,45 +509,19 @@ partial class Launcher : Form {
             }
         },"add");
         addMods.Fill=Theme.Mint;
-        managed.Add("CNO-EVIL",evil); managed.Add("Aryx Weapons Pack",aryx);
-        managed.Add("NO-GPD",gpd); managed.Add("Blueprinter",blue); managed.Add("CNO-Extensions",displays);
-        managed.Add(Pack.Hotas,hotas); managed.Add(Pack.Input,inputLock);
-        managed.Add(Pack.Camera,camera); managed.Add(Pack.Vibration,vibration);
-        foreach(var pair in managed) {
-            string key=pair.Key;
-            var toggle=pair.Value;
-            toggle.Text=key; toggle.AccessibleName=key;
-            toggle.Click+=delegate {
-                Profiles.LocalMod mod;
-                if(!toggle.AutoCheck && inventory.TryGetValue(key,out mod)) ToggleLocal(toggle,mod);
-            };
-        }
-        evil.Text="CNO-EVIL   /   1.1.9";
+        addMods.Name="addMods";
         localMods.Switch+=ToggleLocal;
         Add(localMods,"");
-        Add(graphicsLabel=Caption(10.5f,Theme.White,true),"Graphics setup");
-        Add(graphics,"");
-        Add(installNote=Caption(9.5f,Theme.Muted),"Local mods switch immediately. Use Install selected for downloads.");
+        Add(loaderLabel=Caption(10.5f,Theme.White,true),"");
+        Add(installNote=Caption(9.5f,Theme.Muted),"BepInEx is shared by all packs. Download mods separately with Add mods.");
         status.TextAlign=ContentAlignment.MiddleLeft; status.ForeColor=Theme.Muted;status.Font=new Font("Segoe UI",9.5f);
         Add(status,"");
-        install=ActionButton("Install selected",async delegate { await Run(true); },"install",false);
+        install=ActionButton("Install BepInEx",async delegate { await Run(true); },"install",false);
+        install.Name="loader";
         ((ModernButton)install).Fill=Theme.Mint;
         playButton=ActionButton("Play via Steam",delegate {
             try { Process.Start("steam://run/2168680"); } catch(Exception e) { status.Error(e.Message); }
         },"play",false);
-        evil.CheckedChanged+=async delegate {
-            if(loading) return;
-            loading=true; Dependencies(); loading=false;
-            await Run(false);
-        };
-        aryx.CheckedChanged+=async delegate {
-            if(loading) return;
-            blue.Enabled=!aryx.Checked;
-            if(aryx.Checked && !blue.Checked) blue.Checked=true;
-            else await Run(false);
-        };
-        blue.CheckedChanged+=async delegate { await Run(false); };
-        graphics.SelectedIndexChanged+=async delegate { await Run(false); };
         install.Enabled=false;
         layoutReady=true;
         ArrangeWindow();
@@ -597,9 +532,19 @@ partial class Launcher : Form {
         };
         FormClosing+=delegate(object sender,FormClosingEventArgs e){e.Cancel=busy;};
     }
-    async Task Run(bool apply,List<string> requested=null) {
+    async Task BrowseMods(bool browse) {
+        if(profiles==null || !profiles.LoaderReady || busy) return;
+        try {
+            pack=null;
+            await Run(false,null,0,true);
+            if(pack==null) return;
+            using(var dialog=new UpdateWindow(pack,profiles.Active,browse)) {
+                if(dialog.ShowDialog(this)==DialogResult.OK) await Run(true,dialog.Selection,dialog.GraphicsMode);
+            }
+        } catch(Exception e) {status.Error(e.Message);}
+    }
+    async Task Run(bool apply,List<string> requested=null,int mode=0,bool online=false) {
         if(busy || loading || profiles==null) return;
-        int mode=requested==null?graphics.SelectedIndex:0;
         string path=folder.Text.Trim();
         busy=true;
         try {
@@ -607,22 +552,31 @@ partial class Launcher : Form {
                 Enabled=false;
                 versions.Set("Checking GitHub releases...");
                 var next=new Pack();
-                await Task.Run(()=>next.CheckCatalog(saveLanguage));
+                await Task.Run(()=>next.CheckCatalog(online));
                 pack=next;
                 Enabled=true;
             }
             RefreshLocalMods();
             if(apply) {
-                var selected=requested??new List<string>();
-                if(requested==null) foreach(var pair in managed) if(pair.Value.Checked) selected.Add(pair.Key);
-                var plan=pack.Plan(selected,requested==null);
+                if(requested==null) {
+                    if(profiles.LoaderReady || MessageBox.Show(this,Lang.Text("Install BepInEx 5.4.23.6 x64 only? No mods will be downloaded."),Text,
+                        MessageBoxButtons.OKCancel,MessageBoxIcon.Question)!=DialogResult.OK) return;
+                    Enabled=false;
+                    status.Set("Checking files and installing...");
+                    await Task.Run(()=>new Pack().Install(path,false,false));
+                    RefreshLocalMods();
+                    status.Set("BepInEx installed. Use Add mods or Manage modpacks.");
+                    return;
+                }
+                if(!profiles.LoaderReady) throw new IOException("Install BepInEx first.");
+                var plan=pack.Plan(requested);
                 if(mode>0) plan.Add(Pack.Graphics);
                 bool weapons=plan.Contains(Pack.Weapons) || pack.Rows[Pack.Weapons].Installed!=null;
-                if(requested!=null && plan.Count==0) return;
-                if(MessageBox.Show(this,Lang.Text("Update {0} with BepInEx 5 if missing and selected mods? Previous matching DLLs will be backed up and replaced.",Lang.Profile(profiles.Active))+
+                if(plan.Count==0) return;
+                if(MessageBox.Show(this,Lang.Text("Install these mods in {0}? Replaced files will be backed up.",Lang.Profile(profiles.Active))+
                     "\n\n"+String.Join(", ",plan)+
                     (profiles.Active==Profiles.Original?"\n\n"+Lang.Text("This changes your original setup. Cancel and choose Clone active to keep it intact."):"")+
-                    (mode>0?"\n\n"+Lang.Text("Then run Talon-One-Fighter-Squadron's Setup.cmd for {0}? Graphics setup manages its own files separately.",graphics.Text):""),
+                    (mode>0?"\n\n"+Lang.Text("Then run Talon-One-Fighter-Squadron's Setup.cmd for {0}? Graphics setup manages its own files separately.",Lang.Text(mode==1?"FSR only":"DLSS + FSR (downloads NVIDIA files)")):""),
                     Text,MessageBoxButtons.OKCancel,MessageBoxIcon.Question,MessageBoxDefaultButton.Button2)!=DialogResult.OK) return;
                 ClosedGame();
                 Enabled=false;
@@ -647,10 +601,10 @@ partial class Launcher : Form {
                 RefreshLocalMods();
             } else {
                 if(pack.Warning!="") status.Error(pack.Warning);
-                else status.Set("Use Check updates to compare installed and available versions.");
+                else status.Set(profiles.LoaderReady?"Use Add mods or Manage modpacks.":"Install BepInEx first.");
             }
         } catch(Exception e) {status.Error(e.Message); if(!apply) versions.Set("Download unavailable");}
-        finally { busy=false; Enabled=true; install.Enabled=pack!=null; }
+        finally { busy=false; Enabled=true; install.Enabled=profiles!=null && !profiles.LoaderReady; }
     }
     [STAThread] static void Main() {
         Application.EnableVisualStyles();
