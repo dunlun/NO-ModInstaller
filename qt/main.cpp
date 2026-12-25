@@ -419,6 +419,14 @@ int main(int argc,char **argv) {
         });
         QTimer::singleShot(2450,[window,&bridge]{
             window->grabWindow().save(QDir::tempPath()+"/opencode/no-qt-ru.png");
+            QQmlExpression settingsCheck(qmlContext(window),window,
+                "settings.open(); languageChoice.currentIndex===1 && settings.visible && settings.languages.length===2");
+            if(!settingsCheck.evaluate().toBool()){
+                logLine("Settings check failed: "+settingsCheck.error().toString());QCoreApplication::exit(16);return;
+            }
+            window->grabWindow().save(QDir::tempPath()+"/opencode/no-qt-settings.png");
+            QQmlExpression closeSettings(qmlContext(window),window,"settings.close()");
+            closeSettings.evaluate();
             window->setProperty("ru",false);
             window->setProperty("page","home");
             window->setProperty("previewTransfer",true);

@@ -167,7 +167,7 @@ ApplicationWindow {
     }
     onClosing: close=>{close.accepted=!backend.busy}
     Shortcut {sequence:"F11";onActivated:full()}
-    Shortcut {sequence:"Escape";enabled:visibility===Window.FullScreen;onActivated:full()}
+    Shortcut {sequence:"Escape";enabled:visibility===Window.FullScreen && !settings.visible;onActivated:full()}
     Component.onCompleted: {
         if(!testing) {
             backend.checkInBackground()
@@ -183,6 +183,11 @@ ApplicationWindow {
         function onAvailable(tag) {upgradeTag=tag}
         function onFinished(op,error) {
             toggling=false
+            if(op==="scan" && settings.scanning) {
+                settings.scanning=false
+                settings.problem=error
+                if(error) return
+            }
             if(op==="code" && error) {receive.problem=error;receive.open();return}
             if(error) {failed=true;note=error;return}
             if(op==="share") {shareBox.exact=!!db.sharing.exact;shareBox.open();return}
@@ -285,11 +290,7 @@ ApplicationWindow {
                 Nav {text:t("Diagnostics","Диагностика");symbol:"\ue9d9";selected:page==="diagnostics";enabled:!!db.valid;onClicked:send("diagnostics")}
                 Item {Layout.fillHeight:true}
                 Nav {text:t("Quick guide","Инструкция");symbol:"\ue897";onClicked:guide.open()}
-                RowLayout {
-                    Layout.fillWidth:true;Layout.topMargin:8
-                    Btn {text:"ENG";primary:!ru;Layout.fillWidth:true;onClicked:{ru=false;backend.language(false,false)}}
-                    Btn {text:"РУС";primary:ru;Layout.fillWidth:true;onClicked:{ru=true;backend.language(true,false)}}
-                }
+                Nav {text:t("Settings","Настройки");symbol:"\ue713";onClicked:settings.open()}
                 Rectangle {Layout.topMargin:9;Layout.bottomMargin:4;Layout.fillWidth:true;implicitHeight:1;color:edge}
                 Caption {text:"DNL   /   v0.9.4 Beta";Layout.alignment:Qt.AlignHCenter;Layout.bottomMargin:3}
                 Btn {text:upgradeTag?t("Update to ","Обновить до ")+upgradeTag:t("Update launcher","Обновить лаунчер")
@@ -305,13 +306,6 @@ ApplicationWindow {
                 id:pageIn
                 NumberAnimation {target:workspace;property:"opacity";from:0.45;to:1;duration:175}
                 NumberAnimation {target:slide;property:"x";from:14;to:0;duration:210;easing.type:Easing.OutCubic}
-            }
-            RowLayout {
-                spacing:12
-                Txt {text:"\ue8b7";font.family:"Segoe MDL2 Assets";color:mint;font.pixelSize:17}
-                Txt {Layout.fillWidth:true;text:testing?"D:/SteamLibrary/steamapps/common/Nuclear Option":backend.path||t("Select Nuclear Option folder","Выберите папку Nuclear Option");color:muted;elide:Text.ElideMiddle}
-                Btn {text:t("Browse","Обзор");onClicked:folder.open()}
-                Btn {text:"↻";enabled:!!backend.path;onClicked:send("scan")}
             }
             RowLayout {
                 Btn {visible:["preview","trash","assets"].includes(page);text:"←";onClicked:go(page==="preview"||page==="trash"?"packs":"add")}
@@ -458,7 +452,7 @@ ApplicationWindow {
                     }
                 }
                 Txt {anchors.centerIn:parent;visible:grid.count===0;color:muted;width:parent.width;horizontalAlignment:Text.AlignHCenter;wrapMode:Text.Wrap
-                    text:!db.valid?t("Choose the folder containing NuclearOption.exe","Выберите папку с NuclearOption.exe"):!db.ready?t("Install BepInEx first. No mods are included.","Установите BepInEx. Моды загружаются отдельно."):query?t("No matches","Ничего не найдено"):t("Use Add mods or preview a pack in Modpacks.","Добавьте моды или выберите готовую сборку.")}
+                    text:!db.valid?t("Choose the folder containing NuclearOption.exe in Settings","Выберите папку с NuclearOption.exe в настройках"):!db.ready?t("Install BepInEx first. No mods are included.","Установите BepInEx. Моды загружаются отдельно."):query?t("No matches","Ничего не найдено"):t("Use Add mods or preview a pack in Modpacks.","Добавьте моды или выберите готовую сборку.")}
             }
             ColumnLayout {
                 visible:page==="add";spacing:12;Layout.fillWidth:true
@@ -760,7 +754,7 @@ ApplicationWindow {
     }
     DropArea {
         anchors.fill:parent
-        enabled:!!db.ready && !backend.busy && !prompt.visible && !guide.visible && !detailsPanel.visible && !picker.visible && !receive.visible && !shareBox.visible
+        enabled:!!db.ready && !backend.busy && !prompt.visible && !guide.visible && !settings.visible && !detailsPanel.visible && !picker.visible && !receive.visible && !shareBox.visible
         onEntered:drag=>{drag.accepted=!!localDrop(drag.urls)}
         onDropped:drop=>{
             const file=localDrop(drop.urls)
@@ -955,10 +949,93 @@ ApplicationWindow {
             }
         }
     }
-    FolderDialog {id:folder;onAccepted:send("folder",backend.local(selectedFolder))}
+    FolderDialog {
+        id:folder
+        onAccepted:{settings.problem="";settings.scanning=true;send("folder",backend.local(selectedFolder))}
+    }
     FileDialog {id:jsonIn;nameFilters:["Modpack (*.json)"];onAccepted:send("preview",backend.local(selectedFile))}
     FileDialog {id:jsonOut;fileMode:FileDialog.SaveFile;defaultSuffix:"json";nameFilters:["Modpack (*.json)"];onAccepted:send("export",exporting,backend.local(selectedFile))}
     FileDialog {id:localFile;nameFilters:["Plugins (*.dll *.zip)"];onAccepted:send("local",backend.local(selectedFile))}
+    Popup {
+        id:settings;anchors.centerIn:parent;modal:true;width:Math.min(560,win.width-70);padding:24
+        closePolicy:Popup.NoAutoClose;focus:true
+        property string problem:""
+        property bool scanning:false
+        readonly property var languages:[{code:"ENG",name:"English"},{code:"RUS",name:"Русский"}]
+        onOpened:problem=""
+        background:Card {}
+        contentItem:ColumnLayout {
+            spacing:14
+            Keys.onEscapePressed:event=>{if(!backend.busy) settings.close();event.accepted=true}
+            Txt {text:t("Settings","Настройки");font.bold:true;font.pixelSize:22;Layout.fillWidth:true}
+            Txt {text:t("Game folder","Папка игры");font.bold:true;Layout.fillWidth:true}
+            Txt {
+                Layout.fillWidth:true;Layout.minimumWidth:0;color:muted;elide:Text.ElideMiddle
+                text:backend.path||t("Select Nuclear Option folder","Выберите папку Nuclear Option")
+            }
+            RowLayout {
+                Layout.fillWidth:true
+                Btn {text:t("Browse","Обзор");enabled:!backend.busy;onClicked:folder.open()}
+                Btn {
+                    text:t("Scan again","Сканировать снова");enabled:!!backend.path && !backend.busy
+                    onClicked:{settings.problem="";settings.scanning=true;send("scan")}
+                }
+            }
+            Txt {
+                visible:!!settings.problem;Layout.fillWidth:true;color:"#ffaaa2"
+                wrapMode:Text.Wrap;elide:Text.ElideNone;text:message(settings.problem)
+            }
+            Txt {text:t("Language","Язык");font.bold:true;Layout.fillWidth:true;Layout.topMargin:4}
+            ComboBox {
+                id:languageChoice;Layout.fillWidth:true;implicitHeight:37
+                model:settings.languages;textRole:"name"
+                currentIndex:settings.languages.findIndex(language=>language.code===(ru?"RUS":"ENG"))
+                Accessible.name:t("Language","Язык")
+                onActivated:index=>{
+                    ru=settings.languages[index].code==="RUS"
+                    backend.language(ru,false)
+                }
+                Connections {
+                    target:win
+                    function onRuChanged() {
+                        languageChoice.currentIndex=settings.languages.findIndex(language=>language.code===(ru?"RUS":"ENG"))
+                    }
+                }
+                contentItem:Txt {
+                    text:languageChoice.displayText;leftPadding:12;rightPadding:32
+                    verticalAlignment:Text.AlignVCenter
+                }
+                indicator:Txt {
+                    x:languageChoice.width-width-12;y:(languageChoice.height-height)/2
+                    text:"▾";color:muted
+                }
+                background:Rectangle {
+                    radius:8;color:"#0f161f";border.color:languageChoice.activeFocus?mint:edge
+                }
+                delegate:ItemDelegate {
+                    required property var modelData
+                    required property int index
+                    width:languageChoice.width
+                    contentItem:Txt {text:modelData.name;leftPadding:12}
+                    background:Rectangle {color:languageChoice.highlightedIndex===index?"#2c3b4b":"#161e29"}
+                }
+                popup:Popup {
+                    y:languageChoice.height+4;width:languageChoice.width;padding:1
+                    implicitHeight:contentItem.implicitHeight+2
+                    contentItem:ListView {
+                        implicitHeight:contentHeight;model:languageChoice.popup.visible?languageChoice.delegateModel:null
+                        currentIndex:languageChoice.highlightedIndex;clip:true
+                    }
+                    background:Rectangle {color:panel;border.color:edge;radius:8}
+                }
+            }
+            RowLayout {
+                Layout.fillWidth:true
+                Item {Layout.fillWidth:true}
+                Btn {text:t("Close","Закрыть");enabled:!backend.busy;onClicked:settings.close()}
+            }
+        }
+    }
     Popup {
         id:prompt;anchors.centerIn:parent;modal:true;width:475;padding:24
         property string heading;property string body;property string op;property string arg;property bool edit
@@ -991,8 +1068,8 @@ ApplicationWindow {
                 Btn {text:"РУС";primary:ru;onClicked:ru=true}
             }
             Txt {Layout.fillWidth:true;wrapMode:Text.Wrap;lineHeight:1.25
-                text:t("1. Close Nuclear Option and select its game folder.\n\n2. Install BepInEx if needed. No mods are included.\n\n3. Use Add mods for the catalog, GitHub or local files. Enable imported mods in My mods.\n\n4. Open Modpacks to clone your current setup or preview the dunlun pack. Switch to a new pack before playing.",
-                       "1. Закройте Nuclear Option и выберите папку игры.\n\n2. Если нужно, установите BepInEx без модов.\n\n3. В разделе «Добавить моды» выберите каталог, GitHub или файл. Включите мод в разделе «Мои моды».\n\n4. В разделе «Сборки» создайте копию или просмотрите сборку dunlun. Переключитесь на новую сборку перед игрой.")}
+                text:t("1. Close Nuclear Option and select its game folder in Settings.\n\n2. Install BepInEx if needed. No mods are included.\n\n3. Use Add mods for the catalog, GitHub or local files. Enable imported mods in My mods.\n\n4. Open Modpacks to clone your current setup or preview the dunlun pack. Switch to a new pack before playing.",
+                       "1. Закройте Nuclear Option и выберите папку игры в настройках.\n\n2. Если нужно, установите BepInEx без модов.\n\n3. В разделе «Добавить моды» выберите каталог, GitHub или файл. Включите мод в разделе «Мои моды».\n\n4. В разделе «Сборки» создайте копию или просмотрите сборку dunlun. Переключитесь на новую сборку перед игрой.")}
             Btn {text:t("Got it","Понятно");primary:true;Layout.alignment:Qt.AlignRight;onClicked:{backend.language(ru,true);guide.close()}}
         }
     }

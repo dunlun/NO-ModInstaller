@@ -6,7 +6,7 @@ Windows x64. The Qt Quick interface uses a native C++17 backend. [Download DNL B
 
 ## Getting started
 
-1. Close the game and any older launcher, then run the beta installer. Check the detected folder. On a clean install, **Install BepInEx** installs only BepInEx 5.4.23.6 x64.
+1. Close the game and any older launcher, then run the beta installer. Check the detected game folder under **Settings**, where you can also change the language. On a clean install, **Install BepInEx** installs only BepInEx 5.4.23.6 x64.
 2. The two launchers share live files, profiles, disabled mods, imported files and the download cache. Back up `BepInEx` and `NO-ModInstaller-profiles` before testing. **Modpacks → Clone** creates an inactive copy; switch to that copy before trying changes.
 3. Use **Add mods** for the catalog, GitHub releases or local DLL/ZIP files. Imported files are initially disabled. Select **Mod updates** to check the active pack. **Update launcher** checks for newer 0.x betas.
 4. **Modpacks → dunlun pack** previews the nine plugins and links to their repositories. Frame Generation has a separate setup under **Add mods → Browse catalog**. The author's setup script can change files outside your pack.

@@ -14,7 +14,7 @@ The preview shows all four flight paths back to back. In DNL, the Ifrit pauses f
 
 ## Get started
 
-1. Close Nuclear Option and run **DNL-Setup.exe**. Choose an empty folder for DNL on first install. Open **DNL** from the Start menu and check the separate game folder. Updates reuse your existing installation.
+1. Close Nuclear Option and run **DNL-Setup.exe**. Choose an empty folder for DNL on first install. Open **DNL** from the Start menu and check the separate game folder under **Settings**. Updates reuse your existing installation.
 2. Select **Install BepInEx** if needed. This installs only the loader. Existing plugins appear in **My mods**.
 3. Open **Browse mods** for the catalog. For other mods, use **Add mods** to enter a public GitHub repository or drop one local DLL or ZIP into DNL. Confirm the import, then enable it in **My mods**.
 
@@ -91,7 +91,7 @@ The Qt and Windows Forms editions share the same profiles. Back up `BepInEx` and
 
 ## Русский
 
-**[Скачать DNL 0.9.4 Beta для Windows x64](https://github.com/dunlun/NO-ModInstaller/releases/download/v0.9.4/DNL-Setup.exe)**. Для перехода с 2.x закройте лаунчер и запустите установщик вручную. При первой установке выберите отдельную папку для DNL. В лаунчере проверьте путь к папке Nuclear Option. Кнопка **Установить BepInEx** устанавливает только загрузчик.
+**[Скачать DNL 0.9.4 Beta для Windows x64](https://github.com/dunlun/NO-ModInstaller/releases/download/v0.9.4/DNL-Setup.exe)**. Для перехода с 2.x закройте лаунчер и запустите установщик вручную. При первой установке выберите отдельную папку для DNL. Проверьте путь к папке Nuclear Option в разделе **Настройки**. Кнопка **Установить BepInEx** устанавливает только загрузчик.
 
 **Сборки → Поделиться → Копировать код**: выберите исходные версии или версии каталога. Получателю нужно открыть **Сборки → Импорт**, вставить код и нажать **Просмотр**. После скачивания новая сборка останется неактивной до переключения. Для обмена со старыми версиями доступен экспорт JSON.
 
