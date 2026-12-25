@@ -2,7 +2,7 @@
 
 Manage BepInEx mods for Nuclear Option on Windows x64. Switch between modpacks, import your own plugins, and check for updates directly from the authors’ GitHub releases.
 
-**[Download DNL 0.9.0 Beta for Windows x64](https://github.com/dunlun/NO-ModInstaller/releases/download/v0.9.0/DNL-Setup.exe)** · [Beta notes](https://github.com/dunlun/NO-ModInstaller/releases/tag/v0.9.0) · [Русский](#русский)
+**[Download DNL 0.9.1 Beta for Windows x64](https://github.com/dunlun/NO-ModInstaller/releases/download/v0.9.1/DNL-Setup.exe)** · [Beta notes](https://github.com/dunlun/NO-ModInstaller/releases/tag/v0.9.1) · [Русский](#русский)
 
 **Coming from 2.x?** Close DNL and run the beta installer linked above once. Version numbering has restarted at 0.9.0. Your settings and modpacks carry over. GitHub’s “Latest” link excludes pre-releases.
 
@@ -16,13 +16,23 @@ The preview shows all four flight paths back to back. In DNL, the Ifrit pauses f
 
 1. Close Nuclear Option and run **DNL-Setup.exe**. Choose an empty folder for DNL on first install. Open **DNL** from the Start menu and check the separate game folder. Updates reuse your existing installation.
 2. Select **Install BepInEx** if needed. This installs only the loader. Existing plugins appear in **My mods**.
-3. Open **Add mods** to browse the catalog, enter a public GitHub repository, or import a local DLL or ZIP. Enable imported files in **My mods**.
+3. Open **Browse mods** for the catalog. For other mods, use **Add mods** to enter a public GitHub repository or drop one local DLL or ZIP into DNL. Confirm the import, then enable it in **My mods**.
 
 The Windows build is unsigned. Plugins run code on your PC, so only install files from authors you trust.
+
+## Browse mods
+
+Search by name, GitHub owner, description or dependency. Filter by availability, installed copies or updates. **Details** shows the file, requirements, connected packs and release notes when GitHub provides them. **Install** and **Update** work directly from the browser. Check the target pack before confirming.
+
+![Search and filter the mod browser](qt/browser.png)
+
+**Mod authors:** [Submit a repository for review](https://github.com/dunlun/NO-ModInstaller/issues/new?template=mod-submission.yml). Include the release file, requirements, installation paths and licensing information. Submissions are public GitHub issues. Maintainers review new sources and include accepted mods in a future launcher build.
 
 ## Organize your mods
 
 Choose **Tiles** or **List** beside the search field. DNL remembers your choice. Each entry shows the detected version beside the name and lists the packs containing a copy. The original profile appears as **default**.
+
+Click **A → Z** to cycle through alphabetical, reverse alphabetical, enabled-first and version sorting. The **ⓘ** button opens details without toggling the plugin.
 
 Use the switch to disable a mod temporarily. To delete it, click the trash icon and check the pack named in the confirmation. **Yes permanently deletes that copy.** DNL uses the active pack when possible, otherwise the first pack listed. Copies in other packs stay intact.
 
@@ -52,7 +62,9 @@ The Qt and Windows Forms editions share the same profiles. Back up `BepInEx` and
 
 ## Русский
 
-**[Скачать DNL 0.9.0 Beta для Windows x64](https://github.com/dunlun/NO-ModInstaller/releases/download/v0.9.0/DNL-Setup.exe)**. Для перехода с 2.x закройте лаунчер и запустите установщик вручную. При первой установке выберите отдельную папку для DNL. В лаунчере проверьте путь к папке Nuclear Option. Кнопка **Установить BepInEx** устанавливает только загрузчик. Для модов выберите **Добавить моды**, а для просмотра готовой сборки — **Сборки → Сборка dunlun**.
+**[Скачать DNL 0.9.1 Beta для Windows x64](https://github.com/dunlun/NO-ModInstaller/releases/download/v0.9.1/DNL-Setup.exe)**. Для перехода с 2.x закройте лаунчер и запустите установщик вручную. При первой установке выберите отдельную папку для DNL. В лаунчере проверьте путь к папке Nuclear Option. Кнопка **Установить BepInEx** устанавливает только загрузчик.
+
+В разделе **Каталог модов** ищите моды по названию, автору и зависимостям. Нажмите **Подробнее**, чтобы проверить версию, требования и список изменений. Для импорта перетащите один DLL или ZIP в окно DNL. Кнопка **Предложить мод** открывает публичную форму на GitHub.
 
 Рядом с поиском выберите **Плитка** или **Список**. Для временного отключения мода используйте переключатель. Чтобы удалить мод, нажмите на корзину и проверьте название сборки. **Да** удалит эту копию навсегда. Чтобы обновить DNL, нажмите **Обновить лаунчер** слева внизу.
 

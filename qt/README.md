@@ -1,6 +1,6 @@
-# DNL 0.9.0 Beta • DunluN's Mod Launcher
+# DNL 0.9.1 Beta • DunluN's Mod Launcher
 
-Windows x64. The Qt Quick interface uses a native C++17 backend. [Download DNL Beta](https://github.com/dunlun/NO-ModInstaller/releases/download/v0.9.0/DNL-Setup.exe). Choose a writable installation folder or accept `%LOCALAPPDATA%\Programs\DNL`. Upgrades reuse the installed location. Start **DNL** from the Start menu or run `DNL.exe` from its installed directory. Keep the Qt DLLs and `qml` directory together. Run `Uninstall.exe` there to remove the launcher.
+Windows x64. The Qt Quick interface uses a native C++17 backend. [Download DNL Beta](https://github.com/dunlun/NO-ModInstaller/releases/download/v0.9.1/DNL-Setup.exe). Choose a writable installation folder or accept `%LOCALAPPDATA%\Programs\DNL`. Upgrades reuse the installed location. Start **DNL** from the Start menu or run `DNL.exe` from its installed directory. Keep the Qt DLLs and `qml` directory together. Run `Uninstall.exe` there to remove the launcher.
 
 ![Qt library](library.png)
 
@@ -29,4 +29,4 @@ The script downloads and checks miniz 3.1.2 and uses Qt SVG to render `ifrit-log
 
 Publish `dist\DNL-Setup.exe` as a GitHub pre-release tagged `v0.x.y`. Keep launcher versions below 1.0 until the maintainer explicitly approves graduation from beta. Earlier updaters only query stable releases.
 
-Tests create a temporary game folder and use checksum-verified cached release assets, downloading any missing ones. Set `$env:NO_QT_LIVE='1'` for live GitHub checks or `$env:NO_QT_TRANSFER_TEST='1'` to test progress with a fresh v2.0.0 installer download in an isolated cache. UI snapshots and the log go to `%TEMP%\opencode`. These tests do not start the game or execute graphics setup.
+Tests create a temporary game folder and use checksum-verified cached release assets, downloading any missing ones. Set `$env:NO_QT_LIVE='1'` for live GitHub checks or `$env:NO_QT_TRANSFER_TEST='1'` to test progress with a fresh v0.9.0 installer download in an isolated cache. UI snapshots and the log go to `%TEMP%\opencode`. These tests do not start the game or execute graphics setup.

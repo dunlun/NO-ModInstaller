@@ -1,0 +1,42 @@
+name: Submit a Nuclear Option mod
+description: Request a review for inclusion in the DNL mod browser.
+title: "[Mod] "
+body:
+  - type: markdown
+    attributes:
+      value: This is a public request. DNL maintainers review submissions before adding them to a launcher build. Do not include tokens or local paths.
+  - type: input
+    id: repository
+    attributes:
+      label: Public GitHub repository
+      placeholder: https://github.com/owner/repository
+    validations:
+      required: true
+  - type: input
+    id: release
+    attributes:
+      label: Release URL and exact DLL or ZIP filename
+      description: Link to a published GitHub release with a SHA-256 digest.
+    validations:
+      required: true
+  - type: textarea
+    id: description
+    attributes:
+      label: Mod name, author and description
+      description: Explain what players can do with the mod. Russian translations are welcome.
+    validations:
+      required: true
+  - type: textarea
+    id: compatibility
+    attributes:
+      label: Requirements and installation
+      description: List tested game and BepInEx versions, dependencies, conflicts, and file paths inside the archive.
+    validations:
+      required: true
+  - type: input
+    id: license
+    attributes:
+      label: License or permission to list
+      description: Link to the license or describe your role as the mod author.
+    validations:
+      required: true

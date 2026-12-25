@@ -18,7 +18,7 @@ static bool newer(QString a,QString b) {
 static QByteArray get(QString url,int limit,std::function<void(qint64,qint64)> report={}) {
     QNetworkAccessManager net;
     QNetworkRequest req{QUrl(url)};
-    req.setRawHeader("User-Agent","DNL/0.9.0");
+    req.setRawHeader("User-Agent","DNL/0.9.1");
     req.setTransferTimeout(limit<=4194304?6000:20000);
     auto reply=net.get(req);
     if(report) QObject::connect(reply,&QNetworkReply::downloadProgress,reply,report);
@@ -82,19 +82,22 @@ Engine::Engine() {
         m["source"]=str(m,"url").section('/',0,4);
         catalog.insert(str(m,"name"),m);
     }
-    require(catalog.size()==10,"Invalid embedded catalog.");
+    require(!catalog.isEmpty() && catalog.contains(graphics) && catalog.contains(gpd),"Invalid embedded catalog.");
+    for(auto m:catalog) for(auto dep:strings(m["requires"]))
+        require(catalog.contains(dep) && catalog[dep]["requires"].toArray().isEmpty(),"Invalid catalog dependency.");
 }
 void Engine::refresh() {
     warning.clear();
     progress("check","GitHub",0,catalog.size(),1,1);
     try {
         auto feed=QJsonDocument::fromJson(get("https://raw.githubusercontent.com/dunlun/NO-ModInstaller/main/catalog.json",524288)).array();
-        require(feed.size()==catalog.size(),"Invalid feed.");
+        require(!feed.isEmpty(),"Invalid feed.");
         auto next=catalog;
         for(auto entry:feed) {
             auto remote=entry.toObject();
             auto name=str(remote,"name"),version=str(remote,"version");
-            require(catalog.contains(name) && matches(version,"\\d+(\\.\\d+){1,3}"),"Invalid feed item.");
+            if(!catalog.contains(name)) continue; // New sources require a reviewed launcher build.
+            require(matches(version,"\\d+(\\.\\d+){1,3}"),"Invalid feed item.");
             auto &local=next[name];
             if(!newer(version,str(local,"version"))) continue;
             for(QString key:QStringList{"url","aryxUrl"}) {
@@ -107,7 +110,7 @@ void Engine::refresh() {
                     matches(str(remote,digest),"[a-f0-9]{64}"),"Invalid feed URL.");
                 local[key]=url;local[digest]=remote[digest];
             }
-            local["version"]=version;
+            local["version"]=version;local.remove("notes");
         }
         catalog=next;
     } catch(const QString &) {warning="Using the embedded catalog.";}
@@ -131,6 +134,8 @@ void Engine::refresh() {
             for(auto a:files) if(str(a.toObject(),"name").startsWith("InputDeviceLock_"))
                 version=str(a.toObject(),"name").mid(16).chopped(4);
         require(matches(version,"\\d+(\\.\\d+){1,3}"),"Invalid version.");
+        if(str(m,"url").section('/',-2,-2)==str(r,"tag_name"))
+            m["notes"]=str(r,"body").trimmed().left(12000);
         if(!newer(version,str(m,"version"))) continue;
         Object next=m;
         for(QString key:QStringList{"url","aryxUrl"}) {
@@ -141,7 +146,9 @@ void Engine::refresh() {
             require(!found.isEmpty(),"Missing release asset.");
             next[key]=found["url"];next[key=="url"?"sha256":"aryxSha256"]=found["sha256"];
         }
-        next["version"]=version;m=next;
+        next["version"]=version;
+        next["notes"]=str(r,"body").trimmed().left(12000);
+        m=next;
     } catch(const QString &) {warning="Some GitHub checks failed. Using saved versions.";}
 }
 Array Engine::rows(Store &s) const {
@@ -149,6 +156,8 @@ Array Engine::rows(Store &s) const {
     auto items=s.inventory();
     for(Object m:catalog) {
         QString key=str(m,"name");
+        m["author"]=str(m,"source").section('/',3,3);
+        m["release"]=str(m,"source")+"/releases/tag/"+str(m,"url").section('/',-2,-2);
         auto mod=items.value(key.toCaseFolded());
         QString status="install",version;
         if(!mod.leaf.isEmpty()) {
@@ -166,7 +175,8 @@ Array Engine::rows(Store &s) const {
         m["installed"]=version;
         m["enabled"]=mod.on;
         m["included"]=preview.contains(key);
-        m["asset"]=str(m,key==gpd && preview.contains(aryx)?"aryxUrl":"url").section('/',-1);
+        m["asset"]=str(m,key==gpd && items.value(aryx.toCaseFolded()).on?"aryxUrl":"url").section('/',-1);
+        m["previewAsset"]=str(m,key==gpd && preview.contains(aryx)?"aryxUrl":"url").section('/',-1);
         result.append(m);
     }
     return result;
@@ -307,7 +317,7 @@ void Engine::checkLauncher() {
 Object Engine::betaUpdate(const Array &releases) {
     // GitHub's latest endpoint excludes betas and still points at the old 2.x series.
     Object result;
-    QString current="0.9.0";
+    QString current="0.9.1";
     for(auto entry:releases) {
         auto r=entry.toObject();
         auto tag=str(r,"tag_name");

@@ -45,8 +45,8 @@ static void tests(Engine &e,QString root) {
         Object asset{{"name","DNL-Setup.exe"},{"digest","sha256:"+QString(64,'a')},{"size",100}};
         return Object{{"tag_name",tag},{"draft",draft},{"prerelease",beta},{"assets",Array{asset}}};
     };
-    require(Engine::betaUpdate({release("v2.3.0",false),release("v2.3.1"),release("v0.9.0"),
-        release("v0.9.1",true,true),release("v0.8.9")}).isEmpty(),"Unexpected beta update");
+    require(Engine::betaUpdate({release("v2.3.0",false),release("v2.3.1"),release("v0.9.1"),
+        release("v0.9.2",true,true),release("v0.8.9")}).isEmpty(),"Unexpected beta update");
     require(Engine::betaUpdate({release("v0.10.0"),release("v0.9.9")})["tag"]=="v0.10.0","Beta ordering");
     logLine("Beta channel filtering and version ordering passed");
     e.path=root;
@@ -144,10 +144,10 @@ static void tests(Engine &e,QString root) {
         int samples=0;bool complete=false;
         fresh.progress=[&](QString phase,QString,qint64 bytes,qint64 total,int,int){
             if(phase=="download" && bytes>0 && bytes<total) ++samples;
-            if(phase=="verified" && bytes==18079331) complete=true;
+            if(phase=="verified" && bytes>0) complete=true;
         };
-        fresh.download("https://github.com/dunlun/NO-ModInstaller/releases/download/v2.0.0/NO-ModInstaller-Qt-Setup.exe",
-                       "eaa61dc0178d24a2ede7e3d88c3565fbfb42e20666a58c7c131eecb90c82d4d7");
+        fresh.download("https://github.com/dunlun/NO-ModInstaller/releases/download/v0.9.0/DNL-Setup.exe",
+                       "232341a78f21fede088d4c6fd10d1069f70f3d75b25bbf81b4778fa286aaa0ad");
         require(complete && samples>0,"Live download progress");
         logLine("Live installer download: "+QString::number(samples)+" intermediate progress updates, SHA-256 verified");
     }
@@ -156,6 +156,9 @@ static void tests(Engine &e,QString root) {
         live.run("github","croezus/CNO-EVIL");
         require(!live.assets.isEmpty(),"Live release");
         live.refresh();
+        int notes=0;
+        for(auto mod:live.catalog) if(!mod["notes"].toString().isEmpty()) ++notes;
+        logLine("Live release notes: "+QString::number(notes));
         auto url=live.catalog["CNO-EVIL"]["url"].toString();
         require(url.endsWith(".zip") && !url.contains("NOMM"),"Standard CNO ZIP");
         logLine("Live GitHub: "+url+" "+live.warning);
@@ -384,6 +387,29 @@ int main(int argc,char **argv) {
         });
         QTimer::singleShot(5500,[window]{
             window->grabWindow().save(QDir::tempPath()+"/opencode/dnl-wrap.png");
+            QQmlExpression check(qmlContext(window),window,
+                "browse(db.catalog,'dunlun',0,4).length>=4 && browse(db.catalog,'croezus',0,0)[0].name==='CNO-EVIL'"
+                " && browse(db.catalog,'',2,0).length>=9 && browse(db.catalog,'xyz-nothing',0,0).length===0"
+                " && sortedMods([{version:'1.2'},{version:'1.10'}],3)[0].version==='1.10'"
+                " && !!localDrop(['file:///C:/Test%20Folder/Mod.ZIP']) && !localDrop(['file:///C:/bad.exe'])"
+                " && !localDrop(['https://example.com/mod.dll']) && !localDrop(['file:///C:/a.dll','file:///C:/b.dll'])");
+            if(!check.evaluate().toBool()){logLine("Browser checks failed: "+check.error().toString());QCoreApplication::exit(15);return;}
+            window->setProperty("page","catalog");window->resize(1150,760);
+        });
+        QTimer::singleShot(6000,[window]{
+            window->grabWindow().save(QDir::tempPath()+"/opencode/dnl-browser.png");
+            QQmlExpression open(qmlContext(window),window,"inspectMod(db.catalog.find(m=>m.name==='NO-GPD'))");
+            open.evaluate();
+            if(open.hasError()){logLine(open.error().toString());QCoreApplication::exit(16);}
+        });
+        QTimer::singleShot(6460,[window]{
+            window->grabWindow().save(QDir::tempPath()+"/opencode/dnl-details.png");
+            QQmlExpression close(qmlContext(window),window,"detailsPanel.close();ru=true");
+            close.evaluate();window->resize(840,560);
+        });
+        QTimer::singleShot(6950,[window]{
+            window->grabWindow().save(QDir::tempPath()+"/opencode/dnl-browser-ru.png");
+            logLine("Browser search, installed filter, numeric sorting, details and drop validation passed");
             logLine("PASS");QCoreApplication::quit();
         });
     }

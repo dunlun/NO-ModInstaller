@@ -25,6 +25,41 @@ ApplicationWindow {
     property string note: ""
     property bool failed: false
     property string query: ""
+    property int libraryOrder:0
+    property int browserOrder:0
+    property int browserFilter:0
+    function sortedMods(items,order) {
+        return items.sort((a,b)=>{
+            if(order===2 && a.on!==b.on) return a.on?-1:1
+            if(order===3) {
+                const x=(a.version||"").split("."),y=(b.version||"").split(".")
+                for(let i=0;i<Math.max(x.length,y.length);i++){
+                    const d=(parseInt(y[i])||0)-(parseInt(x[i])||0)
+                    if(d) return d
+                }
+            }
+            if(order===4 && a.author!==b.author) return a.author.localeCompare(b.author)
+            return (order===1?-1:1)*a.name.localeCompare(b.name)
+        })
+    }
+    function browse(items,term,filter,order) {
+        const q=term.trim().toLowerCase()
+        return sortedMods(items.filter(m=>{
+            if(filter===1 && m.status!=="install") return false
+            if(filter===2 && !["ok","update","local"].includes(m.status)) return false
+            if(filter===3 && m.status!=="update") return false
+            return [m.name,m.author,m.description,m.ru,m.source,m.requires.join(" ")].join(" ").toLowerCase().includes(q)
+        }),order)
+    }
+    function inspectMod(m) {
+        detailsPanel.mod=m
+        detailsPanel.open()
+    }
+    function localDrop(urls) {
+        if(!urls || urls.length!==1) return ""
+        const path=backend.local(urls[0])
+        return /^[a-z]:[\\/].+\.(dll|zip)$/i.test(path)?path:""
+    }
     property int viewMode: backend.viewMode()
     property string packName: ""
     property string exporting: ""
@@ -140,7 +175,7 @@ ApplicationWindow {
             else if(op==="switch" || op==="asset" || op==="local" || op==="scan") go("home")
             else if(op==="check") {
                 upgradeTag=(db.update||{}).tag||""
-                if(upgradeTag) ask(t("Update launcher","Обновить лаунчер"),"DNL  0.9.0 Beta   →   "+upgradeTag,"upgrade")
+                if(upgradeTag) ask(t("Update launcher","Обновить лаунчер"),"DNL  0.9.1 Beta   →   "+upgradeTag,"upgrade")
                 else note=t("DNL is up to date.","Установлена последняя версия DNL.")
             } else if(op==="removeMod") {
                 note=t("Mod deleted.","Мод удалён.")
@@ -182,7 +217,7 @@ ApplicationWindow {
         id:n
         property string symbol
         property bool selected:false
-        Layout.fillWidth:true;implicitHeight:44
+        Layout.fillWidth:true;implicitHeight:win.height<630?36:44
         contentItem: RowLayout {
             spacing:compact?7:12
             Txt {text:n.symbol;color:n.selected?mint:muted;font.family:"Segoe MDL2 Assets";font.pixelSize:17;Layout.leftMargin:9}
@@ -213,7 +248,8 @@ ApplicationWindow {
                 }
                 Caption {text:t("WORKSPACE","БИБЛИОТЕКА");Layout.leftMargin:12;Layout.bottomMargin:6}
                 Nav {text:t("My mods","Мои моды");symbol:"\ue8a9";selected:page==="home";onClicked:go("home")}
-                Nav {text:t("Add mods","Добавить моды");symbol:"\ue710";selected:["add","catalog","assets"].includes(page);enabled:!!db.ready;onClicked:go("add")}
+                Nav {text:t("Browse mods","Каталог модов");symbol:"\ue721";selected:page==="catalog";enabled:!!db.ready;onClicked:send("catalog")}
+                Nav {text:t("Add mods","Добавить моды");symbol:"\ue710";selected:["add","assets"].includes(page);enabled:!!db.ready;onClicked:go("add")}
                 Nav {text:t("Modpacks","Сборки");symbol:"\ue8b7";selected:["packs","preview","trash"].includes(page);enabled:!!db.valid;onClicked:go("packs")}
                 Nav {text:t("Mod updates",compact?"Обновить моды":"Обновления модов");symbol:"\ue895";selected:page==="updates";enabled:!!db.ready;onClicked:send("updates")}
                 Item {Layout.fillHeight:true}
@@ -224,7 +260,7 @@ ApplicationWindow {
                     Btn {text:"РУС";primary:ru;Layout.fillWidth:true;onClicked:{ru=true;backend.language(true,false)}}
                 }
                 Rectangle {Layout.topMargin:9;Layout.bottomMargin:4;Layout.fillWidth:true;implicitHeight:1;color:edge}
-                Caption {text:"DNL   /   v0.9.0 Beta";Layout.alignment:Qt.AlignHCenter;Layout.bottomMargin:3}
+                Caption {text:"DNL   /   v0.9.1 Beta";Layout.alignment:Qt.AlignHCenter;Layout.bottomMargin:3}
                 Btn {text:upgradeTag?t("Update to ","Обновить до ")+upgradeTag:t("Update launcher","Обновить лаунчер")
                     primary:!!upgradeTag;Layout.fillWidth:true;onClicked:send("check")
                     ToolTip.visible:hovered;ToolTip.text:t("Check for DNL updates","Проверить обновления DNL")}
@@ -247,13 +283,16 @@ ApplicationWindow {
                 Btn {text:"↻";enabled:!!backend.path;onClicked:send("scan")}
             }
             RowLayout {
-                Btn {visible:["preview","trash","catalog","assets"].includes(page);text:"←";onClicked:go(page==="preview"||page==="trash"?"packs":"add")}
+                Btn {visible:["preview","trash","assets"].includes(page);text:"←";onClicked:go(page==="preview"||page==="trash"?"packs":"add")}
                 Txt {
                     Layout.fillWidth:true;font.pixelSize:compact?23:27;font.bold:true
                     text:({home:t("My mods","Мои моды"),packs:t("Manage modpacks","Управление сборками"),trash:t("Deleted packs","Удалённые сборки"),
                         preview:t("Pack preview","Просмотр сборки")+"  /  "+db.preview,add:t("Add mods","Добавить моды"),assets:db.repo,
-                        catalog:t("Browse catalog","Каталог модов"),updates:t("Updates","Обновления")})[page]||""
+                         catalog:t("Browse mods","Каталог модов"),updates:t("Updates","Обновления")})[page]||""
                 }
+                Btn {visible:page==="catalog";text:t("Submit a mod  ↗","Предложить мод  ↗");flatStyle:true
+                    onClicked:Qt.openUrlExternally("https://github.com/dunlun/NO-ModInstaller/issues/new?template=mod-submission.yml")}
+                Btn {visible:page==="catalog";text:t("Refresh","Обновить");onClicked:send("catalog")}
                 Btn {visible:page==="home" && !!db.ready;primary:true;text:t("+  Add mods","+  Добавить моды");onClicked:go("add")}
                 Btn {visible:page==="packs";text:t("Import JSON","Импорт JSON");onClicked:jsonIn.open()}
                 Btn {visible:page==="packs";text:t("dunlun pack","Сборка dunlun");primary:true;onClicked:send("preview")}
@@ -287,6 +326,8 @@ ApplicationWindow {
             RowLayout {
                 visible:page==="home";spacing:10
                 Caption {text:t("LOCAL PLUGINS","ЛОКАЛЬНЫЕ МОДЫ")+"   /   "+(db.mods||[]).length;Layout.fillWidth:true}
+                Btn {visible:(db.mods||[]).length>0;text:["A → Z","Z → A",t("Enabled first","Активные"),t("Version ↓","Версия ↓")][libraryOrder]
+                    onClicked:{libraryOrder=(libraryOrder+1)%4;grid.positionViewAtBeginning()}}
                 Rectangle {
                     visible:(db.mods||[]).length>0;color:panel;border.color:edge;radius:9
                     implicitWidth:viewButtons.implicitWidth+8;implicitHeight:37
@@ -319,7 +360,7 @@ ApplicationWindow {
                 ListView {
                     id:grid;anchors.fill:parent;clip:true;boundsBehavior:Flickable.StopAtBounds
                     readonly property int columns:viewMode===0?Math.max(1,Math.floor(width/345)):1
-                    readonly property var matches:(db.mods||[]).filter(m=>m.name.toLowerCase().includes(query))
+                    readonly property var matches:sortedMods((db.mods||[]).filter(m=>m.name.toLowerCase().includes(query)),libraryOrder)
                     // Count-based models retain their delegates when a switch changes.
                     model:Math.ceil(matches.length/columns)
                     spacing:8
@@ -355,6 +396,13 @@ ApplicationWindow {
                                     Item {Layout.fillWidth:true;Layout.preferredWidth:0}
                                 }
                                 Txt {text:linked(modelData);Layout.fillWidth:true;Layout.minimumWidth:0;color:muted;font.pixelSize:12}
+                            }
+                            Btn {
+                                implicitWidth:24;implicitHeight:30;flatStyle:true
+                                Accessible.name:t("Details","Подробнее")+" "+modelData.name
+                                ToolTip.visible:hovered;ToolTip.text:t("Details","Подробнее")
+                                contentItem:Txt {text:"\ue946";font.family:"Segoe MDL2 Assets";color:parent.hovered?mint:muted;horizontalAlignment:Text.AlignHCenter}
+                                onClicked:inspectMod((db.catalog||[]).find(m=>m.name===modelData.name)||modelData)
                             }
                             Rectangle {
                                 implicitWidth:38;implicitHeight:22;radius:11;color:modelData.on?mint:"#394859"
@@ -404,7 +452,7 @@ ApplicationWindow {
                         }
                     }
                 }
-                Txt {text:t("Plugins run code on your PC. Only import files you trust.","Моды выполняют код на компьютере. Используйте проверенные файлы.");color:muted}
+                Txt {Layout.fillWidth:true;wrapMode:Text.Wrap;text:t("Drop a DLL or ZIP anywhere in DNL. Only import plugins you trust.","Перетащите DLL или ZIP в окно DNL. Используйте проверенные файлы.");color:muted}
             }
             Item {visible:page==="add";Layout.fillHeight:true}
             RowLayout {
@@ -416,15 +464,40 @@ ApplicationWindow {
             }
             Txt {visible:page==="preview";Layout.fillWidth:true;color:muted;wrapMode:Text.Wrap
                 text:t("Downloads to a new inactive pack. Frame Generation requires separate setup.","Будет создана неактивная сборка. Frame Generation устанавливается отдельно.")}
+            RowLayout {
+                visible:page==="catalog";spacing:7
+                Field {id:findMod;Layout.fillWidth:true;Layout.minimumWidth:90;placeholderText:compact?t("Search mods","Поиск модов"):t("Search mods, authors, dependencies","Поиск по модам, авторам, зависимостям")}
+                Repeater {
+                    model:[t("All","Все"),t("Available","Доступны"),t("Installed","Установлены"),t("Updates","Обновления")]
+                    delegate:Btn {
+                        required property int index
+                        required property string modelData
+                        text:modelData;primary:browserFilter===index
+                        leftPadding:compact?6:10;rightPadding:leftPadding
+                        implicitWidth:Math.ceil(contentItem.implicitWidth)+leftPadding+rightPadding+2
+                        onClicked:browserFilter=index
+                    }
+                }
+            }
+            RowLayout {
+                visible:page==="catalog"
+                Caption {Layout.fillWidth:true;text:list.count+" / "+(db.catalog||[]).length+"     ·     "+label(db.active)}
+                Btn {flatStyle:true;implicitHeight:27
+                    text:t("Sort: ","Порядок: ")+({0:"A → Z",1:"Z → A",3:t("Version ↓","Версия ↓"),4:t("Author","Автор")})[browserOrder]
+                    onClicked:browserOrder=({0:1,1:3,3:4,4:0})[browserOrder]}
+            }
             ListView {
                 id:list;Layout.fillWidth:true;Layout.fillHeight:true;clip:true;spacing:8;boundsBehavior:Flickable.StopAtBounds
                 visible:page!=="home" && page!=="add"
                 property bool packs:page==="packs" || page==="trash"
                 model:page==="packs"?db.packs||[]:page==="trash"?db.trash||[]:page==="assets"?db.assets||[]:
-                    (db.catalog||[]).filter(m=>page==="preview"?m.included:page==="updates"?m.enabled:page==="catalog")
+                    page==="catalog"?browse(db.catalog||[],findMod.text,browserFilter,browserOrder):
+                    (db.catalog||[]).filter(m=>page==="preview"?m.included:page==="updates" && m.enabled)
                 onModelChanged:positionViewAtBeginning()
                 ScrollBar.vertical:ScrollBar {}
-                Txt {anchors.centerIn:parent;visible:!list.count;color:muted;text:t("Nothing to show","Список пуст")}
+                Btn {anchors.centerIn:parent;visible:!list.count && page==="catalog";text:t("No matches · Reset filters","Ничего не найдено · Сбросить")
+                    onClicked:{findMod.clear();browserFilter=0}}
+                Txt {anchors.centerIn:parent;visible:!list.count && page!=="catalog";color:muted;text:t("Nothing to show","Список пуст")}
                 delegate:Card {
                     id:row
                     required property var modelData
@@ -438,6 +511,7 @@ ApplicationWindow {
                             Layout.fillWidth:true
                             Txt {text:(row.active?"●   ":"")+(list.packs?label(row.m.name):row.m.name);elide:Text.ElideNone;wrapMode:Text.Wrap;Layout.minimumWidth:0;font.pixelSize:16;font.bold:true;Layout.fillWidth:true;color:row.active?mint:"#eaf2fa"}
                             Txt {visible:!!row.m.version;color:mint;text:(page!=="preview" && row.m.installed && row.m.status==="update"?row.m.installed+"  →  ":"")+(row.m.version||"")}
+                            Btn {visible:page==="catalog" || page==="updates";text:t("Details","Подробнее");implicitHeight:30;onClicked:inspectMod(row.m)}
                             Btn {visible:!!row.m.source;text:"GitHub  ↗";flatStyle:true;implicitHeight:28;onClicked:Qt.openUrlExternally(row.m.source)}
                             Btn {visible:page==="assets";text:t("Import","Импорт");onClicked:ask(text,row.m.url,"asset",index)}
                             Btn {visible:page==="trash";text:t("Restore","Вернуть");onClicked:ask(text,label(row.m.name),"restore",row.m.key,label(row.m.name),true)}
@@ -451,7 +525,8 @@ ApplicationWindow {
                         Txt {visible:page!=="assets";Layout.fillWidth:true;wrapMode:Text.Wrap;elide:Text.ElideNone;color:muted
                             text:list.packs?(row.m.mods||t("Empty pack","Пустая сборка")):((ru?row.m.ru:row.m.description)||"")+
                             (row.m.requires && row.m.requires.length?t("   •   Requires: ","   •   Требуется: ")+row.m.requires.join(", "):"")}
-                        Txt {visible:page==="preview";Layout.fillWidth:true;font.pixelSize:12;color:"#84b4c3";text:(row.m.source||"").replace("https://github.com/","")+"   /   "+(row.m.asset||"")}
+                        Txt {visible:page==="catalog";Layout.fillWidth:true;font.pixelSize:12;color:"#95dacf";text:"@"+(row.m.author||"")+"   ·   "+(row.m.asset||"")}
+                        Txt {visible:page==="preview";Layout.fillWidth:true;font.pixelSize:12;color:"#84b4c3";text:(row.m.source||"").replace("https://github.com/","")+"   /   "+(row.m.previewAsset||"")}
                         RowLayout {
                             visible:page==="packs";Layout.topMargin:5
                             Btn {text:"↑";enabled:index>0;onClicked:send("order",row.m.name,-1)}
@@ -547,6 +622,65 @@ ApplicationWindow {
                     Txt {color:"#92c4ff";text:overlay.completed+" / "+overlay.job.count}
                 }
                 Meter {visible:overlay.job.count>1;implicitHeight:6;tint:"#92c4ff";fraction:overlay.completed/overlay.job.count}
+            }
+        }
+    }
+    DropArea {
+        anchors.fill:parent
+        enabled:!!db.ready && !backend.busy && !prompt.visible && !guide.visible && !detailsPanel.visible
+        onEntered:drag=>{drag.accepted=!!localDrop(drag.urls)}
+        onDropped:drop=>{
+            const file=localDrop(drop.urls)
+            if(!file || !(drop.supportedActions & Qt.CopyAction)) {drop.accepted=false;return}
+            drop.accept(Qt.CopyAction)
+            ask(t("Import disabled mod?","Импортировать отключённый мод?"),
+                file.split(/[\\/]/).pop()+"\n\n"+t("Only import files you trust. Enable it later in My mods.","Используйте проверенные файлы. Включите мод в разделе «Мои моды»."),"local",file)
+        }
+        Rectangle {
+            anchors.fill:parent;anchors.margins:12;visible:parent.containsDrag
+            color:"#ee101a26";radius:14;border.color:mint;border.width:2
+            Txt {anchors.centerIn:parent;color:mint;font.pixelSize:22;text:t("Drop to import a disabled mod","Отпустите для импорта отключённого мода")}
+        }
+    }
+    Popup {
+        id:detailsPanel;anchors.centerIn:parent;modal:true;padding:22;width:Math.min(620,win.width-70)
+        height:Math.min(win.height-50,content.implicitHeight+footer.implicitHeight+70)
+        property var mod:({})
+        readonly property var localMod:(db.mods||[]).find(m=>m.name===mod.name)
+        onOpened:scroll.contentY=0
+        background:Card {}
+        enter:Transition {NumberAnimation {property:"opacity";from:0;to:1;duration:140}}
+        contentItem:ColumnLayout {
+            spacing:12
+            Flickable {
+                id:scroll;Layout.fillHeight:true;Layout.fillWidth:true;clip:true;contentHeight:content.implicitHeight
+                boundsBehavior:Flickable.StopAtBounds
+                ScrollBar.vertical:ScrollBar {}
+                ColumnLayout {
+                    id:content;width:scroll.width-14;spacing:12
+                    property var m:detailsPanel.mod
+                    component Paragraph: Txt {Layout.fillWidth:true;wrapMode:Text.Wrap;elide:Text.ElideNone}
+                    Paragraph {text:content.m.name||"";font.bold:true;font.pixelSize:22}
+                    Paragraph {color:mint;visible:!!content.m.source;text:"@"+(content.m.author||"")+"   /   "+(content.m.version||"")}
+                    Paragraph {text:(ru?content.m.ru:content.m.description)||t("Local plugin","Локальный мод")}
+                    Paragraph {color:muted;visible:!!detailsPanel.localMod
+                        text:t("Installed: ","Установлено: ")+(detailsPanel.localMod?.version||"—")+"   ·   "+(detailsPanel.localMod?linked(detailsPanel.localMod):"")}
+                    Paragraph {color:muted;visible:!!content.m.source
+                        text:t("Requires: ","Зависимости: ")+((content.m.requires||[]).join(", ")||t("None listed","Не указаны"))}
+                    Paragraph {text:content.m.asset||content.m.leaf||"";color:"#94bad0";font.pixelSize:13}
+                    Caption {visible:!!content.m.source;text:t("RELEASE NOTES","ИЗМЕНЕНИЯ")}
+                    Paragraph {visible:!!content.m.source;text:content.m.notes||t("No notes loaded. Open the GitHub release for more information.","Нет описания. Подробности доступны на странице релиза GitHub.")}
+                }
+            }
+            RowLayout {
+                id:footer;Layout.fillWidth:true
+                Btn {visible:!!content.m.source;text:"GitHub ↗";flatStyle:true;onClicked:Qt.openUrlExternally(content.m.source)}
+                Btn {visible:!!content.m.release;text:t("Release ↗","Релиз ↗");flatStyle:true;onClicked:Qt.openUrlExternally(content.m.release)}
+                Item {Layout.fillWidth:true}
+                Btn {text:t("Close","Закрыть");onClicked:detailsPanel.close()}
+                Btn {visible:["install","update"].includes(content.m.status);primary:true
+                    text:content.m.status==="install"?t("Install","Установить"):t("Update","Обновить")
+                    onClicked:{detailsPanel.close();install([content.m],content.m.name)}}
             }
         }
     }

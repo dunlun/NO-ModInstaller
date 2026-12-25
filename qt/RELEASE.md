@@ -1,9 +1,12 @@
-**[Download DNL 0.9.0 Beta for Windows x64](https://github.com/dunlun/NO-ModInstaller/releases/download/v0.9.0/DNL-Setup.exe)** · [Guide](https://github.com/dunlun/NO-ModInstaller#readme)
+**[Download DNL 0.9.1 Beta for Windows x64](https://github.com/dunlun/NO-ModInstaller/releases/download/v0.9.1/DNL-Setup.exe)** · [Guide](https://github.com/dunlun/NO-ModInstaller#readme)
 
-The new side-profile KR-67 Ifrit logo appears in the sidebar, Windows taskbar and installer.
+- **Browse mods** searches the curated catalog by name, GitHub owner, description and dependency. Filter by availability or update status and install directly into your active pack.
+- **Details** shows versions, connected packs, dependencies, release files and GitHub release notes when available.
+- Sort your library by name, enabled state or version. Drag one local DLL or ZIP into DNL to import it disabled after confirmation.
+- **[Submit a mod](https://github.com/dunlun/NO-ModInstaller/issues/new?template=mod-submission.yml)** opens a public GitHub form for maintainer review.
 
-**Switching from 2.x:** Close DNL and run `DNL-Setup.exe` once. The beta series starts at 0.9.0, so older launchers won't offer it automatically. The installer reuses your existing folder and preserves settings and modpacks. **Update launcher** checks for future 0.x betas. This Windows build is unsigned.
+![DNL mod browser](https://raw.githubusercontent.com/dunlun/NO-ModInstaller/v0.9.1/qt/browser.png)
 
-![DNL Beta](https://raw.githubusercontent.com/dunlun/NO-ModInstaller/v0.9.0/qt/library.png)
+In 0.9.0 Beta, press **Update launcher**. Earlier 2.x users should close DNL and run the installer once. The Windows build is unsigned.
 
-**Русский:** новый значок KR-67 Ifrit появился в лаунчере, на панели задач и в установщике. Для перехода с 2.x закройте DNL и запустите `DNL-Setup.exe` вручную. Настройки и сборки сохранятся. Следующие бета-версии можно будет установить через кнопку **Обновить лаунчер**.
+**Русский:** в каталоге появились поиск, фильтры, подробности модов и форма для авторов. В библиотеке можно сортировать моды и перетаскивать DLL и ZIP для импорта. Для обновления с 0.9.0 Beta нажмите **Обновить лаунчер**.
