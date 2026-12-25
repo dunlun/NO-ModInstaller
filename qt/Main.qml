@@ -167,6 +167,11 @@ ApplicationWindow {
             toggling=false
             if(error) {failed=true;note=error;return}
             if(op==="toggle") return
+            if(op==="diagnostics") {
+                if(page!=="diagnostics") diagnosticTab=0
+                go("diagnostics")
+                return
+            }
             if(op==="catalog" || op==="updates" || op==="preview") {
                 go(op);note=db.warning||"";failed=!!note
                 if(op==="preview") packName=db.preview
@@ -175,7 +180,7 @@ ApplicationWindow {
             else if(op==="switch" || op==="asset" || op==="local" || op==="scan") go("home")
             else if(op==="check") {
                 upgradeTag=(db.update||{}).tag||""
-                if(upgradeTag) ask(t("Update launcher","Обновить лаунчер"),"DNL  0.9.1 Beta   →   "+upgradeTag,"upgrade")
+                if(upgradeTag) ask(t("Update launcher","Обновить лаунчер"),"DNL  0.9.2 Beta   →   "+upgradeTag,"upgrade")
                 else note=t("DNL is up to date.","Установлена последняя версия DNL.")
             } else if(op==="removeMod") {
                 note=t("Mod deleted.","Мод удалён.")
@@ -217,7 +222,7 @@ ApplicationWindow {
         id:n
         property string symbol
         property bool selected:false
-        Layout.fillWidth:true;implicitHeight:win.height<630?36:44
+        Layout.fillWidth:true;implicitHeight:win.height<630?33:win.height<700?39:44
         contentItem: RowLayout {
             spacing:compact?7:12
             Txt {text:n.symbol;color:n.selected?mint:muted;font.family:"Segoe MDL2 Assets";font.pixelSize:17;Layout.leftMargin:9}
@@ -252,6 +257,7 @@ ApplicationWindow {
                 Nav {text:t("Add mods","Добавить моды");symbol:"\ue710";selected:["add","assets"].includes(page);enabled:!!db.ready;onClicked:go("add")}
                 Nav {text:t("Modpacks","Сборки");symbol:"\ue8b7";selected:["packs","preview","trash"].includes(page);enabled:!!db.valid;onClicked:go("packs")}
                 Nav {text:t("Mod updates",compact?"Обновить моды":"Обновления модов");symbol:"\ue895";selected:page==="updates";enabled:!!db.ready;onClicked:send("updates")}
+                Nav {text:t("Diagnostics","Диагностика");symbol:"\ue9d9";selected:page==="diagnostics";enabled:!!db.valid;onClicked:send("diagnostics")}
                 Item {Layout.fillHeight:true}
                 Nav {text:t("Quick guide","Инструкция");symbol:"\ue897";onClicked:guide.open()}
                 RowLayout {
@@ -260,7 +266,7 @@ ApplicationWindow {
                     Btn {text:"РУС";primary:ru;Layout.fillWidth:true;onClicked:{ru=true;backend.language(true,false)}}
                 }
                 Rectangle {Layout.topMargin:9;Layout.bottomMargin:4;Layout.fillWidth:true;implicitHeight:1;color:edge}
-                Caption {text:"DNL   /   v0.9.1 Beta";Layout.alignment:Qt.AlignHCenter;Layout.bottomMargin:3}
+                Caption {text:"DNL   /   v0.9.2 Beta";Layout.alignment:Qt.AlignHCenter;Layout.bottomMargin:3}
                 Btn {text:upgradeTag?t("Update to ","Обновить до ")+upgradeTag:t("Update launcher","Обновить лаунчер")
                     primary:!!upgradeTag;Layout.fillWidth:true;onClicked:send("check")
                     ToolTip.visible:hovered;ToolTip.text:t("Check for DNL updates","Проверить обновления DNL")}
@@ -288,8 +294,9 @@ ApplicationWindow {
                     Layout.fillWidth:true;font.pixelSize:compact?23:27;font.bold:true
                     text:({home:t("My mods","Мои моды"),packs:t("Manage modpacks","Управление сборками"),trash:t("Deleted packs","Удалённые сборки"),
                         preview:t("Pack preview","Просмотр сборки")+"  /  "+db.preview,add:t("Add mods","Добавить моды"),assets:db.repo,
-                         catalog:t("Browse mods","Каталог модов"),updates:t("Updates","Обновления")})[page]||""
+                         catalog:t("Browse mods","Каталог модов"),updates:t("Updates","Обновления"),diagnostics:t("Diagnostics","Диагностика")})[page]||""
                 }
+                Btn {visible:page==="diagnostics";primary:true;text:t("Scan again","Проверить снова");onClicked:send("diagnostics")}
                 Btn {visible:page==="catalog";text:t("Submit a mod  ↗","Предложить мод  ↗");flatStyle:true
                     onClicked:Qt.openUrlExternally("https://github.com/dunlun/NO-ModInstaller/issues/new?template=mod-submission.yml")}
                 Btn {visible:page==="catalog";text:t("Refresh","Обновить");onClicked:send("catalog")}
@@ -486,9 +493,105 @@ ApplicationWindow {
                     text:t("Sort: ","Порядок: ")+({0:"A → Z",1:"Z → A",3:t("Version ↓","Версия ↓"),4:t("Author","Автор")})[browserOrder]
                     onClicked:browserOrder=({0:1,1:3,3:4,4:0})[browserOrder]}
             }
+            ColumnLayout {
+                visible:page==="diagnostics";Layout.fillWidth:true;Layout.fillHeight:true;spacing:12
+                RowLayout {
+                    spacing:10
+                    Repeater {
+                        model:[t("Active pack","Активная сборка"),t("Log errors","Ошибки журнала"),t("Log warnings","Предупреждения")]
+                        delegate:Btn {
+                            id:tab
+                            required property int index
+                            required property string modelData
+                            property int total:[findings.length,logData.errors||0,logData.warnings||0][index]
+                            property bool selected:diagnosticTab===index
+                            Layout.fillWidth:true;Layout.preferredWidth:1;implicitHeight:60
+                            Accessible.name:modelData+" "+total
+                            onClicked:diagnosticTab=index
+                            background:Rectangle {
+                                radius:10;color:tab.selected?"#193530":tab.hovered?"#202c39":panel
+                                border.color:tab.selected?mint:edge
+                                Behavior on color {ColorAnimation {duration:120}}
+                            }
+                            contentItem:RowLayout {
+                                spacing:7
+                                Txt {text:tab.modelData;Layout.fillWidth:true;font.weight:Font.DemiBold;font.pixelSize:compact?13:15}
+                                Txt {text:tab.index && logData.status!=="ok"?"—":tab.total
+                                    color:tab.total?(tab.index===2?"#f9c780":"#ff9b90"):mint;font.bold:true;font.pixelSize:21}
+                            }
+                        }
+                    }
+                }
+                Txt {
+                    Layout.fillWidth:true;color:mint;font.weight:Font.DemiBold
+                    text:diagnosticTab===0?label(db.active)+"   /   "+(report.count||0)+" DLL   ·   BepInEx/plugins":
+                        "BepInEx/LogOutput.log"+(logData.time?"   /   "+logData.time:"")
+                }
+                Txt {
+                    Layout.fillWidth:true;wrapMode:Text.Wrap;elide:Text.ElideNone;color:muted
+                    text:diagnosticTab===0?t("Checks the loader, duplicate DLL names and known catalog requirements. No files are changed.",
+                        "Проверка загрузчика, повторяющихся имён DLL и зависимостей из каталога. Файлы не изменяются."):
+                        t("Local log only. Entries may be from another pack. Up to 100 newest matches per tab.",
+                        "Локальный журнал может относиться к другой сборке. До 100 последних записей на вкладке.")+
+                        (logData.partial?t(" Last 1 MiB only."," Только последний 1 МиБ."):"")
+                }
+                ListView {
+                    id:checks;Layout.fillHeight:true;Layout.fillWidth:true;spacing:8;clip:true
+                    boundsBehavior:Flickable.StopAtBounds
+                    model:diagnosticTab===0?findings:(logData.events||[]).filter(e=>e.kind===(diagnosticTab===1?"error":"warning"))
+                    onModelChanged:positionViewAtBeginning()
+                    ScrollBar.vertical:ScrollBar {}
+                    Txt {
+                        visible:checks.count===0;anchors.centerIn:parent;width:parent.width-32
+                        color:muted;wrapMode:Text.Wrap;horizontalAlignment:Text.AlignHCenter
+                        text:diagnosticTab===0?t("No issues found by these checks.","Проверка не выявила проблем."):
+                            logData.status==="missing"?t("No log yet. Run the game with BepInEx, then scan again.","Журнал не найден. Запустите игру с BepInEx и повторите проверку."):
+                            logData.status!=="ok"?t("Cannot read the log. Close the game and retry.","Не удалось прочитать журнал. Закройте игру и повторите проверку."):
+                            t("No matching lines in the displayed log entries.","В показанных записях совпадений нет.")
+                    }
+                    delegate:Card {
+                        id:issue
+                        required property var modelData
+                        readonly property string kind:modelData.kind
+                        width:checks.width-10;height:issueBody.implicitHeight+26
+                        ColumnLayout {
+                            id:issueBody;x:15;y:13;width:parent.width-30;spacing:7
+                            RowLayout {
+                                Layout.fillWidth:true
+                                Txt {
+                                    Layout.fillWidth:true;wrapMode:Text.Wrap;elide:Text.ElideNone;font.bold:true
+                                    color:issue.kind==="warning"?"#f9c780":"#ffaaa2"
+                                    text:({duplicate:t("Possible duplicate","Возможный дубликат"),dependency:t("Missing dependency","Нет зависимости"),
+                                        loader:t("Loader missing or incomplete","Загрузчик отсутствует или повреждён"),
+                                        warning:t("Warning","Предупреждение"),error:t("Error","Ошибка")})[issue.kind]+
+                                        (issue.modelData.name?"   /   "+issue.modelData.name:"")
+                                }
+                                Btn {
+                                    visible:diagnosticTab===0;implicitHeight:30
+                                    text:issue.kind==="dependency"?t("Find mod","Найти мод"):t("My mods","Мои моды")
+                                    onClicked:{
+                                        if(issue.kind==="dependency"){
+                                            findMod.text=issue.modelData.detail;browserFilter=0;send("catalog")
+                                        } else go("home")
+                                    }
+                                }
+                            }
+                            Txt {
+                                Layout.fillWidth:true;wrapMode:Text.Wrap;elide:Text.ElideNone
+                                text:issue.kind==="dependency"?t("Enable or install ","Включите или установите ")+issue.modelData.detail:issue.modelData.detail
+                            }
+                            Txt {
+                                visible:issue.kind==="duplicate";Layout.fillWidth:true;wrapMode:Text.Wrap;elide:Text.ElideNone;color:muted
+                                text:t("Compare these files before disabling a copy. Shared libraries can have the same name.",
+                                    "Сравните файлы, прежде чем отключать копию. Имена общих библиотек могут совпадать.")
+                            }
+                        }
+                    }
+                }
+            }
             ListView {
                 id:list;Layout.fillWidth:true;Layout.fillHeight:true;clip:true;spacing:8;boundsBehavior:Flickable.StopAtBounds
-                visible:page!=="home" && page!=="add"
+                visible:page!=="home" && page!=="add" && page!=="diagnostics"
                 property bool packs:page==="packs" || page==="trash"
                 model:page==="packs"?db.packs||[]:page==="trash"?db.trash||[]:page==="assets"?db.assets||[]:
                     page==="catalog"?browse(db.catalog||[],findMod.text,browserFilter,browserOrder):
@@ -556,6 +659,10 @@ ApplicationWindow {
             Txt {Layout.fillWidth:true;visible:!!note && !backend.busy;text:message(note);color:failed?"#ffac98":mint;wrapMode:Text.Wrap;maximumLineCount:3}
         }
     }
+    property int diagnosticTab:0
+    readonly property var report:db.report||({})
+    readonly property var findings:report.issues||[]
+    readonly property var logData:report.log||({})
     MouseArea {anchors.fill:parent;visible:toggling;acceptedButtons:Qt.AllButtons}
     component Meter: Rectangle {
         id:bar

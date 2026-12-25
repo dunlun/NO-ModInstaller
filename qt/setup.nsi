@@ -1,6 +1,6 @@
 Unicode true
 Name "DNL — DunluN's Mod Launcher"
-BrandingText "DNL   /   0.9.1 Beta"
+BrandingText "DNL   /   0.9.2 Beta"
 OutFile "NO-ModInstaller-Qt-Setup.exe"
 RequestExecutionLevel user
 InstallDir "$LOCALAPPDATA\Programs\DNL"

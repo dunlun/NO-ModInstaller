@@ -10,6 +10,8 @@ struct Engine {
     QMap<QString,fs::Object> catalog;
     fs::Array assets;
     fs::Object update;
+    fs::Object report;
+    fs::Object diagnose(const Store &s) const;
     Engine();
     void refresh();
     fs::Array rows(Store &s) const;

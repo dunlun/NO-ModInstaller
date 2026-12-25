@@ -2,7 +2,7 @@
 
 Manage BepInEx mods for Nuclear Option on Windows x64. Switch between modpacks, import your own plugins, and check for updates directly from the authors’ GitHub releases.
 
-**[Download DNL 0.9.1 Beta for Windows x64](https://github.com/dunlun/NO-ModInstaller/releases/download/v0.9.1/DNL-Setup.exe)** · [Beta notes](https://github.com/dunlun/NO-ModInstaller/releases/tag/v0.9.1) · [Русский](#русский)
+**[Download DNL 0.9.2 Beta for Windows x64](https://github.com/dunlun/NO-ModInstaller/releases/download/v0.9.2/DNL-Setup.exe)** · [Beta notes](https://github.com/dunlun/NO-ModInstaller/releases/tag/v0.9.2) · [Русский](#русский)
 
 **Coming from 2.x?** Close DNL and run the beta installer linked above once. Version numbering has restarted at 0.9.0. Your settings and modpacks carry over. GitHub’s “Latest” link excludes pre-releases.
 
@@ -38,6 +38,16 @@ Use the switch to disable a mod temporarily. To delete it, click the trash icon 
 
 ![Single-column list showing mod versions, connected packs and removal controls](qt/list.png)
 
+## Diagnose a modpack
+
+Open **Diagnostics → Active pack** to check BepInEx 5, duplicate DLL names and missing catalog dependencies. **Find mod** searches the browser for the requirement. If you already have a copy, enable it in **My mods**. Use **Scan again** after changes.
+
+![Example diagnostics for a test pack with two Blueprinter versions and a missing dependency](qt/diagnostics.png)
+
+Duplicate names are clues: two plugins may legitimately bundle the same library. The scan does not disable or delete files. A clean scan cannot rule out every incompatibility.
+
+**Log errors** and **Log warnings** show the last 100 matching lines per tab from the final 1 MiB of `BepInEx/LogOutput.log`. The log stays on your PC. Check the timestamp, since the last game session may have used another pack.
+
 ## Downloads and updates
 
 The top bar tracks the current file. It shows bytes received and a percentage when the server provides the size. For multiple files, the second bar counts files that passed SHA-256 verification, including cached downloads.
@@ -62,11 +72,13 @@ The Qt and Windows Forms editions share the same profiles. Back up `BepInEx` and
 
 ## Русский
 
-**[Скачать DNL 0.9.1 Beta для Windows x64](https://github.com/dunlun/NO-ModInstaller/releases/download/v0.9.1/DNL-Setup.exe)**. Для перехода с 2.x закройте лаунчер и запустите установщик вручную. При первой установке выберите отдельную папку для DNL. В лаунчере проверьте путь к папке Nuclear Option. Кнопка **Установить BepInEx** устанавливает только загрузчик.
+**[Скачать DNL 0.9.2 Beta для Windows x64](https://github.com/dunlun/NO-ModInstaller/releases/download/v0.9.2/DNL-Setup.exe)**. Для перехода с 2.x закройте лаунчер и запустите установщик вручную. При первой установке выберите отдельную папку для DNL. В лаунчере проверьте путь к папке Nuclear Option. Кнопка **Установить BepInEx** устанавливает только загрузчик.
 
 В разделе **Каталог модов** ищите моды по названию, автору и зависимостям. Нажмите **Подробнее**, чтобы проверить версию, требования и список изменений. Для импорта перетащите один DLL или ZIP в окно DNL. Кнопка **Предложить мод** открывает публичную форму на GitHub.
 
 Рядом с поиском выберите **Плитка** или **Список**. Для временного отключения мода используйте переключатель. Чтобы удалить мод, нажмите на корзину и проверьте название сборки. **Да** удалит эту копию навсегда. Чтобы обновить DNL, нажмите **Обновить лаунчер** слева внизу.
+
+В разделе **Диагностика** проверьте загрузчик, возможные дубликаты DLL и зависимости активной сборки. **Найти мод** откроет каталог. Ошибки и предупреждения из локального журнала BepInEx показаны отдельно: они могут относиться к другой сборке.
 
 ![Управление сборками на русском языке в компактном окне](qt/packs-ru.png)
 

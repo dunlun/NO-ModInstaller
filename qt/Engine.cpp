@@ -18,7 +18,7 @@ static bool newer(QString a,QString b) {
 static QByteArray get(QString url,int limit,std::function<void(qint64,qint64)> report={}) {
     QNetworkAccessManager net;
     QNetworkRequest req{QUrl(url)};
-    req.setRawHeader("User-Agent","DNL/0.9.1");
+    req.setRawHeader("User-Agent","DNL/0.9.2");
     req.setTransferTimeout(limit<=4194304?6000:20000);
     auto reply=net.get(req);
     if(report) QObject::connect(reply,&QNetworkReply::downloadProgress,reply,report);
@@ -217,7 +217,7 @@ Object Engine::state(Store &s) const {
     }
     return {{"valid",true},{"ready",s.ready()},{"active",s.active},{"packs",s.packs()},{"trash",s.packs(true)},
         {"mods",mods},{"catalog",data},{"assets",assets},{"repo",repo},{"preview",previewName},{"warning",warning},
-        {"update",update},{"sort",s.sortMode()}};
+        {"update",update},{"report",report},{"sort",s.sortMode()}};
 }
 void Engine::loadPack(QString file) {
     auto p=QJsonDocument::fromJson(read(file.isEmpty()?":/dunlun.json":file,16384)).object();
@@ -317,7 +317,7 @@ void Engine::checkLauncher() {
 Object Engine::betaUpdate(const Array &releases) {
     // GitHub's latest endpoint excludes betas and still points at the old 2.x series.
     Object result;
-    QString current="0.9.1";
+    QString current="0.9.2";
     for(auto entry:releases) {
         auto r=entry.toObject();
         auto tag=str(r,"tag_name");
@@ -338,6 +338,8 @@ void Engine::run(QString op,QString arg,QString value) {
         write(file,bytes);installer=file;return;
     }
     Store s(path);
+    if(op=="diagnostics") {report=diagnose(s);return;}
+    if(op!="catalog" && op!="updates" && op!="preview" && op!="github") report={};
     if(op=="scan") return;
     if(op=="removeMod") {
         QStringList dependents;

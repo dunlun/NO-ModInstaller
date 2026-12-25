@@ -45,14 +45,15 @@ static void tests(Engine &e,QString root) {
         Object asset{{"name","DNL-Setup.exe"},{"digest","sha256:"+QString(64,'a')},{"size",100}};
         return Object{{"tag_name",tag},{"draft",draft},{"prerelease",beta},{"assets",Array{asset}}};
     };
-    require(Engine::betaUpdate({release("v2.3.0",false),release("v2.3.1"),release("v0.9.1"),
-        release("v0.9.2",true,true),release("v0.8.9")}).isEmpty(),"Unexpected beta update");
+    require(Engine::betaUpdate({release("v2.3.0",false),release("v2.3.1"),release("v0.9.2"),
+        release("v0.9.3",true,true),release("v0.8.9")}).isEmpty(),"Unexpected beta update");
     require(Engine::betaUpdate({release("v0.10.0"),release("v0.9.9")})["tag"]=="v0.10.0","Beta ordering");
     logLine("Beta channel filtering and version ordering passed");
     e.path=root;
     mkdir(root+"/NuclearOption_Data");write(root+"/NuclearOption.exe","test");
     Store s(root);
     require(!s.ready() && s.inventory().isEmpty(),"Clean state");
+    require(e.diagnose(s)["issues"].toArray().first().toObject()["kind"]=="loader","Missing loader");
     e.loader(s);
     require(s.ready() && s.inventory().isEmpty(),"Loader installation");
     s.create("Single");
@@ -88,6 +89,7 @@ static void tests(Engine &e,QString root) {
     logLine("Progress: 9/9 pack files verified");
     require(s.contents("dunlun").size()==9 && s.contents(s.active).isEmpty(),"Pack isolation");
     s.activate("dunlun");
+    require(e.diagnose(s)["issues"].toArray().isEmpty(),"Clean preset diagnostics");
     for(auto row:e.rows(s)) {
         Object m=row.toObject();
         if(!m["included"].toBool()) continue;
@@ -407,9 +409,49 @@ int main(int argc,char **argv) {
             QQmlExpression close(qmlContext(window),window,"detailsPanel.close();ru=true");
             close.evaluate();window->resize(840,560);
         });
-        QTimer::singleShot(6950,[window]{
+        QTimer::singleShot(6950,[window,&bridge,&tmp]{
             window->grabWindow().save(QDir::tempPath()+"/opencode/dnl-browser-ru.png");
             logLine("Browser search, installed filter, numeric sorting, details and drop validation passed");
+            try {
+                Store s(tmp.path());
+                Engine e;
+                require(e.diagnose(s)["log"].toObject()["status"]=="missing","Missing log");
+                s.create("Training example");s.activate("Training example");
+                const auto plugins=s.live+"/plugins/";
+                write(plugins+"Legacy/Blueprinter_2.1.dll","test");
+                write(plugins+"Blueprinter_2.2.2.dll","test");
+                write(plugins+"Example/NO-GPD.dll","test");
+                auto file=s.live+"/LogOutput.log";
+                QByteArray log="[Fatal  : Old] ignored\n"+QByteArray(1048576,'x')+"\n[Error  : Example] missing plugin\n";
+                for(int i=0;i<101;++i) log+="[Warning: Example] test\n";
+                write(file,log);
+                auto tail=e.diagnose(s)["log"].toObject();
+                require(tail["partial"].toBool() && tail["errors"]==1 && tail["warnings"]==101 &&
+                    tail["events"].toArray().size()==101,"Bounded log scan");
+                write(file,"[Info   : BepInEx] Loading\n[Warning: Example] Duplicate plugin detected\n"
+                           "[Error  : Example] Dependency missing: CNO-EVIL\nSystem.InvalidOperationException: Example failure\n");
+                auto report=e.diagnose(s);
+                auto findings=report["issues"].toArray();
+                require(report["count"]==3 && findings.size()==2 && findings[0].toObject()["kind"]=="duplicate" &&
+                    findings[1].toObject()["detail"]=="CNO-EVIL" && report["log"].toObject()["errors"]==2 &&
+                    report["log"].toObject()["warnings"]==1 && read(plugins+"Example/NO-GPD.dll")=="test","Diagnostics results");
+                logLine("Duplicate DLL, missing dependency, clean pack, missing log and bounded log checks passed");
+            } catch(const QString &error) {logLine(error);QCoreApplication::exit(17);return;}
+            QQmlExpression run(qmlContext(window),window,"db=Qt.binding(function(){return backend.data});send('diagnostics')");
+            run.evaluate();
+            if(run.hasError()){logLine(run.error().toString());QCoreApplication::exit(18);}
+        });
+        QTimer::singleShot(7900,Qt::PreciseTimer,[window]{
+            if(window->property("page")!="diagnostics"){logLine("Diagnostics page failed");QCoreApplication::exit(19);return;}
+            window->grabWindow().save(QDir::tempPath()+"/opencode/dnl-diagnostics-ru.png");
+            window->setProperty("ru",false);window->resize(1150,760);
+        });
+        QTimer::singleShot(8350,Qt::PreciseTimer,[window]{
+            window->grabWindow().save(QDir::tempPath()+"/opencode/dnl-diagnostics.png");
+            window->setProperty("diagnosticTab",1);
+        });
+        QTimer::singleShot(8750,Qt::PreciseTimer,[window]{
+            window->grabWindow().save(QDir::tempPath()+"/opencode/dnl-errors.png");
             logLine("PASS");QCoreApplication::quit();
         });
     }
