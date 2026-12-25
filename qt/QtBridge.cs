@@ -4,10 +4,10 @@ using System.IO;
 using System.Reflection;
 using System.Windows.Forms;
 
-[assembly: AssemblyVersion("0.9.2.0")]
+[assembly: AssemblyVersion("0.9.3.0")]
 [assembly: AssemblyTitle("DNL — DunluN's Mod Launcher")]
 static class QtBridge {
-    internal const string Version="0.9.2";
+    internal const string Version="0.9.3";
     [STAThread] static int Main(string[] args) {
         if(LauncherSwap.Handle(args)) return 0;
         try {

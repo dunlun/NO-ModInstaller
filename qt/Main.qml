@@ -77,6 +77,11 @@ ApplicationWindow {
         if(!ru) return msg
         return ({
             "Close Nuclear Option first.":"Сначала закройте Nuclear Option.",
+            "Installed files changed. Rollback cancelled.":"Установленные файлы изменились. Откат отменён.",
+            "Backup checksum mismatch.":"Контрольная сумма резервной копии не совпадает. Откат отменён.",
+            "No rollback available.":"Нет доступной версии для отката.",
+            "Refresh the version list.":"Обновите список версий.",
+            "Cannot replace local files.":"Нельзя заменить локальные файлы.",
             "Install BepInEx first.":"Сначала установите BepInEx.",
             "Select the folder containing NuclearOption.exe and NuclearOption_Data.":"Выберите папку с NuclearOption.exe и NuclearOption_Data.",
             "A modpack with that name already exists.":"Сборка с таким названием уже существует.",
@@ -131,7 +136,7 @@ ApplicationWindow {
         }
         send("toggle",m.name)
     }
-    function install(items, key) {
+    function install(items, key, version="") {
         let names=[]
         for(let m of items) {
             names.push(m.name+"  "+m.version)
@@ -142,7 +147,8 @@ ApplicationWindow {
             if(m.name==="Aryx Weapons Pack" && !m.enabled && db.catalog.some(v=>v.name==="NO-GPD" && v.status==="ok")) names.push("NO-GPD  /  Aryx")
         }
         ask(t("Install in ","Установить в ")+label(db.active),names.filter((v,i,a)=>a.indexOf(v)===i).join("\n")+
-            t("\n\nReplaced files will be backed up. Only install trusted plugins.","\n\nБудут созданы резервные копии. Устанавливайте только проверенные моды."),"install",key)
+            (version?t("\n\nOlder builds may be incompatible with your game or other mods.","\n\nСтарые версии могут быть несовместимы с игрой или другими модами."):"")+
+            t("\n\nReplaced files will be backed up. Only install trusted plugins.","\n\nБудут созданы резервные копии. Устанавливайте только проверенные моды."),version?"version":"install",key,version)
     }
     function setup(mode) {
         ask("Frame Generation  /  "+mode,t("Run the author's Setup.cmd in your game folder? This changes graphics files separately. DLSS downloads NVIDIA files.","Запустить Setup.cmd автора для папки игры? Графические файлы меняются отдельно. DLSS загружает файлы NVIDIA."),"graphics",mode)
@@ -167,6 +173,11 @@ ApplicationWindow {
             toggling=false
             if(error) {failed=true;note=error;return}
             if(op==="toggle") return
+            if(op==="versions") {picker.open();return}
+            if(op==="version" || op==="rollback") {
+                note=op==="rollback"?t("Previous version restored.","Предыдущая версия восстановлена."):t("Selected version installed.","Выбранная версия установлена.")
+                return
+            }
             if(op==="diagnostics") {
                 if(page!=="diagnostics") diagnosticTab=0
                 go("diagnostics")
@@ -180,7 +191,7 @@ ApplicationWindow {
             else if(op==="switch" || op==="asset" || op==="local" || op==="scan") go("home")
             else if(op==="check") {
                 upgradeTag=(db.update||{}).tag||""
-                if(upgradeTag) ask(t("Update launcher","Обновить лаунчер"),"DNL  0.9.2 Beta   →   "+upgradeTag,"upgrade")
+                if(upgradeTag) ask(t("Update launcher","Обновить лаунчер"),"DNL  0.9.3 Beta   →   "+upgradeTag,"upgrade")
                 else note=t("DNL is up to date.","Установлена последняя версия DNL.")
             } else if(op==="removeMod") {
                 note=t("Mod deleted.","Мод удалён.")
@@ -266,7 +277,7 @@ ApplicationWindow {
                     Btn {text:"РУС";primary:ru;Layout.fillWidth:true;onClicked:{ru=true;backend.language(true,false)}}
                 }
                 Rectangle {Layout.topMargin:9;Layout.bottomMargin:4;Layout.fillWidth:true;implicitHeight:1;color:edge}
-                Caption {text:"DNL   /   v0.9.2 Beta";Layout.alignment:Qt.AlignHCenter;Layout.bottomMargin:3}
+                Caption {text:"DNL   /   v0.9.3 Beta";Layout.alignment:Qt.AlignHCenter;Layout.bottomMargin:3}
                 Btn {text:upgradeTag?t("Update to ","Обновить до ")+upgradeTag:t("Update launcher","Обновить лаунчер")
                     primary:!!upgradeTag;Layout.fillWidth:true;onClicked:send("check")
                     ToolTip.visible:hovered;ToolTip.text:t("Check for DNL updates","Проверить обновления DNL")}
@@ -734,7 +745,7 @@ ApplicationWindow {
     }
     DropArea {
         anchors.fill:parent
-        enabled:!!db.ready && !backend.busy && !prompt.visible && !guide.visible && !detailsPanel.visible
+        enabled:!!db.ready && !backend.busy && !prompt.visible && !guide.visible && !detailsPanel.visible && !picker.visible
         onEntered:drag=>{drag.accepted=!!localDrop(drag.urls)}
         onDropped:drop=>{
             const file=localDrop(drop.urls)
@@ -775,6 +786,22 @@ ApplicationWindow {
                     Paragraph {color:muted;visible:!!content.m.source
                         text:t("Requires: ","Зависимости: ")+((content.m.requires||[]).join(", ")||t("None listed","Не указаны"))}
                     Paragraph {text:content.m.asset||content.m.leaf||"";color:"#94bad0";font.pixelSize:13}
+                    RowLayout {
+                        visible:!!content.m.source && content.m.status!=="setup" && content.m.status!=="local"
+                        Btn {text:t("Versions","Версии");onClicked:{detailsPanel.close();send("versions",content.m.name)}}
+                        Btn {
+                            visible:!!content.m.previous
+                            text:t("Roll back to ","Откатить до ")+(content.m.previous||"")
+                            onClicked:{
+                                detailsPanel.close()
+                                ask(t("Restore previous version?","Вернуть предыдущую версию?"),
+                                    label(db.active)+"   /   "+content.m.name+"\n"+content.m.installed+"  →  "+content.m.previous+
+                                    t("\n\nRestore plugin files from this pack’s local backup. Settings stay unchanged.",
+                                      "\n\nВосстановить файлы мода из резервной копии этой сборки. Настройки не изменятся."),
+                                    "rollback",content.m.name,content.m.previous)
+                            }
+                        }
+                    }
                     Caption {visible:!!content.m.source;text:t("RELEASE NOTES","ИЗМЕНЕНИЯ")}
                     Paragraph {visible:!!content.m.source;text:content.m.notes||t("No notes loaded. Open the GitHub release for more information.","Нет описания. Подробности доступны на странице релиза GitHub.")}
                 }
@@ -788,6 +815,49 @@ ApplicationWindow {
                 Btn {visible:["install","update"].includes(content.m.status);primary:true
                     text:content.m.status==="install"?t("Install","Установить"):t("Update","Обновить")
                     onClicked:{detailsPanel.close();install([content.m],content.m.name)}}
+            }
+        }
+    }
+    Popup {
+        id:picker;anchors.centerIn:parent;modal:true;padding:22;width:620
+        height:Math.min(win.height-50,184+(db.warning?32:0)+Math.min(5,(db.versions||[]).length)*72)
+        readonly property var mod:(db.catalog||[]).find(m=>m.name===db.versionMod)||({})
+        onOpened:choices.positionViewAtBeginning()
+        background:Card {}
+        contentItem:ColumnLayout {
+            spacing:12
+            RowLayout {
+                Txt {Layout.fillWidth:true;font.pixelSize:20;font.bold:true;text:db.versionMod||""}
+                Btn {text:t("Close","Закрыть");onClicked:picker.close()}
+            }
+            Txt {Layout.fillWidth:true;color:mint;text:label(db.active)+"   ·   "+(picker.mod.installed?t("Installed: ","Установлено: ")+picker.mod.installed:t("Not installed","Не установлен"))}
+            Txt {Layout.fillWidth:true;wrapMode:Text.Wrap;elide:Text.ElideNone;color:muted
+                text:(db.versions||[]).length===1?t("Only one matching release is available.","Доступен только один подходящий релиз."):
+                    t("Stable releases with matching files and SHA-256 checksums. Update all can replace an older version.",
+                       "Стабильные релизы с подходящими файлами и SHA-256. «Обновить всё» может заменить старую версию.")}
+            Txt {Layout.fillWidth:true;visible:!!db.warning;color:"#f9c780";text:message(db.warning||"")}
+            ListView {
+                id:choices;Layout.fillHeight:true;Layout.fillWidth:true;clip:true;spacing:7
+                model:db.versions||[]
+                ScrollBar.vertical:ScrollBar {}
+                delegate:Card {
+                    required property var modelData
+                    width:choices.width-10;height:64;color:"#101a26"
+                    RowLayout {
+                        anchors.fill:parent;anchors.margins:12;spacing:10
+                        ColumnLayout {
+                            Layout.fillWidth:true;Layout.minimumWidth:0;spacing:3
+                            Txt {font.bold:true;text:modelData.version;color:mint}
+                            Txt {Layout.fillWidth:true;Layout.minimumWidth:0;text:modelData.asset;color:muted;font.pixelSize:12}
+                        }
+                        Btn {text:t("Release ↗","Релиз ↗");flatStyle:true;onClicked:Qt.openUrlExternally(modelData.url.split("/download/")[0]+"/tag/"+modelData.url.split("/").slice(-2)[0])}
+                        Btn {
+                            readonly property bool current:backend.sameVersion(picker.mod.installed||"",modelData.version)
+                            enabled:!current;primary:!current;text:current?t("Installed","Установлено"):t("Install","Установить")
+                            onClicked:{picker.close();install([Object.assign({},picker.mod,{version:modelData.version})],modelData.name,modelData.version)}
+                        }
+                    }
+                }
             }
         }
     }

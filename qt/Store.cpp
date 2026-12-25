@@ -58,7 +58,7 @@ void copy(const QString &from,const QString &to) {
     }
 }
 QString id() {return QUuid::createUuid().toString(QUuid::Id128);}
-void closed() {
+static void checkGameClosed() {
     HANDLE h=CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS,0);
     require(h!=INVALID_HANDLE_VALUE,"Cannot check running processes.");
     auto cleanup=qScopeGuard([&]{CloseHandle(h);});
@@ -195,6 +195,11 @@ Store::Store(QString root) {
     active=QFile::exists(library+"/active.txt")?validate(text(library+"/active.txt")):"My original setup";
     if(QFile::exists(library+"/switch.txt")) recover();
     if(QFile::exists(library+"/rename.txt")) finishRename();
+}
+void Store::closed() const {
+    // Only the fresh QTemporaryDir created by the test runner can be isolated.
+    if(game==QCoreApplication::instance()->property("isolatedTestRoot").toString()) return;
+    fs::checkGameClosed();
 }
 bool Store::ready() const {
     return QFileInfo(game+"/winhttp.dll").isFile() && fileVersion(live+"/core/BepInEx.dll").startsWith("5.");

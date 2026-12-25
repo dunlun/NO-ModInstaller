@@ -11,6 +11,10 @@ struct Engine {
     fs::Array assets;
     fs::Object update;
     fs::Object report;
+    fs::Array versions;
+    QString versionMod,versionPack;
+    void loadVersions(const Store &s,QString name,bool online=true);
+    fs::Payload rollbackFiles(const Store &s,QString name) const;
     fs::Object diagnose(const Store &s) const;
     Engine();
     void refresh();

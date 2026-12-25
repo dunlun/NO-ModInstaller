@@ -2,7 +2,7 @@
 
 Manage BepInEx mods for Nuclear Option on Windows x64. Switch between modpacks, import your own plugins, and check for updates directly from the authors’ GitHub releases.
 
-**[Download DNL 0.9.2 Beta for Windows x64](https://github.com/dunlun/NO-ModInstaller/releases/download/v0.9.2/DNL-Setup.exe)** · [Beta notes](https://github.com/dunlun/NO-ModInstaller/releases/tag/v0.9.2) · [Русский](#русский)
+**[Download DNL 0.9.3 Beta for Windows x64](https://github.com/dunlun/NO-ModInstaller/releases/download/v0.9.3/DNL-Setup.exe)** · [Beta notes](https://github.com/dunlun/NO-ModInstaller/releases/tag/v0.9.3) · [Русский](#русский)
 
 **Coming from 2.x?** Close DNL and run the beta installer linked above once. Version numbering has restarted at 0.9.0. Your settings and modpacks carry over. GitHub’s “Latest” link excludes pre-releases.
 
@@ -38,6 +38,16 @@ Use the switch to disable a mod temporarily. To delete it, click the trash icon 
 
 ![Single-column list showing mod versions, connected packs and removal controls](qt/list.png)
 
+## Choose a mod version
+
+Close Nuclear Option and select the pack you want to change. In **Browse mods → Details → Versions**, choose a release and confirm the installation. DNL lists stable releases matching the catalog's file naming rules and verifies the download against its SHA-256 checksum. Older versions can be incompatible with your game or other plugins. **Update all** can replace your selection.
+
+![NO-GPD version picker with the installed version and earlier releases](qt/versions.png)
+
+**Roll back to…** in Details restores the previous plugin files from a local backup made when DNL 0.9.3 or later replaced that version in this pack. It works offline and leaves settings alone. DNL checks both the backup and installed files before restoring. This does not undo a deletion or a first install.
+
+The picker excludes imported files and Frame Generation. Enable disabled catalog mods first. If another active mod requires a dependency you want to downgrade, disable that mod before proceeding.
+
 ## Diagnose a modpack
 
 Open **Diagnostics → Active pack** to check BepInEx 5, duplicate DLL names and missing catalog dependencies. **Find mod** searches the browser for the requirement. If you already have a copy, enable it in **My mods**. Use **Scan again** after changes.
@@ -72,11 +82,13 @@ The Qt and Windows Forms editions share the same profiles. Back up `BepInEx` and
 
 ## Русский
 
-**[Скачать DNL 0.9.2 Beta для Windows x64](https://github.com/dunlun/NO-ModInstaller/releases/download/v0.9.2/DNL-Setup.exe)**. Для перехода с 2.x закройте лаунчер и запустите установщик вручную. При первой установке выберите отдельную папку для DNL. В лаунчере проверьте путь к папке Nuclear Option. Кнопка **Установить BepInEx** устанавливает только загрузчик.
+**[Скачать DNL 0.9.3 Beta для Windows x64](https://github.com/dunlun/NO-ModInstaller/releases/download/v0.9.3/DNL-Setup.exe)**. Для перехода с 2.x закройте лаунчер и запустите установщик вручную. При первой установке выберите отдельную папку для DNL. В лаунчере проверьте путь к папке Nuclear Option. Кнопка **Установить BepInEx** устанавливает только загрузчик.
 
 В разделе **Каталог модов** ищите моды по названию, автору и зависимостям. Нажмите **Подробнее**, чтобы проверить версию, требования и список изменений. Для импорта перетащите один DLL или ZIP в окно DNL. Кнопка **Предложить мод** открывает публичную форму на GitHub.
 
 Рядом с поиском выберите **Плитка** или **Список**. Для временного отключения мода используйте переключатель. Чтобы удалить мод, нажмите на корзину и проверьте название сборки. **Да** удалит эту копию навсегда. Чтобы обновить DNL, нажмите **Обновить лаунчер** слева внизу.
+
+Чтобы сменить версию мода, закройте игру и откройте **Каталог модов → Подробнее → Версии**. Если доступна локальная копия предыдущей версии, нажмите **Откатить до…**. Откат относится только к активной сборке. **Обновить всё** может заменить выбранную версию.
 
 В разделе **Диагностика** проверьте загрузчик, возможные дубликаты DLL и зависимости активной сборки. **Найти мод** откроет каталог. Ошибки и предупреждения из локального журнала BepInEx показаны отдельно: они могут относиться к другой сборке.
 

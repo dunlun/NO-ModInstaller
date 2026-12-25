@@ -16,7 +16,6 @@ void copy(const QString &from, const QString &to);
 QStringList entries(const QString &path);
 QString text(const QString &path);
 QString id();
-void closed();
 QString pluginKey(QString leaf);
 QString modName(QString leaf);
 QString fileVersion(QString file);
@@ -42,6 +41,7 @@ class Store {
 public:
     QString game,live,library,active;
     explicit Store(QString root);
+    void closed() const;
     bool ready() const;
     QStringList names() const;
     int sortMode() const;

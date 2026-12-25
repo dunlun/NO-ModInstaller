@@ -18,7 +18,7 @@ static bool newer(QString a,QString b) {
 static QByteArray get(QString url,int limit,std::function<void(qint64,qint64)> report={}) {
     QNetworkAccessManager net;
     QNetworkRequest req{QUrl(url)};
-    req.setRawHeader("User-Agent","DNL/0.9.2");
+    req.setRawHeader("User-Agent","DNL/0.9.3");
     req.setTransferTimeout(limit<=4194304?6000:20000);
     auto reply=net.get(req);
     if(report) QObject::connect(reply,&QNetworkReply::downloadProgress,reply,report);
@@ -151,6 +151,89 @@ void Engine::refresh() {
         m=next;
     } catch(const QString &) {warning="Some GitHub checks failed. Using saved versions.";}
 }
+static QString historyPath(const Store &s,QString name) {
+    return "NO-ModInstaller-profiles/"+s.active+"/.versions/"+name+".json";
+}
+static QString hashBytes(const QByteArray &data) {
+    return QString::fromLatin1(QCryptographicHash::hash(data,QCryptographicHash::Sha256).toHex());
+}
+static QStringList managedFiles(QString name,QString leaf) {
+    QStringList paths;
+    if(targets.contains(name) && name!=graphics) paths<<targets[name];
+    else if((name==aryx || name=="Blueprinter") &&
+            matches(leaf,"(?:AryxWeaponsPack|Blueprinter)_[0-9]+(?:\\.[0-9]+){1,3}\\.dll") && modName(leaf)==name)
+        paths<<leaf;
+    if(name=="CNO-Extensions") paths<<"CNO-Extensions/ChakraPetch-SemiBold.ttf"<<"CNO-Extensions/chakrapetch-OFL.txt";
+    for(auto &path:paths) path.prepend("BepInEx/plugins/");
+    return paths;
+}
+static Object previous(const Store &s,QString name) {
+    auto file=s.game+"/"+historyPath(s,name);
+    if(!QFileInfo(file).isFile()) return {};
+    try {return QJsonDocument::fromJson(read(file,16384)).object();}
+    catch(const QString &) {return {};}
+}
+Payload Engine::rollbackFiles(const Store &s,QString name) const {
+    require(catalog.contains(name) && name!=graphics,"Unsupported plugin.");
+    auto saved=previous(s,name);
+    auto id=str(saved,"backup");
+    auto before=managedFiles(name,str(saved,"before")),after=managedFiles(name,str(saved,"after"));
+    require(matches(id,"[0-9a-f]{32}") && !before.isEmpty() && before.size()==after.size(),"No rollback available.");
+    auto old=saved["old"].toObject(),current=saved["current"].toObject();
+    Payload files;
+    for(auto path:after)
+        require(hashBytes(read(s.game+"/"+path))==str(current,path),"Installed files changed. Rollback cancelled.");
+    for(auto path:before) {
+        auto bytes=read(s.game+"/NO-ModInstaller-backups/"+id+"/"+path+".bak");
+        require(hashBytes(bytes)==str(old,path),"Backup checksum mismatch.");
+        files[path]=bytes;
+    }
+    return files;
+}
+void Engine::loadVersions(const Store &s,QString name,bool online) {
+    require(catalog.contains(name) && name!=graphics,"Unsupported plugin.");
+    auto m=catalog.value(name);
+    auto source=str(m,"source").mid(19);
+    auto releases=QJsonDocument::fromJson(read(":/versions.json")).object()[name].toArray();
+    warning.clear();
+    if(online) try {
+        progress("check",source,0,-1,1,1);
+        auto json=QJsonDocument::fromJson(get("https://api.github.com/repos/"+source+"/releases?per_page=30",4194304));
+        require(json.isArray(),"Invalid release feed.");
+        for(auto r:json.array()) releases.append(r);
+    } catch(const QString &){warning="Some GitHub checks failed. Using saved versions.";}
+    QMap<QVersionNumber,Object> candidates;
+    candidates.insert(QVersionNumber::fromString(str(m,"version")),m);
+    for(auto entry:releases) {
+        auto r=entry.toObject();
+        auto tag=str(r,"tag_name");
+        if(r["draft"].toBool() || r["prerelease"].toBool() || !matches(tag,"[vV]?\\d+(\\.\\d+){1,3}")) continue;
+        auto version=tag.remove(QRegularExpression("^[vV]"));
+        auto files=releaseFiles(source,r);
+        Object option=m;
+        bool valid=true;
+        for(QString key:QStringList{"url","aryxUrl"}) {
+            if(!m.contains(key)) continue;
+            auto expected=str(m,key).section('/',-1).replace(str(m,"version"),version);
+            Object found;
+            for(auto asset:files) if(str(asset.toObject(),"name")==expected) found=asset.toObject();
+            if(found.isEmpty()) {valid=false;break;}
+            option[key]=found["url"];
+            option[key=="url"?"sha256":"aryxSha256"]=found["sha256"];
+        }
+        if(!valid) continue;
+        option["version"]=version;
+        auto number=QVersionNumber::fromString(version);
+        if(!candidates.contains(number)) candidates.insert(number,option);
+    }
+    versionPack=s.active;versionMod=name;versions={};
+    bool weapons=s.inventory().value(aryx.toCaseFolded()).on;
+    for(auto it=candidates.cend();it!=candidates.cbegin();) {
+        auto option=*(--it);
+        option["asset"]=str(option,name==gpd && weapons?"aryxUrl":"url").section('/',-1);
+        versions.append(option);
+    }
+}
 Array Engine::rows(Store &s) const {
     Array result;
     auto items=s.inventory();
@@ -173,6 +256,12 @@ Array Engine::rows(Store &s) const {
         }
         m["status"]=key==graphics?"setup":status;
         m["installed"]=version;
+        if(!version.isEmpty() && key!=graphics) {
+            auto saved=previous(s,key);
+            if(str(saved,"after")==mod.leaf && str(saved,"installed")==version && str(saved,"version")!=version &&
+               (key!=gpd || saved["aryx"].toBool()==items.value(aryx.toCaseFolded()).on))
+                m["previous"]=saved["version"];
+        }
         m["enabled"]=mod.on;
         m["included"]=preview.contains(key);
         m["asset"]=str(m,key==gpd && items.value(aryx.toCaseFolded()).on?"aryxUrl":"url").section('/',-1);
@@ -217,7 +306,8 @@ Object Engine::state(Store &s) const {
     }
     return {{"valid",true},{"ready",s.ready()},{"active",s.active},{"packs",s.packs()},{"trash",s.packs(true)},
         {"mods",mods},{"catalog",data},{"assets",assets},{"repo",repo},{"preview",previewName},{"warning",warning},
-        {"update",update},{"report",report},{"sort",s.sortMode()}};
+        {"update",update},{"report",report},{"sort",s.sortMode()},
+        {"versions",versionPack==s.active?versions:Array{}},{"versionMod",versionPack==s.active?versionMod:QString()}};
 }
 void Engine::loadPack(QString file) {
     auto p=QJsonDocument::fromJson(read(file.isEmpty()?":/dunlun.json":file,16384)).object();
@@ -257,8 +347,9 @@ Payload Engine::prepare(QStringList mods,bool weapons) {
     return files;
 }
 void Engine::install(Store &s,Payload files) {
-    closed();
-    QString backup=s.game+"/NO-ModInstaller-backups/"+id();
+    s.closed();
+    const auto backupId=id();
+    QString backup=s.game+"/NO-ModInstaller-backups/"+backupId;
     QStringList remove,done;
     auto plugins=s.live+"/plugins";
     for(auto leaf:entries(plugins)) {
@@ -277,18 +368,56 @@ void Engine::install(Store &s,Payload files) {
             remove<<current;
         }
     }
+    // Include the pack's rollback pointer in the same transaction as the plugin.
+    QMap<QString,Object> records;
+    const QString prefix="BepInEx/plugins/";
+    for(auto file:files.keys()) {
+        if(!file.startsWith(prefix) || !file.endsWith(".dll",Qt::CaseInsensitive)) continue;
+        auto after=file.mid(prefix.size()).section('/',0,0);
+        auto name=modName(after);
+        if(!catalog.contains(name) || name==graphics) continue;
+        auto next=managedFiles(name,after);
+        if(next.isEmpty() || file!=next.first()) continue;
+        QString before=after;
+        int replacements=QFileInfo::exists(s.game+"/"+file)?1:0;
+        for(auto path:remove) if(modName(path.section('/',-1))==name) {
+            before=path.section('/',-1);++replacements;
+        }
+        require(replacements<=1,"Resolve duplicate plugins before updating "+name);
+        auto prior=managedFiles(name,before);
+        auto pointer=historyPath(s,name);
+        if(QFileInfo::exists(s.game+"/"+pointer)) files[pointer]="{}";
+        if(prior.isEmpty() || !QFileInfo::exists(s.game+"/"+prior.first())) continue;
+        auto oldVersion=fileVersion(s.game+"/"+prior.first());
+        if(oldVersion.isEmpty()) continue;
+        Object old,current;
+        for(auto path:prior) if(QFileInfo::exists(s.game+"/"+path)) old[path]=hashBytes(read(s.game+"/"+path));
+        for(auto path:next) if(files.contains(path)) current[path]=hashBytes(files.value(path));
+        if(old.size()!=prior.size() || current.size()!=next.size()) continue;
+        records[pointer]={{"before",before},{"after",after},{"version",oldVersion},{"backup",backupId},
+                          {"old",old},{"current",current},{"main",file}};
+        if(name==gpd) records[pointer]["aryx"]=s.inventory().value(aryx.toCaseFolded()).on;
+        files[pointer]="{}";
+    }
     auto changes=files.keys()+remove;
     for(auto file:changes) {
         auto dest=s.game+"/"+file;safe(dest);
         if(QFileInfo(dest).isFile()) copy(dest,backup+"/"+file+".bak");
     }
-    closed();
+    s.closed();
     try {
         for(auto file:changes) {
+            if(records.contains(file)) continue;
             auto dest=s.game+"/"+file;
             if(remove.contains(file)) require(QFile::remove(dest),"Cannot remove "+dest);
             else write(dest,files.value(file));
             done.prepend(file);
+        }
+        for(auto pointer:records.keys()) {
+            auto record=records.value(pointer);
+            record["installed"]=fileVersion(s.game+"/"+str(record,"main"));
+            write(s.game+"/"+pointer,QJsonDocument(record).toJson(QJsonDocument::Compact));
+            done.prepend(pointer);
         }
     } catch(...) {
         bool ok=true;
@@ -317,7 +446,7 @@ void Engine::checkLauncher() {
 Object Engine::betaUpdate(const Array &releases) {
     // GitHub's latest endpoint excludes betas and still points at the old 2.x series.
     Object result;
-    QString current="0.9.2";
+    QString current="0.9.3";
     for(auto entry:releases) {
         auto r=entry.toObject();
         auto tag=str(r,"tag_name");
@@ -362,6 +491,7 @@ void Engine::run(QString op,QString arg,QString value) {
         write(value,QJsonDocument(Object{{"format",1},{"name",arg=="My original setup"?QString("default"):arg},{"mods",Array::fromStringList(list)}}).toJson());return;
     }
     require(s.ready(),"Install BepInEx first.");
+    if(op=="versions") {loadVersions(s,arg);return;}
     if(op=="catalog" || op=="updates") {refresh();return;}
     if(op=="pack") {require(!previewName.isEmpty(),"Preview the pack first.");s.create(arg,{},prepare(preview,preview.contains(aryx)));return;}
     if(op=="local") {s.importFile(QFileInfo(arg).fileName(),read(arg));return;}
@@ -395,25 +525,50 @@ void Engine::run(QString op,QString arg,QString value) {
         return;
     }
     if(op=="graphics") {
-        closed();
+        s.closed();
         require(!path.contains(QRegularExpression("[%\"!\\r\\n]")),"Unsupported game path.");
         auto m=catalog[graphics];
         auto files=unzip(download(str(m,"url"),str(m,"sha256")));
         progress("install",graphics,0,-1,1,1);
         QTemporaryDir tmp;
         require(tmp.isValid() && files.contains("Setup.cmd"),"Invalid graphics archive.");
-        unpack(tmp.path(),files);closed();
+        unpack(tmp.path(),files);s.closed();
         QProcess p;p.setWorkingDirectory(tmp.path());
         p.setProgram(qEnvironmentVariable("SystemRoot")+"/System32/cmd.exe");
         p.setNativeArguments("/d /v:off /c Setup.cmd "+QString(arg=="DLSS"?"DLSS":"FSR")+" \""+QDir::toNativeSeparators(path)+"\"");
         p.start();require(p.waitForFinished(-1) && p.exitCode()==0,"Graphics setup failed.");return;
     }
-    require(op=="install","Unknown action.");
+    require(op=="install" || op=="version" || op=="rollback","Unknown action.");
     QMap<QString,QString> status;
-    for(auto row:rows(s)) status[str(row.toObject(),"name")]=str(row.toObject(),"status");
+    Object selected;
+    for(auto row:rows(s)) {
+        auto name=str(row.toObject(),"name");
+        status[name]=str(row.toObject(),"status");
+        if(name==arg) selected=row.toObject();
+    }
+    if(op=="rollback" || op=="version") {
+        require(!selected.isEmpty() && status[arg]!="local" && arg!=graphics,"Cannot replace local files.");
+        s.closed();
+        const auto installed=str(selected,"installed");
+        if(op=="rollback") {
+            require(!value.isEmpty() && str(selected,"previous")==value,"No rollback available.");
+        } else {
+            require(arg==versionMod && s.active==versionPack,"Refresh the version list.");
+            Object option;
+            for(auto v:versions) if(str(v.toObject(),"version")==value) option=v.toObject();
+            require(!option.isEmpty(),"Unknown version.");
+            selected=option;
+        }
+        if(newer(installed,value)) for(auto m:catalog)
+            require(!on(str(m,"name")) || !strings(m["requires"]).contains(arg),"Disable "+str(m,"name")+" first.");
+        if(op=="rollback") {
+            for(auto dep:strings(selected["requires"])) require(on(dep),"Enable "+dep+" first.");
+            install(s,rollbackFiles(s,arg));return;
+        }
+    }
     QStringList plan;
     if(arg=="all") {for(auto k:status.keys()) if(status[k]=="update") plan<<k;}
-    else {require(status[arg]=="install" || status[arg]=="update","Cannot replace local files.");plan<<arg;}
+    else {require(op=="version" || status[arg]=="install" || status[arg]=="update","Cannot replace local files.");plan<<arg;}
     for(auto key:QStringList(plan)) for(auto dep:strings(catalog[key]["requires"])) {
         require(status[dep]!="local","Enable a compatible "+dep+" first.");
         if(status[dep]!="ok") plan<<dep;
@@ -422,7 +577,9 @@ void Engine::run(QString op,QString arg,QString value) {
         for(auto row:rows(s)) if(str(row.toObject(),"name")==gpd && !newer(str(row.toObject(),"installed"),str(catalog[gpd],"version"))) plan<<gpd;
     }
     plan.removeDuplicates();
-    auto mods=prepare(plan,plan.contains(aryx)||on(aryx));
+    auto request=*this;
+    if(op=="version") request.catalog[arg]=selected;
+    auto mods=request.prepare(plan,plan.contains(aryx)||on(aryx));
     Payload files;
     for(auto key:mods.keys()) files["BepInEx/"+key]=mods[key];
     install(s,files);

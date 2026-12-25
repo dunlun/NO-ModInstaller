@@ -1,6 +1,6 @@
-# DNL 0.9.2 Beta • DunluN's Mod Launcher
+# DNL 0.9.3 Beta • DunluN's Mod Launcher
 
-Windows x64. The Qt Quick interface uses a native C++17 backend. [Download DNL Beta](https://github.com/dunlun/NO-ModInstaller/releases/download/v0.9.2/DNL-Setup.exe). Choose a writable installation folder or accept `%LOCALAPPDATA%\Programs\DNL`. Upgrades reuse the installed location. Start **DNL** from the Start menu or run `DNL.exe` from its installed directory. Keep the Qt DLLs and `qml` directory together. Run `Uninstall.exe` there to remove the launcher.
+Windows x64. The Qt Quick interface uses a native C++17 backend. [Download DNL Beta](https://github.com/dunlun/NO-ModInstaller/releases/download/v0.9.3/DNL-Setup.exe). Choose a writable installation folder or accept `%LOCALAPPDATA%\Programs\DNL`. Upgrades reuse the installed location. Start **DNL** from the Start menu or run `DNL.exe` from its installed directory. Keep the Qt DLLs and `qml` directory together. Run `Uninstall.exe` there to remove the launcher.
 
 ![Qt library](library.png)
 
@@ -26,6 +26,8 @@ Use Qt 6.8.2 for MinGW x64, MinGW 13.1, Windows PowerShell, tar, curl and Unicod
 ```
 
 The script downloads and checks miniz 3.1.2 and uses Qt SVG to render `ifrit-logo.svg` for the application and installer. The Qt executable has no .NET runtime dependency. Outputs are `dist\qt\DNL.exe` and `dist\DNL-Setup.exe`. The installer is unsigned.
+
+Run `.\qt\RefreshVersions.ps1` with an authenticated GitHub CLI to refresh `qt/versions.json` before packaging. Review changes to the filenames and digests. The bundled history supplements the live release list when GitHub is unavailable. Installing an uncached version still requires a network connection.
 
 Publish `dist\DNL-Setup.exe` as a GitHub pre-release tagged `v0.x.y`. Keep launcher versions below 1.0 until the maintainer explicitly approves graduation from beta. Earlier updaters only query stable releases.
 

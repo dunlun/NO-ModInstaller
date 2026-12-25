@@ -45,8 +45,8 @@ static void tests(Engine &e,QString root) {
         Object asset{{"name","DNL-Setup.exe"},{"digest","sha256:"+QString(64,'a')},{"size",100}};
         return Object{{"tag_name",tag},{"draft",draft},{"prerelease",beta},{"assets",Array{asset}}};
     };
-    require(Engine::betaUpdate({release("v2.3.0",false),release("v2.3.1"),release("v0.9.2"),
-        release("v0.9.3",true,true),release("v0.8.9")}).isEmpty(),"Unexpected beta update");
+    require(Engine::betaUpdate({release("v2.3.0",false),release("v2.3.1"),release("v0.9.3"),
+        release("v0.9.4",true,true),release("v0.8.9")}).isEmpty(),"Unexpected beta update");
     require(Engine::betaUpdate({release("v0.10.0"),release("v0.9.9")})["tag"]=="v0.10.0","Beta ordering");
     logLine("Beta channel filtering and version ordering passed");
     e.path=root;
@@ -126,6 +126,54 @@ static void tests(Engine &e,QString root) {
     s.activate("Training");s.importFile("Personal.dll","test");
     s.toggle("Personal",true);s.toggle("Personal",false);
     s.activate("dunlun");
+    const auto gpdFile=s.live+"/plugins/NO-GPD/NO-GPD.dll";
+    const auto originalGpd=read(gpdFile);
+    e.loadVersions(s,"NO-GPD",false);
+    require(e.versions.size()>=4 && e.versions.first().toObject()["asset"].toString().contains("Aryx"),"Offline release history");
+    auto latestGpd=fileVersion(gpdFile);
+    e.run("version","NO-GPD","0.9.1");
+    require(fileVersion(gpdFile)=="0.9.1" && read(s.library+"/Training/plugins/NO-GPD/NO-GPD.dll")==originalGpd,"Scoped version change");
+    Engine restarted;restarted.path=root;
+    auto downgraded=read(gpdFile);
+    write(gpdFile,downgraded+"changed");
+    bool changed=false;
+    try {restarted.run("rollback","NO-GPD",latestGpd);} catch(const QString &){changed=true;}
+    require(changed && read(gpdFile)==downgraded+"changed","External change guard");
+    write(gpdFile,downgraded);
+    auto metadata=QJsonDocument::fromJson(read(s.library+"/"+s.active+"/.versions/NO-GPD.json")).object();
+    auto backupFile=root+"/NO-ModInstaller-backups/"+metadata["backup"].toString()+"/BepInEx/plugins/NO-GPD/NO-GPD.dll.bak";
+    write(backupFile,"changed");
+    bool corrupt=false;
+    try {restarted.run("rollback","NO-GPD",latestGpd);} catch(const QString &error){corrupt=error.contains("checksum");}
+    require(corrupt && read(gpdFile)==downgraded,"Backup checksum guard");
+    write(backupFile,originalGpd);
+    restarted.run("rollback","NO-GPD",latestGpd);
+    require(read(gpdFile)==originalGpd,"Offline restore after restart");
+    restarted.run("rollback","NO-GPD","0.9.1");
+    restarted.run("install","NO-GPD");
+    require(read(gpdFile)==originalGpd,"Return to catalog version");
+    bool guarded=false;
+    e.loadVersions(s,"Blueprinter",false);
+    try {e.run("version","Blueprinter","2.2.1");} catch(const QString &error){guarded=error.contains("Aryx");}
+    require(guarded,"Version dependency guard");
+    s.toggle("Aryx Weapons Pack",false);
+    const auto bp=s.live+"/plugins/Blueprinter_2.2.";
+    auto currentBp=read(bp+"2.dll");
+    e.run("version","Blueprinter","2.2.1");
+    require(!QFileInfo::exists(bp+"2.dll") && QFileInfo::exists(bp+"1.dll"),"Versioned DLL replacement");
+    e.run("rollback","Blueprinter","2.2.2");
+    require(read(bp+"2.dll")==currentBp && !QFileInfo::exists(bp+"1.dll"),"Versioned DLL restore");
+    s.toggle("Aryx Weapons Pack",true);
+    auto extension=s.live+"/plugins/CNO-Extensions/";
+    auto oldDll=read(extension+"CnoExtensions.dll"),font=read(extension+"ChakraPetch-SemiBold.ttf");
+    auto oldTag=fileVersion(extension+"CnoExtensions.dll");
+    e.loadVersions(s,"CNO-Extensions",false);
+    e.run("version","CNO-Extensions",oldTag=="0.4.6"?"0.4.4":"0.4.6");
+    e.run("rollback","CNO-Extensions",oldTag);
+    require(read(extension+"CnoExtensions.dll")==oldDll && read(extension+"ChakraPetch-SemiBold.ttf")==font,"Multi-file restore");
+    logLine("Damaged backup rejected; versioned DLL and multi-file rollback passed");
+    e.loadVersions(s,"NO-GPD",false);
+    logLine("Verified NO-GPD downgrade, pack isolation, external changes, offline restore and dependency protection");
     write(s.live+"/config/check","before");
     mkdir(s.live+"/config/z");
     try {e.install(s,{{"BepInEx/config/check","after"},{"BepInEx/config/z","fail"}});}
@@ -204,6 +252,9 @@ public:
         if(seen) prefs.setValue("QuickGuideSeen",1);
     }
     Q_INVOKABLE QString local(QUrl url) {return url.toLocalFile();}
+    Q_INVOKABLE bool sameVersion(QString a,QString b) {
+        return !a.isEmpty() && QVersionNumber::fromString(a).normalized()==QVersionNumber::fromString(b).normalized();
+    }
     Q_INVOKABLE void checkInBackground() {
         if(test) return;
         auto watcher=new QFutureWatcher<QString>(this);
@@ -273,7 +324,10 @@ int main(int argc,char **argv) {
     app.setWindowIcon(QIcon(":/launcher.ico"));
     Controller bridge;
     try {
-        if(test) require(tmp.isValid(),"Test directory");
+        if(test) {
+            require(tmp.isValid(),"Test directory");
+            app.setProperty("isolatedTestRoot",tmp.path());
+        }
         bridge.start(test?tmp.path():QString());
     } catch(QString message) {logLine(message);return 2;}
     QQmlApplicationEngine ui;
@@ -450,8 +504,17 @@ int main(int argc,char **argv) {
             window->grabWindow().save(QDir::tempPath()+"/opencode/dnl-diagnostics.png");
             window->setProperty("diagnosticTab",1);
         });
-        QTimer::singleShot(8750,Qt::PreciseTimer,[window]{
+        QTimer::singleShot(8750,Qt::PreciseTimer,[window,&bridge]{
             window->grabWindow().save(QDir::tempPath()+"/opencode/dnl-errors.png");
+            bridge.run("switch","dunlun","");
+        });
+        QTimer::singleShot(9420,Qt::PreciseTimer,[window]{
+            QQmlExpression open(qmlContext(window),window,"if(db.active==='dunlun' && db.versions.length>=4){page='home';picker.open()}else throw Error('missing versions')");
+            open.evaluate();
+            if(open.hasError()){logLine(open.error().toString());QCoreApplication::exit(20);}
+        });
+        QTimer::singleShot(9890,Qt::PreciseTimer,[window]{
+            window->grabWindow().save(QDir::tempPath()+"/opencode/dnl-versions.png");
             logLine("PASS");QCoreApplication::quit();
         });
     }

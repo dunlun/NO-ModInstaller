@@ -1,11 +1,15 @@
-**[Download DNL 0.9.2 Beta for Windows x64](https://github.com/dunlun/NO-ModInstaller/releases/download/v0.9.2/DNL-Setup.exe)** · [Guide](https://github.com/dunlun/NO-ModInstaller#diagnose-a-modpack)
+**[Download DNL 0.9.3 Beta for Windows x64](https://github.com/dunlun/NO-ModInstaller/releases/download/v0.9.3/DNL-Setup.exe)** · [Guide](https://github.com/dunlun/NO-ModInstaller#choose-a-mod-version)
 
-- **Diagnostics** checks the active pack for possible duplicate DLLs, missing catalog dependencies and an incomplete BepInEx 5 installation.
-- **Find mod** opens the browser with the missing dependency selected for search. Review duplicate paths before making changes: shared libraries can have matching names.
-- **Log errors** and **Log warnings** read the last 1 MiB of the local BepInEx log, showing up to 100 matches per tab. The log may be from an earlier session. DNL does not upload it or automatically change your plugins.
+Close Nuclear Option and select the pack you want to change.
 
-![Example scan of a test pack](https://raw.githubusercontent.com/dunlun/NO-ModInstaller/v0.9.2/qt/diagnostics.png)
+- **Browse mods → Details → Versions** lists matching stable releases. DNL verifies SHA-256 checksums before installation. A bundled list is available if GitHub limits requests.
+- **Roll back to…** restores the last version replaced in this pack by DNL 0.9.3 or later. It checks the current files and local backup before restoring. No internet connection is required for rollback.
+- Disable dependent mods before downgrading a required plugin. Older builds may be incompatible. **Update all** can replace your selection.
 
-In DNL Beta, press **Update launcher**. Earlier 2.x users should close DNL and run the installer once. The Windows build is unsigned.
+![DNL mod version picker](https://raw.githubusercontent.com/dunlun/NO-ModInstaller/v0.9.3/qt/versions.png)
 
-**Русский:** раздел **Диагностика** проверяет загрузчик, возможные дубликаты DLL и зависимости активной сборки. Кнопка **Найти мод** открывает каталог. Ошибки и предупреждения из журнала BepInEx отображаются отдельно. Журнал остаётся на компьютере.
+Version selection applies to supported catalog plugins. Imported files and Frame Generation are excluded. Deleting a plugin still creates no backup.
+
+Use **Update launcher** in DNL Beta or run the unsigned installer above.
+
+**Русский:** закройте игру и выберите активную сборку. Откройте **Каталог модов → Подробнее → Версии**. Кнопка **Откатить до…** восстанавливает предыдущие файлы из локальной копии, созданной при замене мода в этой сборке начиная с DNL 0.9.3. Обновление всех модов может заменить выбранную версию.
