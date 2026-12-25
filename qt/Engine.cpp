@@ -18,7 +18,7 @@ static bool newer(QString a,QString b) {
 static QByteArray get(QString url,int limit,std::function<void(qint64,qint64)> report={}) {
     QNetworkAccessManager net;
     QNetworkRequest req{QUrl(url)};
-    req.setRawHeader("User-Agent","DNL/0.9.3");
+    req.setRawHeader("User-Agent","DNL/0.9.4");
     req.setTransferTimeout(limit<=4194304?6000:20000);
     auto reply=net.get(req);
     if(report) QObject::connect(reply,&QNetworkReply::downloadProgress,reply,report);
@@ -265,7 +265,9 @@ Array Engine::rows(Store &s) const {
         m["enabled"]=mod.on;
         m["included"]=preview.contains(key);
         m["asset"]=str(m,key==gpd && items.value(aryx.toCaseFolded()).on?"aryxUrl":"url").section('/',-1);
-        m["previewAsset"]=str(m,key==gpd && preview.contains(aryx)?"aryxUrl":"url").section('/',-1);
+        auto planned=pinned.value(key,m);
+        m["previewVersion"]=planned["version"];
+        m["previewAsset"]=str(planned,key==gpd && preview.contains(aryx)?"aryxUrl":"url").section('/',-1);
         result.append(m);
     }
     return result;
@@ -306,7 +308,7 @@ Object Engine::state(Store &s) const {
     }
     return {{"valid",true},{"ready",s.ready()},{"active",s.active},{"packs",s.packs()},{"trash",s.packs(true)},
         {"mods",mods},{"catalog",data},{"assets",assets},{"repo",repo},{"preview",previewName},{"warning",warning},
-        {"update",update},{"report",report},{"sort",s.sortMode()},
+        {"update",update},{"report",report},{"sort",s.sortMode()},{"sharing",sharing},{"pinned",!pinned.isEmpty()},
         {"versions",versionPack==s.active?versions:Array{}},{"versionMod",versionPack==s.active?versionMod:QString()}};
 }
 void Engine::loadPack(QString file) {
@@ -319,7 +321,87 @@ void Engine::loadPack(QString file) {
         require(catalog.contains(key),"Unsupported mod: "+key);
         if(key!=graphics) list<<key<<strings(catalog[key]["requires"]);
     }
-    list.removeDuplicates();preview=list;previewName=str(p,"name");
+    list.removeDuplicates();preview=list;previewName=str(p,"name");pinned.clear();
+}
+
+// DNL1 identifiers are permanent. Append new entries without reordering old ones.
+static const QStringList shareIds={aryx,"Blueprinter","CNO-EVIL","CNO-Extensions","Input Device Lock",
+                                  "Loadout Camera",gpd,"NO-HOTAS","NOControllerVibration"};
+static constexpr auto encoding=QByteArray::Base64UrlEncoding|QByteArray::OmitTrailingEquals;
+static QString packCode(QByteArray data) {
+    // Detect copy/paste mistakes. Only the launcher's catalog can supply download URLs.
+    auto check=QCryptographicHash::hash(data,QCryptographicHash::Sha256).left(4);
+    return "DNL1-"+QString::fromLatin1((data+check).toBase64(encoding));
+}
+Object Engine::sharePack(const Store &s,QString name) const {
+    auto display=name=="My original setup"?QString("default"):name;
+    QByteArray current=display.toUtf8(),exact=current;
+    QStringList included;
+    int excluded=0;
+    bool canPin=true;
+    for(auto m:s.contents(name)) {
+        int index=shareIds.indexOf(m.name);
+        if(index<0 || !catalog.contains(m.name) || !m.importId.isEmpty()) {++excluded;continue;}
+        require(!included.contains(m.name),"Resolve duplicate plugins before sharing.");
+        included<<m.name;
+        auto relative=targets.value(m.name,m.leaf);
+        auto version=relative.section('/',0,0).compare(m.leaf,Qt::CaseInsensitive)==0?
+            fileVersion(m.root+"/plugins/"+relative):QString();
+        if(!matches(version,"\\d+(\\.\\d+){1,3}") || version.size()>31) canPin=false;
+        auto token=QByteArray("|")+char('A'+index);
+        current+=token;exact+=token+version.toLatin1();
+    }
+    for(auto key:included) for(auto dep:strings(catalog.value(key)["requires"]))
+        if(!included.contains(dep)) canPin=false;
+    return {{"name",display},{"mods",Array::fromStringList(included)},{"excluded",excluded},
+            {"current",included.isEmpty()?QString():packCode(current)},
+            {"exact",canPin && !included.isEmpty()?packCode(exact):QString()}};
+}
+void Engine::loadCode(const Store &s,QString code,bool useCurrent,bool online) {
+    const QString invalid="Invalid or incomplete DNL code.";
+    code=code.trimmed();
+    require(code.size()<=1024 && code.startsWith("DNL1-"),invalid);
+    auto bytes=QByteArray::fromBase64(code.mid(5).toLatin1(),encoding|QByteArray::AbortOnBase64DecodingErrors);
+    require(bytes.size()>6 && packCode(bytes.chopped(4))==code,invalid);
+    auto parts=bytes.chopped(4).split('|');
+    auto name=QString::fromUtf8(parts.takeFirst());
+    require(matches(name,"[\\p{L}\\p{N}_ -]{1,48}") && name.trimmed()==name && !parts.isEmpty(),invalid);
+    QStringList mods;
+    QMap<QString,QString> requested;
+    for(auto token:parts) {
+        require(!token.isEmpty() && token.size()<=32,invalid);
+        auto key=shareIds.value(token[0]-'A');
+        require(!key.isEmpty() && catalog.contains(key) && !mods.contains(key),invalid);
+        mods<<key;
+        if(token.size()>1) {
+            auto version=QString::fromLatin1(token.mid(1));
+            require(matches(version,"\\d+(\\.\\d+){1,3}"),invalid);
+            requested[key]=version;
+        }
+    }
+    require(requested.isEmpty() || requested.size()==mods.size(),invalid);
+    for(auto key:QStringList(mods)) mods<<strings(catalog.value(key)["requires"]);
+    mods.removeDuplicates();
+    QMap<QString,Object> resolved;
+    warning.clear();
+    if(!useCurrent && !requested.isEmpty()) {
+        require(mods.size()==requested.size(),invalid);
+        auto lookup=*this;
+        for(auto key:mods) {
+            auto wanted=QVersionNumber::fromString(requested[key]).normalized();
+            for(int attempt=0;attempt<(online?2:1);++attempt) {
+                lookup.loadVersions(s,key,attempt==1);
+                for(auto entry:lookup.versions) {
+                    if(QVersionNumber::fromString(str(entry.toObject(),"version")).normalized()==wanted) {
+                        resolved[key]=entry.toObject();break;
+                    }
+                }
+                if(resolved.contains(key)) break;
+            }
+            require(resolved.contains(key),"Version unavailable: "+key+" "+requested[key]);
+        }
+    } else if(online) refresh();
+    pinned=resolved;preview=mods;previewName=name;
 }
 Payload Engine::prepare(QStringList mods,bool weapons) {
     Payload files;
@@ -446,7 +528,7 @@ void Engine::checkLauncher() {
 Object Engine::betaUpdate(const Array &releases) {
     // GitHub's latest endpoint excludes betas and still points at the old 2.x series.
     Object result;
-    QString current="0.9.3";
+    QString current="0.9.4";
     for(auto entry:releases) {
         auto r=entry.toObject();
         auto tag=str(r,"tag_name");
@@ -484,16 +566,23 @@ void Engine::run(QString op,QString arg,QString value) {
     if(op=="order") {s.reorder(arg,value.toInt());return;}
     if(op=="sort") {s.sort(arg.toInt());return;}
     if(op=="preview") {loadPack(arg);refresh();return;}
+    if(op=="share") {sharing=sharePack(s,arg);return;}
+    if(op=="code") {loadCode(s,arg,value=="current");return;}
     if(op=="export") {
-        QStringList list;
-        for(auto m:s.contents(arg)) if(m.importId.isEmpty() && catalog.contains(m.name)) list<<m.name;
+        auto pack=sharePack(s,arg);
         require(value.endsWith(".json",Qt::CaseInsensitive),"Choose a JSON file.");
-        write(value,QJsonDocument(Object{{"format",1},{"name",arg=="My original setup"?QString("default"):arg},{"mods",Array::fromStringList(list)}}).toJson());return;
+        write(value,QJsonDocument(Object{{"format",1},{"name",pack["name"]},{"mods",pack["mods"]}}).toJson());return;
     }
     require(s.ready(),"Install BepInEx first.");
     if(op=="versions") {loadVersions(s,arg);return;}
     if(op=="catalog" || op=="updates") {refresh();return;}
-    if(op=="pack") {require(!previewName.isEmpty(),"Preview the pack first.");s.create(arg,{},prepare(preview,preview.contains(aryx)));return;}
+    if(op=="pack") {
+        require(!previewName.isEmpty(),"Preview the pack first.");
+        s.closed();s.checkNewName(arg);
+        auto request=*this;
+        for(auto key:pinned.keys()) request.catalog[key]=pinned.value(key);
+        s.create(arg,{},request.prepare(preview,preview.contains(aryx)));return;
+    }
     if(op=="local") {s.importFile(QFileInfo(arg).fileName(),read(arg));return;}
     if(op=="github") {
         arg.remove(QRegularExpression("^https://github\\.com/")).remove(QRegularExpression("/$"));

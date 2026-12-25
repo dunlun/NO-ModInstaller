@@ -45,8 +45,8 @@ static void tests(Engine &e,QString root) {
         Object asset{{"name","DNL-Setup.exe"},{"digest","sha256:"+QString(64,'a')},{"size",100}};
         return Object{{"tag_name",tag},{"draft",draft},{"prerelease",beta},{"assets",Array{asset}}};
     };
-    require(Engine::betaUpdate({release("v2.3.0",false),release("v2.3.1"),release("v0.9.3"),
-        release("v0.9.4",true,true),release("v0.8.9")}).isEmpty(),"Unexpected beta update");
+    require(Engine::betaUpdate({release("v2.3.0",false),release("v2.3.1"),release("v0.9.4"),
+        release("v0.9.5",true,true),release("v0.8.9")}).isEmpty(),"Unexpected beta update");
     require(Engine::betaUpdate({release("v0.10.0"),release("v0.9.9")})["tag"]=="v0.10.0","Beta ordering");
     logLine("Beta channel filtering and version ordering passed");
     e.path=root;
@@ -133,6 +133,45 @@ static void tests(Engine &e,QString root) {
     auto latestGpd=fileVersion(gpdFile);
     e.run("version","NO-GPD","0.9.1");
     require(fileVersion(gpdFile)=="0.9.1" && read(s.library+"/Training/plugins/NO-GPD/NO-GPD.dll")==originalGpd,"Scoped version change");
+    {
+        Engine receiver;receiver.path=root;
+        auto shared=e.sharePack(s,s.active);
+        auto code=shared["exact"].toString();
+        receiver.loadCode(s,code,false,false);
+        require(receiver.preview.size()==9 && receiver.pinned.size()==9 &&
+                receiver.pinned["NO-GPD"]["version"]=="0.9.1","Pinned preview");
+        receiver.run("pack","Импорт");
+        require(s.active=="dunlun" && read(s.library+"/Импорт/plugins/NO-GPD/NO-GPD.dll")==read(gpdFile),
+                "Pinned pack byte comparison");
+        auto russian=e.sharePack(s,"Импорт");
+        receiver.loadCode(s,russian["current"].toString(),false,false);
+        require(receiver.previewName=="Импорт" && receiver.pinned.isEmpty() && receiver.preview.size()==9,"Unicode inactive pack");
+        receiver.loadCode(s,code,true,false);
+        require(receiver.pinned.isEmpty(),"Override shared versions");
+        receiver.loadCode(s,code,false,false);
+        receiver.loadPack({});
+        require(receiver.pinned.isEmpty(),"JSON reset pinned versions");
+        auto damaged=code;damaged[8]=damaged[8]=='a'?'b':'a';
+        auto encoded=[](QByteArray data) {
+            auto check=QCryptographicHash::hash(data,QCryptographicHash::Sha256).left(4);
+            return "DNL1-"+QString::fromLatin1((data+check).toBase64(QByteArray::Base64UrlEncoding|QByteArray::OmitTrailingEquals));
+        };
+        for(auto bad:QStringList{damaged,code.chopped(3),"https://example.org/mod.zip",QString(2048,'A'),
+                                 encoded("../bad|B"),encoded("test|X"),encoded("test|A1.1.4"),encoded("test|B99.99.99"),
+                                 encoded("test|B|B"),encoded("test|Bhttps://example.org/file")}) {
+            bool rejected=false;
+            try {receiver.loadCode(s,bad,false,false);} catch(const QString &){rejected=true;}
+            require(rejected,"Invalid code accepted");
+        }
+        receiver.loadCode(s,encoded("test|A"),false,false);
+        require(receiver.preview.contains("Blueprinter"),"Automatic dependencies");
+        s.remove("Импорт");
+        s.toggle("Personal",true);
+        auto withLocal=e.sharePack(s,s.active);
+        require(withLocal["excluded"]==1 && withLocal["exact"]==code,"Private imports excluded");
+        s.toggle("Personal",false);
+        logLine("Pinned and current codes, inactive pack, Unicode, import privacy and malformed codes passed");
+    }
     Engine restarted;restarted.path=root;
     auto downgraded=read(gpdFile);
     write(gpdFile,downgraded+"changed");
@@ -515,6 +554,27 @@ int main(int argc,char **argv) {
         });
         QTimer::singleShot(9890,Qt::PreciseTimer,[window]{
             window->grabWindow().save(QDir::tempPath()+"/opencode/dnl-versions.png");
+            QQmlExpression share(qmlContext(window),window,"picker.close();go('packs');exporting='dunlun';send('share',exporting)");
+            share.evaluate();
+            if(share.hasError()){logLine(share.error().toString());QCoreApplication::exit(21);}
+        });
+        QTimer::singleShot(10500,Qt::PreciseTimer,[window]{
+            window->grabWindow().save(QDir::tempPath()+"/opencode/dnl-share.png");
+            QQmlExpression receive(qmlContext(window),window,"if(!shareBox.visible || !shareBox.code)throw Error('Missing code');shareBox.close();ru=true;codeField.text=shareBox.code;receive.open()");
+            receive.evaluate();window->resize(840,560);
+            if(receive.hasError()){logLine(receive.error().toString());QCoreApplication::exit(22);}
+        });
+        QTimer::singleShot(11000,Qt::PreciseTimer,[window]{
+            window->grabWindow().save(QDir::tempPath()+"/opencode/dnl-import-ru.png");
+            QQmlExpression preview(qmlContext(window),window,"previewCode.click()");
+            preview.evaluate();
+            if(preview.hasError()){logLine(preview.error().toString());QCoreApplication::exit(23);}
+        });
+        QTimer::singleShot(11700,Qt::PreciseTimer,[window]{
+            if(window->property("page")!="preview" || window->property("packName")!="dunlun 2"){
+                logLine("Preview name collision failed");QCoreApplication::exit(24);return;
+            }
+            window->grabWindow().save(QDir::tempPath()+"/opencode/dnl-shared-preview.png");
             logLine("PASS");QCoreApplication::quit();
         });
     }

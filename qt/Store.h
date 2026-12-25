@@ -44,6 +44,7 @@ public:
     void closed() const;
     bool ready() const;
     QStringList names() const;
+    void checkNewName(const QString &name) const {available(name);}
     int sortMode() const;
     QStringList ordered() const;
     void reorder(QString name,int delta);

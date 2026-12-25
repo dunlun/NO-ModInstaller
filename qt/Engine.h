@@ -7,6 +7,10 @@ struct Engine {
     QByteArray download(QString url,QString digest,int index=1,int count=1);
     QString path,warning,previewName,repo,installer;
     QStringList preview;
+    fs::Object sharing;
+    QMap<QString,fs::Object> pinned;
+    fs::Object sharePack(const Store &s,QString name) const;
+    void loadCode(const Store &s,QString code,bool useCurrent=false,bool online=true);
     QMap<QString,fs::Object> catalog;
     fs::Array assets;
     fs::Object update;

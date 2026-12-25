@@ -75,7 +75,10 @@ ApplicationWindow {
     function t(en,rs) {return ru?rs:en}
     function message(msg) {
         if(!ru) return msg
+        if(msg.startsWith("Version unavailable: ")) return "Версия недоступна: "+msg.slice(21)
         return ({
+            "Invalid or incomplete DNL code.":"Неверный или неполный код DNL.",
+            "Resolve duplicate plugins before sharing.":"Устраните дубликаты модов перед отправкой.",
             "Close Nuclear Option first.":"Сначала закройте Nuclear Option.",
             "Installed files changed. Rollback cancelled.":"Установленные файлы изменились. Откат отменён.",
             "Backup checksum mismatch.":"Контрольная сумма резервной копии не совпадает. Откат отменён.",
@@ -116,6 +119,15 @@ ApplicationWindow {
         backend.run(op,String(arg),String(value))
     }
     function go(p) {page=p;query="";search.clear();note="";failed=false}
+    function suggestedPack(name) {
+        const used=(db.packs||[]).map(p=>label(p.name).toLowerCase())
+        let candidate=name
+        for(let i=2;used.includes(candidate.toLowerCase());i++) {
+            const suffix=" "+i
+            candidate=name.slice(0,48-suffix.length).trim()+suffix
+        }
+        return candidate
+    }
     function full() {
         if(visibility===Window.FullScreen) {
             if(maximizedBefore) showMaximized(); else showNormal()
@@ -171,7 +183,9 @@ ApplicationWindow {
         function onAvailable(tag) {upgradeTag=tag}
         function onFinished(op,error) {
             toggling=false
+            if(op==="code" && error) {receive.problem=error;receive.open();return}
             if(error) {failed=true;note=error;return}
+            if(op==="share") {shareBox.exact=!!db.sharing.exact;shareBox.open();return}
             if(op==="toggle") return
             if(op==="versions") {picker.open();return}
             if(op==="version" || op==="rollback") {
@@ -183,15 +197,15 @@ ApplicationWindow {
                 go("diagnostics")
                 return
             }
-            if(op==="catalog" || op==="updates" || op==="preview") {
-                go(op);note=db.warning||"";failed=!!note
-                if(op==="preview") packName=db.preview
+            if(op==="catalog" || op==="updates" || op==="preview" || op==="code") {
+                go(op==="code"?"preview":op);note=db.warning||"";failed=!!note
+                if(page==="preview") packName=suggestedPack(db.preview)
             } else if(op==="github") go("assets")
             else if(op==="pack" || op==="new" || op==="clone" || op==="restore") go("packs")
             else if(op==="switch" || op==="asset" || op==="local" || op==="scan") go("home")
             else if(op==="check") {
                 upgradeTag=(db.update||{}).tag||""
-                if(upgradeTag) ask(t("Update launcher","Обновить лаунчер"),"DNL  0.9.3 Beta   →   "+upgradeTag,"upgrade")
+                if(upgradeTag) ask(t("Update launcher","Обновить лаунчер"),"DNL  0.9.4 Beta   →   "+upgradeTag,"upgrade")
                 else note=t("DNL is up to date.","Установлена последняя версия DNL.")
             } else if(op==="removeMod") {
                 note=t("Mod deleted.","Мод удалён.")
@@ -277,7 +291,7 @@ ApplicationWindow {
                     Btn {text:"РУС";primary:ru;Layout.fillWidth:true;onClicked:{ru=true;backend.language(true,false)}}
                 }
                 Rectangle {Layout.topMargin:9;Layout.bottomMargin:4;Layout.fillWidth:true;implicitHeight:1;color:edge}
-                Caption {text:"DNL   /   v0.9.3 Beta";Layout.alignment:Qt.AlignHCenter;Layout.bottomMargin:3}
+                Caption {text:"DNL   /   v0.9.4 Beta";Layout.alignment:Qt.AlignHCenter;Layout.bottomMargin:3}
                 Btn {text:upgradeTag?t("Update to ","Обновить до ")+upgradeTag:t("Update launcher","Обновить лаунчер")
                     primary:!!upgradeTag;Layout.fillWidth:true;onClicked:send("check")
                     ToolTip.visible:hovered;ToolTip.text:t("Check for DNL updates","Проверить обновления DNL")}
@@ -312,7 +326,7 @@ ApplicationWindow {
                     onClicked:Qt.openUrlExternally("https://github.com/dunlun/NO-ModInstaller/issues/new?template=mod-submission.yml")}
                 Btn {visible:page==="catalog";text:t("Refresh","Обновить");onClicked:send("catalog")}
                 Btn {visible:page==="home" && !!db.ready;primary:true;text:t("+  Add mods","+  Добавить моды");onClicked:go("add")}
-                Btn {visible:page==="packs";text:t("Import JSON","Импорт JSON");onClicked:jsonIn.open()}
+                Btn {visible:page==="packs";text:t("Import pack","Импорт");onClicked:{receive.problem="";receive.current=false;codeField.clear();receive.open()}}
                 Btn {visible:page==="packs";text:t("dunlun pack","Сборка dunlun");primary:true;onClicked:send("preview")}
                 Btn {visible:page==="updates";text:t("Update all","Обновить всё");primary:true
                     property var changes:(db.catalog||[]).filter(m=>m.status==="update")
@@ -481,7 +495,8 @@ ApplicationWindow {
                 Btn {text:[t("Manual","Вручную"),"A → Z","Z → A"][db.sort||0];onClicked:send("sort",((db.sort||0)+1)%3)}
             }
             Txt {visible:page==="preview";Layout.fillWidth:true;color:muted;wrapMode:Text.Wrap
-                text:t("Downloads to a new inactive pack. Frame Generation requires separate setup.","Будет создана неактивная сборка. Frame Generation устанавливается отдельно.")}
+                text:db.pinned?t("Matching shared versions. A new inactive pack will be created.","Версии из кода. Будет создана новая неактивная сборка."):
+                    t("Current catalog versions. Downloads to a new inactive pack. Frame Generation requires separate setup.","Версии из каталога. Будет создана неактивная сборка. Frame Generation устанавливается отдельно.")}
             RowLayout {
                 visible:page==="catalog";spacing:7
                 Field {id:findMod;Layout.fillWidth:true;Layout.minimumWidth:90;placeholderText:compact?t("Search mods","Поиск модов"):t("Search mods, authors, dependencies","Поиск по модам, авторам, зависимостям")}
@@ -624,7 +639,7 @@ ApplicationWindow {
                         RowLayout {
                             Layout.fillWidth:true
                             Txt {text:(row.active?"●   ":"")+(list.packs?label(row.m.name):row.m.name);elide:Text.ElideNone;wrapMode:Text.Wrap;Layout.minimumWidth:0;font.pixelSize:16;font.bold:true;Layout.fillWidth:true;color:row.active?mint:"#eaf2fa"}
-                            Txt {visible:!!row.m.version;color:mint;text:(page!=="preview" && row.m.installed && row.m.status==="update"?row.m.installed+"  →  ":"")+(row.m.version||"")}
+                            Txt {visible:!!row.m.version;color:mint;text:page==="preview"?(row.m.previewVersion||""):(row.m.installed && row.m.status==="update"?row.m.installed+"  →  ":"")+(row.m.version||"")}
                             Btn {visible:page==="catalog" || page==="updates";text:t("Details","Подробнее");implicitHeight:30;onClicked:inspectMod(row.m)}
                             Btn {visible:!!row.m.source;text:"GitHub  ↗";flatStyle:true;implicitHeight:28;onClicked:Qt.openUrlExternally(row.m.source)}
                             Btn {visible:page==="assets";text:t("Import","Импорт");onClicked:ask(text,row.m.url,"asset",index)}
@@ -647,7 +662,7 @@ ApplicationWindow {
                             Btn {text:"↓";enabled:index<list.count-1;onClicked:send("order",row.m.name,1)}
                             Btn {text:t("Rename","Название");onClicked:ask(text,label(row.m.name),"rename",row.m.name,label(row.m.name),true)}
                             Btn {text:t("Clone","Копия");onClicked:ask(text,label(row.m.name),"clone",row.m.name,"",true)}
-                            Btn {text:t("Export","Экспорт");onClicked:{exporting=row.m.name;ask(text,t("Only catalog names are shared. Custom imports, settings and files are excluded.","Только названия из каталога. Без импортированных файлов и настроек."),"save")}}
+                            Btn {text:t("Share","Поделиться");onClicked:{exporting=row.m.name;send("share",row.m.name)}}
                             Item {Layout.fillWidth:true}
                             Btn {text:t("Delete","Удалить");danger:true;enabled:!row.active;onClicked:ask(text,label(row.m.name),"delete",row.m.name)}
                         }
@@ -745,7 +760,7 @@ ApplicationWindow {
     }
     DropArea {
         anchors.fill:parent
-        enabled:!!db.ready && !backend.busy && !prompt.visible && !guide.visible && !detailsPanel.visible && !picker.visible
+        enabled:!!db.ready && !backend.busy && !prompt.visible && !guide.visible && !detailsPanel.visible && !picker.visible && !receive.visible && !shareBox.visible
         onEntered:drag=>{drag.accepted=!!localDrop(drag.urls)}
         onDropped:drop=>{
             const file=localDrop(drop.urls)
@@ -861,6 +876,85 @@ ApplicationWindow {
             }
         }
     }
+    Popup {
+        id:shareBox;anchors.centerIn:parent;modal:true;padding:23;width:590
+        property bool exact:true
+        property bool copied:false
+        readonly property var pack:db.sharing||({})
+        readonly property string code:(exact?pack.exact:pack.current)||""
+        onOpened:copied=false
+        onCodeChanged:copied=false
+        background:Card {}
+        contentItem:ColumnLayout {
+            spacing:13
+            Txt {font.bold:true;font.pixelSize:21;Layout.fillWidth:true;text:t("Share pack","Поделиться сборкой")+"  /  "+label(exporting)}
+            Txt {Layout.fillWidth:true;color:mint;wrapMode:Text.Wrap;elide:Text.ElideNone
+                text:(shareBox.pack.mods||[]).join("  ·  ")||t("No enabled catalog plugins to share.","Нет активных модов из каталога.")}
+            Txt {Layout.fillWidth:true;wrapMode:Text.Wrap;elide:Text.ElideNone;color:muted
+                text:t("Only the pack name, catalog mods and optional versions are shared. No files, settings or imports are uploaded.",
+                       "Код содержит название сборки, моды из каталога и при желании их версии. Файлы, настройки и локальные моды не отправляются.")}
+            Txt {visible:!!shareBox.pack.excluded;color:"#f9c780";text:t("Excluded plugins: ","Исключено модов: ")+(shareBox.pack.excluded||0)}
+            RowLayout {
+                visible:!!shareBox.pack.current
+                Btn {text:t("Match versions","Исходные версии");Layout.fillWidth:true;primary:shareBox.exact;enabled:!!shareBox.pack.exact;onClicked:shareBox.exact=true}
+                Btn {text:t("Current catalog","Версии каталога");Layout.fillWidth:true;primary:!shareBox.exact;onClicked:shareBox.exact=false}
+            }
+            Txt {visible:!!shareBox.pack.current && !shareBox.pack.exact;Layout.fillWidth:true;wrapMode:Text.Wrap;color:"#f9c780"
+                text:t("A version or dependency is missing. Share the catalog versions instead.","Не найдена версия или зависимость. Доступны версии каталога.")}
+            TextArea {
+                id:outgoing;visible:!!text;readOnly:true;selectByMouse:true;Layout.fillWidth:true;Layout.minimumWidth:0
+                text:shareBox.code;font.family:"Consolas";font.pixelSize:14;color:mint;padding:12
+                wrapMode:TextEdit.WrapAnywhere;textFormat:TextEdit.PlainText
+                background:Rectangle {color:"#0f161f";border.color:edge;radius:8}
+            }
+            RowLayout {
+                Btn {text:t("Export JSON","Экспорт JSON");flatStyle:true;onClicked:{shareBox.close();jsonOut.open()}
+                    ToolTip.visible:hovered;ToolTip.text:t("Legacy format: names only","Старый формат: только названия")}
+                Item {Layout.fillWidth:true}
+                Btn {text:t("Close","Закрыть");onClicked:shareBox.close()}
+                Btn {text:shareBox.copied?t("Copied","Скопировано"):t("Copy code","Копировать код");primary:true;enabled:!!shareBox.code
+                    onClicked:{outgoing.selectAll();outgoing.copy();shareBox.copied=true}}
+            }
+        }
+    }
+    Popup {
+        id:receive;anchors.centerIn:parent;modal:true;padding:23;width:590
+        property bool current:false
+        property string problem:""
+        onOpened:codeField.forceActiveFocus()
+        background:Card {}
+        contentItem:ColumnLayout {
+            spacing:14
+            Txt {text:t("Import pack","Импорт сборки");font.bold:true;font.pixelSize:21}
+            Txt {Layout.fillWidth:true;wrapMode:Text.Wrap;elide:Text.ElideNone;color:muted
+                text:t("Paste a DNL code or open a JSON file. Review the mods before downloading. Your active pack stays unchanged.",
+                       "Вставьте код DNL или откройте JSON. Перед скачиванием проверьте список модов. Активная сборка не изменится.")}
+            RowLayout {
+                ScrollView {
+                    Layout.fillWidth:true;Layout.minimumWidth:0;Layout.preferredHeight:84;clip:true
+                    ScrollBar.horizontal.policy:ScrollBar.AlwaysOff
+                    TextArea {
+                        id:codeField;placeholderText:"DNL1-…";selectByMouse:true;font.family:"Consolas";padding:10
+                        color:"#ecf2fa";placeholderTextColor:muted;wrapMode:TextEdit.WrapAnywhere;textFormat:TextEdit.PlainText
+                        background:Rectangle {color:"#0f161f";border.color:codeField.activeFocus?mint:edge;radius:8}
+                        onTextChanged:receive.problem=""
+                        Keys.onReturnPressed:event=>{if(previewCode.enabled) previewCode.click();event.accepted=true}
+                    }
+                }
+                Btn {text:t("Paste","Вставить");onClicked:{codeField.selectAll();codeField.paste()}}
+            }
+            Btn {flatStyle:true;text:(receive.current?"✓  ":"○  ")+t("Use current versions instead","Заменить версии на текущие из каталога")
+                onClicked:receive.current=!receive.current}
+            Txt {visible:!!receive.problem;Layout.fillWidth:true;color:"#ffaaa2";wrapMode:Text.Wrap;text:message(receive.problem)}
+            RowLayout {
+                Btn {text:t("Import JSON","Импорт JSON");flatStyle:true;onClicked:{receive.close();jsonIn.open()}}
+                Item {Layout.fillWidth:true}
+                Btn {text:t("Cancel","Отмена");onClicked:receive.close()}
+                Btn {id:previewCode;primary:true;text:t("Preview","Просмотр");enabled:!!codeField.text.trim() && codeField.length<=1024
+                    onClicked:{receive.close();send("code",codeField.text.trim(),receive.current?"current":"exact")}}
+            }
+        }
+    }
     FolderDialog {id:folder;onAccepted:send("folder",backend.local(selectedFolder))}
     FileDialog {id:jsonIn;nameFilters:["Modpack (*.json)"];onAccepted:send("preview",backend.local(selectedFile))}
     FileDialog {id:jsonOut;fileMode:FileDialog.SaveFile;defaultSuffix:"json";nameFilters:["Modpack (*.json)"];onAccepted:send("export",exporting,backend.local(selectedFile))}
@@ -880,8 +974,7 @@ ApplicationWindow {
                 Btn {text:prompt.op==="removeMod"?t("Yes","Да"):t("Continue","Продолжить");danger:prompt.op==="removeMod";primary:!danger;enabled:!prompt.edit || !!entry.text.trim()
                     onClicked:{
                         prompt.close()
-                        if(prompt.op==="save") jsonOut.open()
-                        else if(["new","clone","github"].includes(prompt.op)) send(prompt.op,entry.text.trim(),prompt.arg)
+                        if(["new","clone","github"].includes(prompt.op)) send(prompt.op,entry.text.trim(),prompt.arg)
                         else send(prompt.op,prompt.arg,entry.text.trim())
                     }}
             }

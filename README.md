@@ -2,7 +2,7 @@
 
 Manage BepInEx mods for Nuclear Option on Windows x64. Switch between modpacks, import your own plugins, and check for updates directly from the authors’ GitHub releases.
 
-**[Download DNL 0.9.3 Beta for Windows x64](https://github.com/dunlun/NO-ModInstaller/releases/download/v0.9.3/DNL-Setup.exe)** · [Beta notes](https://github.com/dunlun/NO-ModInstaller/releases/tag/v0.9.3) · [Русский](#русский)
+**[Download DNL 0.9.4 Beta for Windows x64](https://github.com/dunlun/NO-ModInstaller/releases/download/v0.9.4/DNL-Setup.exe)** · [Beta notes](https://github.com/dunlun/NO-ModInstaller/releases/tag/v0.9.4) · [Русский](#русский)
 
 **Coming from 2.x?** Close DNL and run the beta installer linked above once. Version numbering has restarted at 0.9.0. Your settings and modpacks carry over. GitHub’s “Latest” link excludes pre-releases.
 
@@ -72,17 +72,28 @@ The top bar tracks the current file. It shows bytes received and a percentage wh
 
 ## Preview and share modpacks
 
+1. In **Modpacks**, click **Share** on an active or inactive pack.
+2. Choose **Match versions** to include detected versions or **Current catalog** for a shorter code. Click **Copy code** and send it to a friend.
+3. Your friend opens **Modpacks → Import pack**, pastes the `DNL1-` code and clicks **Preview**. If a release is unavailable, choose **Use current versions instead** and preview again.
+4. Review the mods, versions and filenames. **Download pack** creates a new inactive pack. Select **Switch** when ready to play.
+
+![Share a modpack with a DNL code](qt/share.png)
+
+The code contains the pack name, enabled catalog plugins and optional version numbers. Anyone with the code can read it. Local imports, settings, paths and binaries stay on your PC. DNL looks up the files in its own catalog and verifies the downloads. No sharing account or hosting service is needed.
+
+For older launchers, **Share → Export JSON** saves a names-only list. Open it with **Import pack → Import JSON**. Use **Clone** to try changes in a local copy.
+
 Open **Modpacks → dunlun pack** to review nine optional plugins. Click **GitHub** beside any mod to read its documentation. **Download pack** creates a separate, inactive pack. Click **Switch** when you’re ready. Frame Generation has its own setup under **Add mods → Browse catalog**.
 
 ![Pack preview with descriptions, dependencies, release filenames and GitHub links](qt/preview.png)
-
-Use **Clone** to try changes in a copy of your current pack. **Export** shares a JSON list of catalog mods. Personal settings, custom imports and binaries stay on your PC. Friends can open **Import JSON** to preview the list.
 
 The Qt and Windows Forms editions share the same profiles. Back up `BepInEx` and `NO-ModInstaller-profiles` before changing an existing setup.
 
 ## Русский
 
-**[Скачать DNL 0.9.3 Beta для Windows x64](https://github.com/dunlun/NO-ModInstaller/releases/download/v0.9.3/DNL-Setup.exe)**. Для перехода с 2.x закройте лаунчер и запустите установщик вручную. При первой установке выберите отдельную папку для DNL. В лаунчере проверьте путь к папке Nuclear Option. Кнопка **Установить BepInEx** устанавливает только загрузчик.
+**[Скачать DNL 0.9.4 Beta для Windows x64](https://github.com/dunlun/NO-ModInstaller/releases/download/v0.9.4/DNL-Setup.exe)**. Для перехода с 2.x закройте лаунчер и запустите установщик вручную. При первой установке выберите отдельную папку для DNL. В лаунчере проверьте путь к папке Nuclear Option. Кнопка **Установить BepInEx** устанавливает только загрузчик.
+
+**Сборки → Поделиться → Копировать код**: выберите исходные версии или версии каталога. Получателю нужно открыть **Сборки → Импорт**, вставить код и нажать **Просмотр**. После скачивания новая сборка останется неактивной до переключения. Для обмена со старыми версиями доступен экспорт JSON.
 
 В разделе **Каталог модов** ищите моды по названию, автору и зависимостям. Нажмите **Подробнее**, чтобы проверить версию, требования и список изменений. Для импорта перетащите один DLL или ZIP в окно DNL. Кнопка **Предложить мод** открывает публичную форму на GitHub.
 
