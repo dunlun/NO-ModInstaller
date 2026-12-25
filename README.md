@@ -105,4 +105,12 @@ The Qt and Windows Forms editions share the same profiles. Back up `BepInEx` and
 
 ![Управление сборками на русском языке в компактном окне](qt/packs-ru.png)
 
-[Build the Qt launcher](qt/README.md#build) · [Mod catalog](catalog.json) · [Windows Forms archive](LEGACY.md)
+## Build from source
+
+On Windows x64, run this from the repository root to download the build tools, compile DNL and create `dist\DNL-Setup.exe`:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\qt\setup-build.ps1 -Build
+```
+
+[Build options and tests](qt/README.md#build) · [Mod catalog](catalog.json) · [Windows Forms archive](LEGACY.md)

@@ -1,16 +1,29 @@
-param($Sdk="$env:TEMP\opencode\qt-sdk",$Mingw="$Sdk\Tools\mingw1310_64",$Nsis="$env:TEMP\opencode\nsis",[switch]$Package,[switch]$Test)
+param($Sdk,$Mingw,$Nsis,[switch]$Package,[switch]$Test,[string]$ToolsRoot="$env:LOCALAPPDATA\DNL-Build")
 $ErrorActionPreference='Stop'
-$env:PATH="$Sdk\bin;$Mingw\bin;$env:PATH"
+$ToolsRoot=$ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($ToolsRoot)
+if(!$Sdk){$Sdk="$ToolsRoot\qt-6.8.2"}
+if(!$Mingw){$Mingw="$Sdk\Tools\mingw1310_64"}
+if(!$Nsis){$Nsis="$ToolsRoot\nsis-3.0.4.1"}
+if(!(Test-Path "$Sdk\bin\qmake.exe") -or !(Test-Path "$Mingw\bin\g++.exe") -or ($Package -and !(Test-Path "$Nsis\makensis.exe"))){
+    throw 'Missing build tools. Run .\qt\setup-build.ps1 first or specify -Sdk, -Mingw and -Nsis.'
+}
 $root=Split-Path $PSScriptRoot
 $out="$root\dist\qt"
-$work="$env:TEMP\opencode\no-qt-build"
-New-Item $work,$out -ItemType Directory -Force | Out-Null
+$work="$env:TEMP\opencode\dnl-$([guid]::NewGuid().ToString('N'))"
+New-Item $work,$out,"$ToolsRoot\downloads" -ItemType Directory -Force | Out-Null
+$oldPath=$env:PATH
 Push-Location $work
 try {
-    $zip="$env:TEMP\opencode\miniz-3.1.2.zip"
-    if(!(Test-Path $zip)){curl.exe -fsSL https://github.com/richgel999/miniz/releases/download/3.1.2/miniz-3.1.2.zip -o $zip}
-    if((Get-FileHash $zip).Hash -ne 'f0446d863f9c19926ad9483c523fdc42e42b8d4a6a431d27e09d49c79a140d9a'){throw 'Invalid miniz'}
+    $env:PATH="$Sdk\bin;$Mingw\bin;$oldPath"
+    $zip="$ToolsRoot\downloads\miniz-3.1.2.zip"
+    $digest='f0446d863f9c19926ad9483c523fdc42e42b8d4a6a431d27e09d49c79a140d9a'
+    if(!(Test-Path $zip) -or (Get-FileHash $zip).Hash -ne $digest){
+        curl.exe -q -fsSL --proto '=https' --retry 2 https://github.com/richgel999/miniz/releases/download/3.1.2/miniz-3.1.2.zip -o miniz.zip
+        if($LASTEXITCODE -or (Get-FileHash miniz.zip).Hash -ne $digest){throw 'Cannot download verified miniz'}
+        Move-Item miniz.zip $zip -Force
+    }
     tar -xf $zip miniz.c miniz.h LICENSE
+    if($LASTEXITCODE){throw 'Cannot extract miniz'}
     Copy-Item "$PSScriptRoot\*","$root\catalog.json","$root\dunlun.json" .
     g++ -std=c++17 -O2 icon.cpp "-I$Sdk\include" "-I$Sdk\include\QtCore" "-I$Sdk\include\QtGui" "-I$Sdk\include\QtSvg" "-L$Sdk\lib" -lQt6Svg -lQt6Gui -lQt6Core -o render-icon.exe
     if($LASTEXITCODE){throw 'Icon tool build failed'}
@@ -50,4 +63,8 @@ try {
         Get-Content "$env:TEMP\opencode\no-qt-test.log" -Encoding UTF8
         if($p.ExitCode){throw 'Tests failed'}
     }
-} finally {Pop-Location}
+} finally {
+    $env:PATH=$oldPath
+    Pop-Location
+    Remove-Item -LiteralPath $work -Recurse -Force
+}
