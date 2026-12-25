@@ -22,6 +22,14 @@ Function .onInit
     StrCpy $Existing "yes"
     done:
 FunctionEnd
+Function un.onInit
+    System::Call 'kernel32::OpenMutexW(i 0x00100000, i 0, w "Local\dunlun.NO-ModInstaller") p .r0'
+    StrCmp $0 0 done
+    System::Call 'kernel32::CloseHandle(p r0)'
+    MessageBox MB_OK|MB_ICONEXCLAMATION "DNL is running. Please close it before uninstalling." /SD IDOK
+    Abort
+    done:
+FunctionEnd
 Function ChooseFolder
     StrCmp $Existing "yes" 0 +2
     Abort
@@ -34,7 +42,7 @@ Function CheckFolder
     StrCmp $1 "." next
     StrCmp $1 ".." next
     FindClose $0
-    MessageBox MB_ICONEXCLAMATION "Choose an empty folder for DNL. Your Nuclear Option folder is selected inside the launcher."
+    MessageBox MB_ICONEXCLAMATION "The folder you selected contains files. Please, choose another destination folder or empty selected folder manually."
     Abort
     next:
     FindNext $0 $1
