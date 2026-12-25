@@ -1,12 +1,12 @@
 [
   {
-    "name":"NO-GPD", "version":"0.9.2", "requires":["CNO-EVIL"],
+    "name":"NO-GPD", "version":"0.9.6", "requires":["CNO-EVIL"],
     "description":"Ground point designator with automatic Aryx support.",
     "ru":"Целеуказатель с автоматической поддержкой Aryx.",
-    "url":"https://github.com/dunlun/NO-GPD/releases/download/v0.9.2/NO-GPD-0.9.2-CNO-EVIL.zip",
-    "sha256":"a4120889c197a0b10c5c2c9410ef3db9ec2a4b810754456d9ce3c767aa4170d3",
-    "aryxUrl":"https://github.com/dunlun/NO-GPD/releases/download/v0.9.2/NO-GPD-0.9.2-Aryx-CNO-EVIL.zip",
-    "aryxSha256":"fa4af4efb9ec3122a2e1b6e5b95051c5c228f08a1d134fcaf47a9e259de38fe0"
+    "url":"https://github.com/dunlun/NO-GPD/releases/download/v0.9.6/NO-GPD-0.9.6-CNO-EVIL.zip",
+    "sha256":"e2593776d05c1842d4dab611d3087da9e34244a0cc2d0dc509782faf8f792585",
+    "aryxUrl":"https://github.com/dunlun/NO-GPD/releases/download/v0.9.6/NO-GPD-0.9.6-Aryx-CNO-EVIL.zip",
+    "aryxSha256":"6a977764e7708ff96ab7b41225b89a77daa26a16154558e32e35e162a1b6e4d0"
   },
   {
     "name":"CNO-Extensions", "version":"0.4.4", "requires":["CNO-EVIL"],

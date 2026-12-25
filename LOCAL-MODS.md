@@ -5,7 +5,7 @@ Versions offered by the launcher catalog on 24 December 2026. Installed versions
 | Mod | Catalog version | Launcher source |
 |---|---|---|
 | CNO-Extensions | 0.4.4 | GitHub, test build |
-| NO-GPD | 0.9.2 | GitHub, CNO or Aryx + CNO variant |
+| NO-GPD | 0.9.6 | GitHub, CNO or Aryx + CNO variant |
 | CNO-EVIL | 1.1.9 | Latest stable GitHub release |
 | Aryx Weapons Pack | 1.1.4 (DLL filename; plugin reports 1.0.0) | GitHub |
 | Blueprinter | 2.2.2 | GitHub |
