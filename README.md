@@ -4,7 +4,7 @@ Manage BepInEx mods for Nuclear Option on Windows x64. Switch between modpacks, 
 
 **[Download DNL 0.9.0 Beta for Windows x64](https://github.com/dunlun/NO-ModInstaller/releases/download/v0.9.0/DNL-Setup.exe)** · [Beta notes](https://github.com/dunlun/NO-ModInstaller/releases/tag/v0.9.0) · [Русский](#русский)
 
-**Coming from 2.x?** Close DNL and run the beta installer once. Version numbering has restarted at 0.9.0. Your settings and modpacks carry over. GitHub’s “Latest” link still points to the older stable build.
+**Coming from 2.x?** Close DNL and run the beta installer linked above once. Version numbering has restarted at 0.9.0. Your settings and modpacks carry over. GitHub’s “Latest” link excludes pre-releases.
 
 ![Qt launcher showing local mods, versions and switches for the active pack](qt/library.png)
 
