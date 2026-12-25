@@ -6,9 +6,17 @@ param(
 )
 $ErrorActionPreference='Stop'
 if($env:OS -ne 'Windows_NT' -or ![Environment]::Is64BitOperatingSystem){throw 'Windows x64 is required.'}
-foreach($tool in 'curl.exe','tar.exe'){
+foreach($tool in 'curl.exe'){
     if(!(Get-Command $tool -CommandType Application -ErrorAction SilentlyContinue)){throw "Missing Windows tool: $tool"}
 }
+$sevenZip=Get-Command '7z.exe' -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1 -ExpandProperty Source
+if(!$sevenZip){
+    foreach($candidate in @("${env:ProgramFiles}\7-Zip\7z.exe","${env:ProgramFiles(x86)}\7-Zip\7z.exe")){
+        if(Test-Path -LiteralPath $candidate -PathType Leaf){$sevenZip=$candidate;break}
+    }
+}
+$tar=Get-Command 'tar.exe' -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1 -ExpandProperty Source
+if(!$sevenZip -and !$tar){throw 'Install 7-Zip or make tar.exe available on PATH to extract the build tools.'}
 if(!(Test-Path "$env:windir\Microsoft.NET\Framework64\v4.0.30319\csc.exe")){
     throw 'Install Windows .NET Framework 4.x for the compatibility launcher.'
 }
@@ -38,6 +46,39 @@ function Get-Archive([string]$Name,[string[]]$Urls,[string]$Hash){
     } finally {Remove-Item -LiteralPath $part -Force -ErrorAction SilentlyContinue}
 }
 
+function Expand-ArchiveWithFallback([string]$Archive,[string]$Destination,[string]$Name){
+    $extractors=@()
+    if($sevenZip){$extractors+=@{Name='7-Zip';Path=$sevenZip}}
+    if($tar){$extractors+=@{Name='tar.exe';Path=$tar}}
+    foreach($extractor in $extractors){
+        $staging=Join-Path $cache ("extract-"+[guid]::NewGuid().ToString('N'))
+        try {
+            New-Item -ItemType Directory -Path $staging | Out-Null
+            Write-Host "Extracting $Name with $($extractor.Name)"
+            try {
+                if($extractor.Name -eq '7-Zip'){
+                    & $extractor.Path x -y "-o$staging" $Archive
+                } else {
+                    & $extractor.Path -xf $Archive -C $staging
+                }
+            } catch {
+                Write-Warning "$($extractor.Name) could not extract ${Name}: $_"
+                continue
+            }
+            if($LASTEXITCODE -ne 0){
+                Write-Warning "$($extractor.Name) could not extract $Name."
+                continue
+            }
+            New-Item -ItemType Directory -Force -Path $Destination | Out-Null
+            Get-ChildItem -LiteralPath $staging -Force | Copy-Item -Destination $Destination -Recurse -Force
+            return
+        } finally {
+            Remove-Item -LiteralPath $staging -Recurse -Force -ErrorAction SilentlyContinue
+        }
+    }
+    throw "Cannot extract $Name with the available archive tools."
+}
+
 $mirrors='https://mirrors.dotsrc.org/qtproject','https://qt.mirror.constant.com','https://download.qt.io'
 $modules=[ordered]@{
     qtbase='577DAE1A94C480259960854DD2480D4DED03AB8473F5B73B3DBD1542DF27D308'
@@ -52,15 +93,10 @@ foreach($name in $modules.Keys){
     if($name -eq 'mingw1310'){$path='tools_mingw1310/qt.tools.win64_mingw1310/13.1.0-202407240918mingw1310.7z'}
     $urls=$mirrors | ForEach-Object {"$_/online/qtsdkrepository/windows_x86/desktop/$path"}
     $archive=Get-Archive "$name.7z" $urls $modules[$name]
-    New-Item -ItemType Directory -Force -Path $sdk | Out-Null
-    Write-Host "Extracting $name"
-    tar.exe -xf $archive -C $sdk
-    if($LASTEXITCODE){throw "Cannot extract $name with Windows tar.exe"}
+    Expand-ArchiveWithFallback $archive $sdk $name
 }
 $archive=Get-Archive 'nsis.7z' 'https://github.com/electron-userland/electron-builder-binaries/releases/download/nsis-3.0.4.1/nsis-3.0.4.1.7z' '9877DF902530F96357D13A7A31AE2B9DF67F48B11FFC9A1700A7C961574EC5FA'
-New-Item -ItemType Directory -Force -Path $nsis | Out-Null
-tar.exe -xf $archive -C $nsis
-if($LASTEXITCODE){throw 'Cannot extract NSIS'}
+Expand-ArchiveWithFallback $archive $nsis 'NSIS'
 Get-Archive 'miniz-3.1.2.zip' 'https://github.com/richgel999/miniz/releases/download/3.1.2/miniz-3.1.2.zip' 'f0446d863f9c19926ad9483c523fdc42e42b8d4a6a431d27e09d49c79a140d9a' | Out-Null
 
 $oldPath=$env:PATH

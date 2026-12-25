@@ -22,8 +22,47 @@ try {
         if($LASTEXITCODE -or (Get-FileHash miniz.zip).Hash -ne $digest){throw 'Cannot download verified miniz'}
         Move-Item miniz.zip $zip -Force
     }
-    tar -xf $zip miniz.c miniz.h LICENSE
-    if($LASTEXITCODE){throw 'Cannot extract miniz'}
+    $sevenZip=Get-Command '7z.exe' -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1 -ExpandProperty Source
+    if(!$sevenZip){
+        foreach($candidate in @("${env:ProgramFiles}\7-Zip\7z.exe","${env:ProgramFiles(x86)}\7-Zip\7z.exe")){
+            if(Test-Path -LiteralPath $candidate -PathType Leaf){$sevenZip=$candidate;break}
+        }
+    }
+    $tar=Get-Command 'tar.exe' -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1 -ExpandProperty Source
+    $extractors=@()
+    if($sevenZip){$extractors+=@{Name='7-Zip';Path=$sevenZip}}
+    if($tar){$extractors+=@{Name='tar.exe';Path=$tar}}
+    if(!$extractors.Count){throw 'Install 7-Zip or make tar.exe available on PATH to extract miniz.'}
+    $extracted=$false
+    foreach($extractor in $extractors){
+        $staging=Join-Path $work ("miniz-"+[guid]::NewGuid().ToString('N'))
+        try {
+            New-Item -ItemType Directory -Path $staging | Out-Null
+            Write-Host "Extracting miniz with $($extractor.Name)"
+            try {
+                if($extractor.Name -eq '7-Zip'){
+                    & $extractor.Path x -y "-o$staging" $zip miniz.c miniz.h LICENSE
+                } else {
+                    & $extractor.Path -xf $zip -C $staging miniz.c miniz.h LICENSE
+                }
+            } catch {
+                Write-Warning "$($extractor.Name) could not extract miniz: $_"
+                continue
+            }
+            if($LASTEXITCODE -ne 0 -or @('miniz.c','miniz.h','LICENSE').Where({!(Test-Path -LiteralPath (Join-Path $staging $_) -PathType Leaf)}).Count){
+                Write-Warning "$($extractor.Name) could not extract all miniz files."
+                continue
+            }
+            foreach($file in 'miniz.c','miniz.h','LICENSE'){
+                Copy-Item -LiteralPath (Join-Path $staging $file) -Destination $work -Force
+            }
+            $extracted=$true
+            break
+        } finally {
+            Remove-Item -LiteralPath $staging -Recurse -Force -ErrorAction SilentlyContinue
+        }
+    }
+    if(!$extracted){throw 'Cannot extract miniz with the available archive tools.'}
     Copy-Item "$PSScriptRoot\*","$root\catalog.json","$root\dunlun.json" .
     g++ -std=c++17 -O2 icon.cpp "-I$Sdk\include" "-I$Sdk\include\QtCore" "-I$Sdk\include\QtGui" "-I$Sdk\include\QtSvg" "-L$Sdk\lib" -lQt6Svg -lQt6Gui -lQt6Core -o render-icon.exe
     if($LASTEXITCODE){throw 'Icon tool build failed'}
