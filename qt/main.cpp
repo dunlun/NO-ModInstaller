@@ -288,6 +288,25 @@ public:
     Q_INVOKABLE void saveView(int mode) {if(!test) prefs.setValue("PluginView",qBound(0,mode,1));}
     Q_INVOKABLE QString colorScheme() {return test?"default":prefs.value("ColorScheme","default").toString();}
     Q_INVOKABLE void saveColorScheme(QString scheme) {if(!test) prefs.setValue("ColorScheme",scheme);}
+    Q_INVOKABLE QString iconImage(QString base,QString accent,QString text) {
+        if(!QColor::isValidColorName(base) || !QColor::isValidColorName(accent) || !QColor::isValidColorName(text)) return {};
+        QFile file(":/jet-icon.svg");
+        if(!file.open(QIODevice::ReadOnly)) return {};
+        QColor background(base),highlight(accent);
+        auto mix=[&](int amount) {
+            auto channel=[&](int a,int b){return (a*(100-amount)+b*amount+50)/100;};
+            return QColor(channel(background.red(),highlight.red()),channel(background.green(),highlight.green()),
+                          channel(background.blue(),highlight.blue())).name();
+        };
+        auto svg=file.readAll();
+        const QList<QByteArray> originals{"#0B1C29","#5BEACC","#EDFFFA","#218C87","#102A39"};
+        const QList<QString> colors{base,accent,text,mix(54),mix(13)};
+        for(int i=0;i<originals.size();++i)
+            svg.replace(originals[i],QByteArray("@role")+QByteArray::number(i));
+        for(int i=0;i<colors.size();++i)
+            svg.replace(QByteArray("@role")+QByteArray::number(i),QColor(colors[i]).name().toLatin1());
+        return "data:image/svg+xml;base64,"+QString::fromLatin1(svg.toBase64());
+    }
     Q_INVOKABLE QString jetImage(QString base,QString button,QString border,QString text,QString accent) {
         QFile file(":/jet.svg");
         if(!file.open(QIODevice::ReadOnly)) return {};
@@ -447,7 +466,8 @@ int main(int argc,char **argv) {
                 " && color.toString().toLowerCase()==='#f6f8fa' && mint.toString().toLowerCase()==='#0969da'"
                 " && bannerShade.radius===activeBanner.radius"
                 " && activeBanner.gradient.stops[0].color.toString()!==activeBanner.gradient.stops[1].color.toString()"
-                " && bannerShade.gradient.stops[0].color.a>0");
+                " && bannerShade.gradient.stops[0].color.a>0"
+                " && brandingIcon.source.toString().startsWith('data:image/svg+xml;base64,')");
             if(!themeCheck.evaluate().toBool()){
                 logLine("Color scheme check failed: "+themeCheck.error().toString());QCoreApplication::exit(17);return;
             }

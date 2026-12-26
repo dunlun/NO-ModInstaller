@@ -321,7 +321,10 @@ ApplicationWindow {
                     RowLayout {
                         spacing:10
                         Image {
-                            source:"qrc:/ifrit-logo.svg";sourceSize.width:288;sourceSize.height:288;mipmap:true
+                            id:brandingIcon
+                            objectName:"branding-icon"
+                            source:scheme.id==="default"?"qrc:/jet-icon.svg":backend.iconImage(scheme.colors[1],scheme.colors[6],scheme.colors[4])
+                            sourceSize.width:288;sourceSize.height:288;mipmap:true
                             Layout.preferredWidth:compact || win.height<630?58:72;Layout.preferredHeight:Layout.preferredWidth
                         }
                         Txt {text:"DNL";font.pixelSize:35;font.weight:Font.Black;font.italic:true;font.letterSpacing:2}
