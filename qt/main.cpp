@@ -288,12 +288,12 @@ public:
     Q_INVOKABLE void saveView(int mode) {if(!test) prefs.setValue("PluginView",qBound(0,mode,1));}
     Q_INVOKABLE QString colorScheme() {return test?"default":prefs.value("ColorScheme","default").toString();}
     Q_INVOKABLE void saveColorScheme(QString scheme) {if(!test) prefs.setValue("ColorScheme",scheme);}
-    Q_INVOKABLE QString iconImage(QString base,QString accent,QString text,bool light,bool defaultTheme) {
+    Q_INVOKABLE QString iconImage(QString base,QString accent,QString text,bool light) {
         if(!QColor::isValidColorName(base) || !QColor::isValidColorName(accent) || !QColor::isValidColorName(text)) return {};
         QFile file(":/jet-icon.svg");
         if(!file.open(QIODevice::ReadOnly)) return {};
-        QColor background(light?text:defaultTheme?accent:base);
-        QColor highlight(light?base:defaultTheme?text:accent);
+        QColor background(light?text:base);
+        QColor highlight(light?base:accent);
         auto mix=[&](int amount) {
             auto channel=[&](int a,int b){return (a*(100-amount)+b*amount+50)/100;};
             return QColor(channel(background.red(),highlight.red()),channel(background.green(),highlight.green()),
@@ -301,7 +301,7 @@ public:
         };
         auto svg=file.readAll();
         const QList<QByteArray> originals{"#0B1C29","#5BEACC","#EDFFFA","#218C87","#102A39"};
-        const QList<QString> colors{background.name(),highlight.name(),light?base:defaultTheme?base:text,mix(54),mix(13)};
+        const QList<QString> colors{background.name(),highlight.name(),light?base:text,mix(54),mix(13)};
         for(int i=0;i<originals.size();++i)
             svg.replace(originals[i],QByteArray("@role")+QByteArray::number(i));
         for(int i=0;i<colors.size();++i)
@@ -461,15 +461,15 @@ int main(int argc,char **argv) {
             if(!settingsCheck.evaluate().toBool()){
                 logLine("Settings check failed: "+settingsCheck.error().toString());QCoreApplication::exit(16);return;
             }
-            auto lightIcon=bridge.iconImage("#FFFFFF","#0969DA","#1F2328",true,false).section(',',1).toLatin1();
+            auto lightIcon=bridge.iconImage("#FFFFFF","#0969DA","#1F2328",true).section(',',1).toLatin1();
             auto iconSvg=QByteArray::fromBase64(lightIcon);
             if(!iconSvg.contains("fill=\"#1f2328\"") || !iconSvg.contains("fill=\"#ffffff\"")) {
                 logLine("Light icon colors failed");QCoreApplication::exit(17);return;
             }
-            auto defaultIcon=bridge.iconImage("#0F161F","#62EDCF","#ECF2FA",false,true).section(',',1).toLatin1();
-            auto defaultSvg=QByteArray::fromBase64(defaultIcon);
-            if(!defaultSvg.contains("fill=\"#62edcf\"") || !defaultSvg.contains("fill=\"#ecf2fa\"")
-                || !defaultSvg.contains("fill=\"#0f161f\"")) {
+            QQmlExpression defaultIcon(qmlContext(window),window,"brandingIcon.source.toString()");
+            auto defaultSvg=QByteArray::fromBase64(defaultIcon.evaluate().toString().section(',',1).toLatin1());
+            if(!defaultSvg.contains("fill=\"#62edcf\"") || !defaultSvg.contains("fill=\"#f3fcff\"")
+                || !defaultSvg.contains("fill=\"#161e29\"")) {
                 logLine("Default icon colors failed");QCoreApplication::exit(17);return;
             }
             window->grabWindow().save(QDir::tempPath()+"/opencode/no-qt-settings.png");
