@@ -7,6 +7,7 @@
 #include <QQmlExpression>
 #include <QQuickStyle>
 #include <QGuiApplication>
+#include <QColor>
 #include <QDesktopServices>
 #include <windows.h>
 #include "miniz.h"
@@ -287,6 +288,20 @@ public:
     Q_INVOKABLE void saveView(int mode) {if(!test) prefs.setValue("PluginView",qBound(0,mode,1));}
     Q_INVOKABLE QString colorScheme() {return test?"default":prefs.value("ColorScheme","default").toString();}
     Q_INVOKABLE void saveColorScheme(QString scheme) {if(!test) prefs.setValue("ColorScheme",scheme);}
+    Q_INVOKABLE QString jetImage(QString base,QString button,QString border,QString text,QString accent) {
+        QFile file(":/jet.svg");
+        if(!file.open(QIODevice::ReadOnly)) return {};
+        auto svg=file.readAll();
+        const QList<QString> colors{base,button,border,text,accent};
+        const QList<QByteArray> originals{"#242933","#3B4252","#4C566A","#ECEFF4","#88C0D0"};
+        for(int i=0;i<colors.size();++i) {
+            if(!QColor::isValidColorName(colors[i])) return {};
+            svg.replace(originals[i],QByteArray("@role")+QByteArray::number(i));
+        }
+        for(int i=0;i<colors.size();++i)
+            svg.replace(QByteArray("@role")+QByteArray::number(i),QColor(colors[i]).name().toLatin1());
+        return "data:image/svg+xml;base64,"+QString::fromLatin1(svg.toBase64());
+    }
     Q_INVOKABLE void language(bool ru,bool seen) {
         if(test) return;
         prefs.setValue("Language",ru?"RUS":"ENG");
@@ -458,7 +473,10 @@ int main(int argc,char **argv) {
         QTimer::singleShot(3750,[window]{
             auto flight=window->findChild<QQuickItem*>("flight");
             auto jet=window->findChild<QQuickItem*>("ifrit");
-            if(!flight || !jet || flight->width()<window->width()-320) {logLine("Flight width failed");QCoreApplication::exit(5);return;}
+            auto art=window->findChild<QObject*>("jet-art");
+            if(!flight || !jet || !art || flight->width()<window->width()-320) {logLine("Flight width failed");QCoreApplication::exit(5);return;}
+            QQmlExpression ready(qmlContext(art),art,"status===Image.Ready");
+            if(!ready.evaluate().toBool()) {logLine("Jet artwork failed: "+ready.error().toString());QCoreApplication::exit(5);return;}
             for(int route=0;route<4;route++) {
                 flight->setProperty("route",route);
                 flight->setProperty("phase",0.0);

@@ -383,6 +383,7 @@ ApplicationWindow {
                 }
                 Flight {
                     anchors.fill:parent
+                    paletteColors:scheme.colors
                 }
                 Rectangle {
                     id:bannerShade

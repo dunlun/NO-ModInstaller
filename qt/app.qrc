@@ -6,5 +6,6 @@
 <file>launcher.ico</file>
 <file>ifrit-logo.svg</file>
 <file>ifrit.svg</file>
+<file>jet.svg</file>
 <file>Flight.qml</file>
 </qresource></RCC>
