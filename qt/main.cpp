@@ -285,6 +285,8 @@ public:
     Q_INVOKABLE bool first() {return !test && prefs.value("QuickGuideSeen").toInt()!=1;}
     Q_INVOKABLE int viewMode() {return test?0:qBound(0,prefs.value("PluginView",0).toInt(),1);}
     Q_INVOKABLE void saveView(int mode) {if(!test) prefs.setValue("PluginView",qBound(0,mode,1));}
+    Q_INVOKABLE QString colorScheme() {return test?"default":prefs.value("ColorScheme","default").toString();}
+    Q_INVOKABLE void saveColorScheme(QString scheme) {if(!test) prefs.setValue("ColorScheme",scheme);}
     Q_INVOKABLE void language(bool ru,bool seen) {
         if(test) return;
         prefs.setValue("Language",ru?"RUS":"ENG");
@@ -425,6 +427,15 @@ int main(int argc,char **argv) {
                 logLine("Settings check failed: "+settingsCheck.error().toString());QCoreApplication::exit(16);return;
             }
             window->grabWindow().save(QDir::tempPath()+"/opencode/no-qt-settings.png");
+            QQmlExpression themeCheck(qmlContext(window),window,
+                "schemeId='github-light'; schemes.length===15 && schemeChoice.currentIndex===10"
+                " && color.toString().toLowerCase()==='#f6f8fa' && mint.toString().toLowerCase()==='#0969da'");
+            if(!themeCheck.evaluate().toBool()){
+                logLine("Color scheme check failed: "+themeCheck.error().toString());QCoreApplication::exit(17);return;
+            }
+            window->grabWindow().save(QDir::tempPath()+"/opencode/no-qt-settings-light.png");
+            QQmlExpression resetTheme(qmlContext(window),window,"schemeId='default'");
+            resetTheme.evaluate();
             QQmlExpression closeSettings(qmlContext(window),window,"settings.close()");
             closeSettings.evaluate();
             window->setProperty("ru",false);

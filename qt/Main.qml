@@ -10,12 +10,48 @@ ApplicationWindow {
     width: Math.min(1150,Screen.desktopAvailableWidth-30)
     height: Math.min(760,Screen.desktopAvailableHeight-55)
     minimumWidth: 840; minimumHeight: 560
-    visible: true; color: "#0b111b"
+    visible: true; color: themed("#0b111b")
     font.family: "Segoe UI"; font.pixelSize: 14
-    readonly property color mint: "#62edcf"
-    readonly property color muted: "#95a6b9"
-    readonly property color panel: "#161e29"
-    readonly property color edge: "#273442"
+    readonly property color mint: themed("#62edcf")
+    readonly property color muted: themed("#95a6b9")
+    readonly property color panel: themed("#161e29")
+    readonly property color edge: themed("#273442")
+    readonly property var schemes: [
+        {id:"default",name:t("Default","По умолчанию"),colors:["#0b111b","#0f161f","#212e3d","#273442","#ecf2fa","#95a6b9","#62edcf","#09271f","#95dacf","#ffaaa2"]},
+        {id:"nord",name:"Nord",colors:["#2E3440","#242933","#3B4252","#4C566A","#ECEFF4","#B8C3D4","#88C0D0","#2E3440","#A3BE8C","#BF616A"]},
+        {id:"catppuccin-mocha",name:"Catppuccin Mocha",colors:["#1E1E2E","#181825","#313244","#45475A","#CDD6F4","#A6ADC8","#CBA6F7","#1E1E2E","#A6E3A1","#F38BA8"]},
+        {id:"dracula",name:"Dracula",colors:["#282A36","#21222C","#44475A","#6272A4","#F8F8F2","#B8BED8","#BD93F9","#282A36","#50FA7B","#FF5555"]},
+        {id:"tokyo-night",name:"Tokyo Night",colors:["#1A1B26","#16161E","#292E42","#414868","#C0CAF5","#9AA5CE","#7AA2F7","#16161E","#9ECE6A","#F7768E"]},
+        {id:"gruvbox",name:"Gruvbox",colors:["#282828","#1D2021","#3C3836","#665C54","#EBDBB2","#BDAE93","#FABD2F","#282828","#B8BB26","#FB4934"]},
+        {id:"everforest",name:"Everforest",colors:["#2D353B","#232A2E","#3D484D","#56635F","#D3C6AA","#A7B8A7","#A7C080","#232A2E","#83C092","#E67E80"]},
+        {id:"rose-pine",name:"Rosé Pine",colors:["#191724","#1F1D2E","#26233A","#524F67","#E0DEF4","#A6A2BC","#EBBCBA","#191724","#9CCFD8","#EB6F92"]},
+        {id:"solarized-dark",name:"Solarized Dark",colors:["#002B36","#00212B","#073642","#45646D","#B2C5C6","#93A1A1","#2AA198","#00212B","#859900","#DC322F"]},
+        {id:"graphite",name:"Graphite",colors:["#252525","#1B1B1B","#363636","#505050","#EAEAEA","#B1B1B1","#A9C7F5","#172A45","#8FC9A3","#FF8A85"]},
+        {id:"github-light",name:"GitHub Light",colors:["#F6F8FA","#FFFFFF","#EAEFF3","#D0D7DE","#1F2328","#59636E","#0969DA","#FFFFFF","#1A7F37","#CF222E"]},
+        {id:"catppuccin-latte",name:"Catppuccin Latte",colors:["#EFF1F5","#FFFFFF","#E6E9EF","#BCC0CC","#4C4F69","#5C5F77","#8839EF","#FFFFFF","#407B25","#D20F39"]},
+        {id:"solarized-light",name:"Solarized Light",colors:["#FDF6E3","#FFFBEF","#EEE8D5","#C9C4B2","#415B64","#586E75","#176B9C","#FFFFFF","#637500","#DC322F"]},
+        {id:"rose-pine-dawn",name:"Rosé Pine Dawn",colors:["#FAF4ED","#FFFAF3","#F2E9E1","#D9CEC6","#575279","#6E6A86","#906291","#FFFFFF","#286983","#B4637A"]},
+        {id:"nord-snow",name:"Nord Snow",colors:["#ECEFF4","#FFFFFF","#E5E9F0","#B8C5D6","#2E3440","#4C566A","#476989","#FFFFFF","#49753D","#A4414E"]}
+    ]
+    property string schemeId: backend.colorScheme()
+    readonly property var scheme: schemes.find(s=>s.id===schemeId)||schemes[0]
+    function themed(original) {
+        if(scheme.id==="default") return original
+        const groups=[
+            ["#0b111b","#161e29","#101a26","#183831","#172434"],
+            ["#0f161f"],
+            ["#212e3d","#2c3b4b","#202c39","#202e3a","#193530","#2b3b4b","#394859"],
+            ["#273442","#42505e","#387a6a"],
+            ["#ecf2fa","#e0e9f4","#f2f6fa","#c1cfdf","#b9d9d4","#c3d1db","#eaf2fa","#94bad0"],
+            ["#95a6b9","#84b4c3"],
+            ["#62edcf","#488879","#91f7d8","#326658","#95dacf","#92c4ff"],
+            ["#09271f","#11382e","#e4fff7"],
+            ["#f9c780"],
+            ["#ff9997","#ff9b90","#ffaaa2","#ffac98"]
+        ]
+        const index=groups.findIndex(group=>group.includes(original))
+        return index<0?original:scheme.colors[index]
+    }
     readonly property bool compact: width<1020
     property bool ru: backend.russian()
     property string page: "home"
@@ -219,7 +255,7 @@ ApplicationWindow {
         }
     }
     component Txt: Text {
-        font.family:"Segoe UI";font.pixelSize:14;color:"#ecf2fa";elide:Text.ElideRight
+        font.family:"Segoe UI";font.pixelSize:14;color:themed("#ecf2fa");elide:Text.ElideRight
         textFormat:Text.PlainText;verticalAlignment:Text.AlignVCenter
     }
     component Btn: Button {
@@ -233,21 +269,32 @@ ApplicationWindow {
         Behavior on scale {NumberAnimation {duration:95;easing.type:Easing.OutCubic}}
         contentItem: Txt {
             text:b.text;horizontalAlignment:Text.AlignHCenter;font.weight:Font.DemiBold
-            color:b.primary?"#09271f":b.danger?"#ff9997":b.flatStyle?mint:"#e0e9f4"
+            color:b.primary?themed("#09271f"):b.danger?themed("#ff9997"):b.flatStyle?mint:themed("#e0e9f4")
         }
         background:Rectangle {
-            radius:8;border.width:b.activeFocus?2:0;border.color:"#e4fff7"
-            color:b.down?"#488879":b.primary?(b.hovered?"#91f7d8":mint):b.hovered?"#2c3b4b":b.flatStyle?"transparent":"#212e3d"
+            radius:8;border.width:b.activeFocus?2:0;border.color:themed("#e4fff7")
+            color:b.down?themed("#488879"):b.primary?(b.hovered?themed("#91f7d8"):mint):b.hovered?themed("#2c3b4b"):b.flatStyle?"transparent":themed("#212e3d")
             Behavior on color {enabled:!testing;ColorAnimation{duration:120}}
         }
     }
     component Field: TextField {
-        implicitHeight:37;color:"#f2f6fa";leftPadding:12;rightPadding:10
-        placeholderTextColor:muted;selectionColor:"#326658"
-        background:Rectangle {color:"#0f161f";border.color:parent.activeFocus?mint:edge;radius:8}
+        implicitHeight:37;color:themed("#f2f6fa");leftPadding:12;rightPadding:10
+        placeholderTextColor:muted;selectionColor:themed("#326658")
+        background:Rectangle {color:themed("#0f161f");border.color:parent.activeFocus?mint:edge;radius:8}
     }
     component Card: Rectangle {color:panel;radius:12;border.color:edge;clip:true}
     component Caption: Txt {color:muted;font.pixelSize:11;font.letterSpacing:1.3;font.weight:Font.DemiBold}
+    component PaletteSwatches: Row {
+        property var colors:[]
+        spacing:2
+        Repeater {
+            model:parent.colors
+            Rectangle {
+                required property var modelData
+                width:14;height:18;radius:3;color:modelData;border.color:edge
+            }
+        }
+    }
     component Nav: Btn {
         id:n
         property string symbol
@@ -256,17 +303,17 @@ ApplicationWindow {
         contentItem: RowLayout {
             spacing:compact?7:12
             Txt {text:n.symbol;color:n.selected?mint:muted;font.family:"Segoe MDL2 Assets";font.pixelSize:17;Layout.leftMargin:9}
-            Txt {text:n.text;color:n.selected?mint:"#c1cfdf";font.weight:Font.DemiBold;Layout.fillWidth:true}
+            Txt {text:n.text;color:n.selected?mint:themed("#c1cfdf");font.weight:Font.DemiBold;Layout.fillWidth:true}
         }
         background:Rectangle {
-            radius:9;color:n.selected?"#193530":n.hovered?"#202c39":"transparent"
+            radius:9;color:n.selected?themed("#193530"):n.hovered?themed("#202c39"):"transparent"
             Behavior on color {ColorAnimation {duration:160}}
         }
     }
     RowLayout {
         anchors.fill:parent;spacing:0;enabled:!backend.busy || toggling
         Rectangle {
-            Layout.preferredWidth:compact?190:222;Layout.fillHeight:true;color:"#101a26"
+            Layout.preferredWidth:compact?190:222;Layout.fillHeight:true;color:themed("#101a26")
             ColumnLayout {
                 anchors.fill:parent;anchors.margins:14;spacing:5
                 ColumnLayout {
@@ -328,7 +375,7 @@ ApplicationWindow {
             }
             Card {
                 visible:page==="home";Layout.fillWidth:true;Layout.preferredHeight:win.height<665?112:139
-                gradient:Gradient {orientation:Gradient.Horizontal;GradientStop {position:0;color:"#183831"}GradientStop {position:1;color:"#172434"}}
+                gradient:Gradient {orientation:Gradient.Horizontal;GradientStop {position:0;color:themed("#183831")}GradientStop {position:1;color:themed("#172434")}}
                 Flight {
                     anchors.fill:parent
                 }
@@ -337,16 +384,16 @@ ApplicationWindow {
                     width:Math.min(parent.width*0.78,Math.max(360,activeName.implicitWidth+112))
                     gradient:Gradient {
                         orientation:Gradient.Horizontal
-                        GradientStop {position:0;color:"#ad12332f"}
-                        GradientStop {position:0.72;color:"#99143130"}
-                        GradientStop {position:1;color:"#00143130"}
+                        GradientStop {position:0;color:scheme.id==="default"?"#ad12332f":"transparent"}
+                        GradientStop {position:0.72;color:scheme.id==="default"?"#99143130":"transparent"}
+                        GradientStop {position:1;color:scheme.id==="default"?"#00143130":"transparent"}
                     }
                 }
                 ColumnLayout {
                     anchors.fill:parent;anchors.margins:18;spacing:4
                     Caption {text:"NUCLEAR OPTION   /   "+t("ACTIVE MODPACK","АКТИВНАЯ СБОРКА");color:mint}
                     Txt {id:activeName;text:label(db.active);font.pixelSize:23;font.bold:true;Layout.maximumWidth:parent.width*0.51-18}
-                    Txt {text:db.ready?t("●   BepInEx 5 installed","●   BepInEx 5 установлен"):t("BepInEx required","Требуется BepInEx");color:"#b9d9d4"}
+                    Txt {text:db.ready?t("●   BepInEx 5 installed","●   BepInEx 5 установлен"):t("BepInEx required","Требуется BepInEx");color:themed("#b9d9d4")}
                 }
             }
             RowLayout {
@@ -370,8 +417,8 @@ ApplicationWindow {
                                 ToolTip.visible:hovered;ToolTip.text:modelData
                                 contentItem:RowLayout {
                                     spacing:5
-                                    Txt {text:["\ue80a","\ue8fd"][index];font.family:"Segoe MDL2 Assets";font.pixelSize:14;color:viewMode===index?"#09271f":muted;horizontalAlignment:Text.AlignHCenter;Layout.fillWidth:compact}
-                                    Txt {text:modelData;visible:!compact;font.pixelSize:12;font.weight:Font.DemiBold;color:viewMode===index?"#09271f":muted;Layout.fillWidth:true}
+                                    Txt {text:["\ue80a","\ue8fd"][index];font.family:"Segoe MDL2 Assets";font.pixelSize:14;color:viewMode===index?themed("#09271f"):muted;horizontalAlignment:Text.AlignHCenter;Layout.fillWidth:compact}
+                                    Txt {text:modelData;visible:!compact;font.pixelSize:12;font.weight:Font.DemiBold;color:viewMode===index?themed("#09271f"):muted;Layout.fillWidth:true}
                                 }
                                 onClicked:{viewMode=index;backend.saveView(index);grid.positionViewAtBeginning()}
                             }
@@ -405,20 +452,20 @@ ApplicationWindow {
                         Layout.preferredWidth:Math.floor((grid.width-8)/grid.columns)-8
                         Layout.fillHeight:true
                         implicitHeight:Math.max(viewMode===0?64:58,info.implicitHeight+18)
-                        color:tap.containsMouse?"#202e3a":panel
+                        color:tap.containsMouse?themed("#202e3a"):panel
                         Behavior on color {ColorAnimation {duration:125}}
                         MouseArea {id:tap;anchors.fill:parent;anchors.rightMargin:48;hoverEnabled:true;cursorShape:Qt.PointingHandCursor;enabled:!!db.ready
                             onClicked:toggle(modelData);ToolTip.visible:containsMouse;ToolTip.delay:650;ToolTip.text:modelData.name+"  "+modelData.version+"\n"+linked(modelData)}
                         RowLayout {
                             anchors.fill:parent;anchors.leftMargin:13;anchors.rightMargin:9;spacing:10
-                            Rectangle {implicitWidth:4;implicitHeight:28;radius:3;color:modelData.on?mint:"#42505e"
+                            Rectangle {implicitWidth:4;implicitHeight:28;radius:3;color:modelData.on?mint:themed("#42505e")
                                 Behavior on color {ColorAnimation {duration:190}}}
                             ColumnLayout {
                                 id:info;Layout.fillWidth:true;Layout.minimumWidth:0;spacing:2
                                 RowLayout {
                                     Layout.fillWidth:true;spacing:7
                                     Txt {text:modelData.name;elide:Text.ElideNone;wrapMode:Text.Wrap;Layout.minimumWidth:0;Layout.maximumWidth:Math.ceil(implicitWidth)+2;Layout.preferredWidth:Layout.maximumWidth;Layout.fillWidth:true;font.weight:Font.DemiBold;font.pixelSize:15}
-                                    Txt {text:modelData.version;visible:!!text;color:"#95dacf";font.pixelSize:12;Layout.minimumWidth:Math.min(96,implicitWidth);Layout.maximumWidth:96}
+                                    Txt {text:modelData.version;visible:!!text;color:themed("#95dacf");font.pixelSize:12;Layout.minimumWidth:Math.min(96,implicitWidth);Layout.maximumWidth:96}
                                     Item {Layout.fillWidth:true;Layout.preferredWidth:0}
                                 }
                                 Txt {text:linked(modelData);Layout.fillWidth:true;Layout.minimumWidth:0;color:muted;font.pixelSize:12}
@@ -431,10 +478,10 @@ ApplicationWindow {
                                 onClicked:inspectMod((db.catalog||[]).find(m=>m.name===modelData.name)||modelData)
                             }
                             Rectangle {
-                                implicitWidth:38;implicitHeight:22;radius:11;color:modelData.on?mint:"#394859"
+                                implicitWidth:38;implicitHeight:22;radius:11;color:modelData.on?mint:themed("#394859")
                                 Behavior on color {ColorAnimation {duration:180}}
                                 Rectangle {
-                                    x:modelData.on?18:4;y:4;width:14;height:14;radius:7;color:modelData.on?"#11382e":"#c3d1db"
+                                    x:modelData.on?18:4;y:4;width:14;height:14;radius:7;color:modelData.on?themed("#11382e"):themed("#c3d1db")
                                     Behavior on x {NumberAnimation {duration:210;easing.type:Easing.OutCubic}}
                                     Behavior on color {ColorAnimation {duration:160}}
                                 }
@@ -443,7 +490,7 @@ ApplicationWindow {
                                 id:bin;implicitWidth:32;implicitHeight:32;flatStyle:true
                                 Accessible.name:t("Delete mod","Удалить мод")+" "+modelData.name
                                 ToolTip.visible:hovered;ToolTip.text:t("Delete mod","Удалить мод")
-                                contentItem:Txt {text:"\ue74d";font.family:"Segoe MDL2 Assets";color:bin.hovered?"#ff9997":muted;horizontalAlignment:Text.AlignHCenter}
+                                contentItem:Txt {text:"\ue74d";font.family:"Segoe MDL2 Assets";color:bin.hovered?themed("#ff9997"):muted;horizontalAlignment:Text.AlignHCenter}
                                 onClicked:deleteMod(modelData)
                             }
                         }
@@ -529,7 +576,7 @@ ApplicationWindow {
                             Accessible.name:modelData+" "+total
                             onClicked:diagnosticTab=index
                             background:Rectangle {
-                                radius:10;color:tab.selected?"#193530":tab.hovered?"#202c39":panel
+                                radius:10;color:tab.selected?themed("#193530"):tab.hovered?themed("#202c39"):panel
                                 border.color:tab.selected?mint:edge
                                 Behavior on color {ColorAnimation {duration:120}}
                             }
@@ -537,7 +584,7 @@ ApplicationWindow {
                                 spacing:7
                                 Txt {text:tab.modelData;Layout.fillWidth:true;font.weight:Font.DemiBold;font.pixelSize:compact?13:15}
                                 Txt {text:tab.index && logData.status!=="ok"?"—":tab.total
-                                    color:tab.total?(tab.index===2?"#f9c780":"#ff9b90"):mint;font.bold:true;font.pixelSize:21}
+                                    color:tab.total?(tab.index===2?themed("#f9c780"):themed("#ff9b90")):mint;font.bold:true;font.pixelSize:21}
                             }
                         }
                     }
@@ -580,7 +627,7 @@ ApplicationWindow {
                                 Layout.fillWidth:true
                                 Txt {
                                     Layout.fillWidth:true;wrapMode:Text.Wrap;elide:Text.ElideNone;font.bold:true
-                                    color:issue.kind==="warning"?"#f9c780":"#ffaaa2"
+                                    color:issue.kind==="warning"?themed("#f9c780"):themed("#ffaaa2")
                                     text:({duplicate:t("Possible duplicate","Возможный дубликат"),dependency:t("Missing dependency","Нет зависимости"),
                                         loader:t("Loader missing or incomplete","Загрузчик отсутствует или повреждён"),
                                         warning:t("Warning","Предупреждение"),error:t("Error","Ошибка")})[issue.kind]+
@@ -627,12 +674,12 @@ ApplicationWindow {
                     required property int index
                     property var m:modelData
                     property bool active:page==="packs" && m.name===db.active
-                    width:list.width-10;height:body.implicitHeight+26;border.color:active?"#387a6a":edge
+                    width:list.width-10;height:body.implicitHeight+26;border.color:active?themed("#387a6a"):edge
                     ColumnLayout {
                         id:body;x:15;y:13;width:parent.width-30;spacing:6
                         RowLayout {
                             Layout.fillWidth:true
-                            Txt {text:(row.active?"●   ":"")+(list.packs?label(row.m.name):row.m.name);elide:Text.ElideNone;wrapMode:Text.Wrap;Layout.minimumWidth:0;font.pixelSize:16;font.bold:true;Layout.fillWidth:true;color:row.active?mint:"#eaf2fa"}
+                            Txt {text:(row.active?"●   ":"")+(list.packs?label(row.m.name):row.m.name);elide:Text.ElideNone;wrapMode:Text.Wrap;Layout.minimumWidth:0;font.pixelSize:16;font.bold:true;Layout.fillWidth:true;color:row.active?mint:themed("#eaf2fa")}
                             Txt {visible:!!row.m.version;color:mint;text:page==="preview"?(row.m.previewVersion||""):(row.m.installed && row.m.status==="update"?row.m.installed+"  →  ":"")+(row.m.version||"")}
                             Btn {visible:page==="catalog" || page==="updates";text:t("Details","Подробнее");implicitHeight:30;onClicked:inspectMod(row.m)}
                             Btn {visible:!!row.m.source;text:"GitHub  ↗";flatStyle:true;implicitHeight:28;onClicked:Qt.openUrlExternally(row.m.source)}
@@ -648,8 +695,8 @@ ApplicationWindow {
                         Txt {visible:page!=="assets";Layout.fillWidth:true;wrapMode:Text.Wrap;elide:Text.ElideNone;color:muted
                             text:list.packs?(row.m.mods||t("Empty pack","Пустая сборка")):((ru?row.m.ru:row.m.description)||"")+
                             (row.m.requires && row.m.requires.length?t("   •   Requires: ","   •   Требуется: ")+row.m.requires.join(", "):"")}
-                        Txt {visible:page==="catalog";Layout.fillWidth:true;font.pixelSize:12;color:"#95dacf";text:"@"+(row.m.author||"")+"   ·   "+(row.m.asset||"")}
-                        Txt {visible:page==="preview";Layout.fillWidth:true;font.pixelSize:12;color:"#84b4c3";text:(row.m.source||"").replace("https://github.com/","")+"   /   "+(row.m.previewAsset||"")}
+                        Txt {visible:page==="catalog";Layout.fillWidth:true;font.pixelSize:12;color:themed("#95dacf");text:"@"+(row.m.author||"")+"   ·   "+(row.m.asset||"")}
+                        Txt {visible:page==="preview";Layout.fillWidth:true;font.pixelSize:12;color:themed("#84b4c3");text:(row.m.source||"").replace("https://github.com/","")+"   /   "+(row.m.previewAsset||"")}
                         RowLayout {
                             visible:page==="packs";Layout.topMargin:5
                             Btn {text:"↑";enabled:index>0;onClicked:send("order",row.m.name,-1)}
@@ -676,7 +723,7 @@ ApplicationWindow {
                 Btn {text:db.ready?t("▶   Play via Steam","▶   Играть в Steam"):t("Install BepInEx","Установить BepInEx");primary:true;enabled:!!db.valid
                     onClicked:db.ready?Qt.openUrlExternally("steam://run/2168680"):ask(text,t("Install BepInEx 5.4.23.6 x64 only?","Установить только BepInEx 5.4.23.6 x64?"),"loader")}
             }
-            Txt {Layout.fillWidth:true;visible:!!note && !backend.busy;text:message(note);color:failed?"#ffac98":mint;wrapMode:Text.Wrap;maximumLineCount:3}
+            Txt {Layout.fillWidth:true;visible:!!note && !backend.busy;text:message(note);color:failed?themed("#ffac98"):mint;wrapMode:Text.Wrap;maximumLineCount:3}
         }
     }
     property int diagnosticTab:0
@@ -689,7 +736,7 @@ ApplicationWindow {
         property real fraction:0
         property bool unknown:false
         property color tint:mint
-        Layout.fillWidth:true;implicitHeight:9;radius:height/2;color:"#2b3b4b";clip:true
+        Layout.fillWidth:true;implicitHeight:9;radius:height/2;color:themed("#2b3b4b");clip:true
         Rectangle {
             width:parent.width*(bar.unknown?0.27:Math.min(1,Math.max(0,bar.fraction)))
             height:parent.height;radius:parent.radius;color:bar.tint
@@ -746,9 +793,9 @@ ApplicationWindow {
                 RowLayout {
                     visible:overlay.job.count>1;Layout.topMargin:8
                     Txt {Layout.fillWidth:true;text:t("Verified files","Проверено файлов");font.weight:Font.DemiBold}
-                    Txt {color:"#92c4ff";text:overlay.completed+" / "+overlay.job.count}
+                    Txt {color:themed("#92c4ff");text:overlay.completed+" / "+overlay.job.count}
                 }
-                Meter {visible:overlay.job.count>1;implicitHeight:6;tint:"#92c4ff";fraction:overlay.completed/overlay.job.count}
+                Meter {visible:overlay.job.count>1;implicitHeight:6;tint:themed("#92c4ff");fraction:overlay.completed/overlay.job.count}
             }
         }
     }
@@ -765,7 +812,7 @@ ApplicationWindow {
         }
         Rectangle {
             anchors.fill:parent;anchors.margins:12;visible:parent.containsDrag
-            color:"#ee101a26";radius:14;border.color:mint;border.width:2
+            color:scheme.id==="default"?"#ee101a26":panel;radius:14;border.color:mint;border.width:2
             Txt {anchors.centerIn:parent;color:mint;font.pixelSize:22;text:t("Drop to import a disabled mod","Отпустите для импорта отключённого мода")}
         }
     }
@@ -794,7 +841,7 @@ ApplicationWindow {
                         text:t("Installed: ","Установлено: ")+(detailsPanel.localMod?.version||"—")+"   ·   "+(detailsPanel.localMod?linked(detailsPanel.localMod):"")}
                     Paragraph {color:muted;visible:!!content.m.source
                         text:t("Requires: ","Зависимости: ")+((content.m.requires||[]).join(", ")||t("None listed","Не указаны"))}
-                    Paragraph {text:content.m.asset||content.m.leaf||"";color:"#94bad0";font.pixelSize:13}
+                    Paragraph {text:content.m.asset||content.m.leaf||"";color:themed("#94bad0");font.pixelSize:13}
                     RowLayout {
                         visible:!!content.m.source && content.m.status!=="setup" && content.m.status!=="local"
                         Btn {text:t("Versions","Версии");onClicked:{detailsPanel.close();send("versions",content.m.name)}}
@@ -844,14 +891,14 @@ ApplicationWindow {
                 text:(db.versions||[]).length===1?t("Only one matching release is available.","Доступен только один подходящий релиз."):
                     t("Stable releases with matching files and SHA-256 checksums. Update all can replace an older version.",
                        "Стабильные релизы с подходящими файлами и SHA-256. «Обновить всё» может заменить старую версию.")}
-            Txt {Layout.fillWidth:true;visible:!!db.warning;color:"#f9c780";text:message(db.warning||"")}
+            Txt {Layout.fillWidth:true;visible:!!db.warning;color:themed("#f9c780");text:message(db.warning||"")}
             ListView {
                 id:choices;Layout.fillHeight:true;Layout.fillWidth:true;clip:true;spacing:7
                 model:db.versions||[]
                 ScrollBar.vertical:ScrollBar {}
                 delegate:Card {
                     required property var modelData
-                    width:choices.width-10;height:64;color:"#101a26"
+                    width:choices.width-10;height:64;color:themed("#101a26")
                     RowLayout {
                         anchors.fill:parent;anchors.margins:12;spacing:10
                         ColumnLayout {
@@ -887,19 +934,19 @@ ApplicationWindow {
             Txt {Layout.fillWidth:true;wrapMode:Text.Wrap;elide:Text.ElideNone;color:muted
                 text:t("Only the pack name, catalog mods and optional versions are shared. No files, settings or imports are uploaded.",
                        "Код содержит название сборки, моды из каталога и при желании их версии. Файлы, настройки и локальные моды не отправляются.")}
-            Txt {visible:!!shareBox.pack.excluded;color:"#f9c780";text:t("Excluded plugins: ","Исключено модов: ")+(shareBox.pack.excluded||0)}
+            Txt {visible:!!shareBox.pack.excluded;color:themed("#f9c780");text:t("Excluded plugins: ","Исключено модов: ")+(shareBox.pack.excluded||0)}
             RowLayout {
                 visible:!!shareBox.pack.current
                 Btn {text:t("Match versions","Исходные версии");Layout.fillWidth:true;primary:shareBox.exact;enabled:!!shareBox.pack.exact;onClicked:shareBox.exact=true}
                 Btn {text:t("Current catalog","Версии каталога");Layout.fillWidth:true;primary:!shareBox.exact;onClicked:shareBox.exact=false}
             }
-            Txt {visible:!!shareBox.pack.current && !shareBox.pack.exact;Layout.fillWidth:true;wrapMode:Text.Wrap;color:"#f9c780"
+            Txt {visible:!!shareBox.pack.current && !shareBox.pack.exact;Layout.fillWidth:true;wrapMode:Text.Wrap;color:themed("#f9c780")
                 text:t("A version or dependency is missing. Share the catalog versions instead.","Не найдена версия или зависимость. Доступны версии каталога.")}
             TextArea {
                 id:outgoing;visible:!!text;readOnly:true;selectByMouse:true;Layout.fillWidth:true;Layout.minimumWidth:0
                 text:shareBox.code;font.family:"Consolas";font.pixelSize:14;color:mint;padding:12
                 wrapMode:TextEdit.WrapAnywhere;textFormat:TextEdit.PlainText
-                background:Rectangle {color:"#0f161f";border.color:edge;radius:8}
+                background:Rectangle {color:themed("#0f161f");border.color:edge;radius:8}
             }
             RowLayout {
                 Btn {text:t("Export JSON","Экспорт JSON");flatStyle:true;onClicked:{shareBox.close();jsonOut.open()}
@@ -929,8 +976,8 @@ ApplicationWindow {
                     ScrollBar.horizontal.policy:ScrollBar.AlwaysOff
                     TextArea {
                         id:codeField;placeholderText:"DNL1-…";selectByMouse:true;font.family:"Consolas";padding:10
-                        color:"#ecf2fa";placeholderTextColor:muted;wrapMode:TextEdit.WrapAnywhere;textFormat:TextEdit.PlainText
-                        background:Rectangle {color:"#0f161f";border.color:codeField.activeFocus?mint:edge;radius:8}
+                        color:themed("#ecf2fa");placeholderTextColor:muted;wrapMode:TextEdit.WrapAnywhere;textFormat:TextEdit.PlainText
+                        background:Rectangle {color:themed("#0f161f");border.color:codeField.activeFocus?mint:edge;radius:8}
                         onTextChanged:receive.problem=""
                         Keys.onReturnPressed:event=>{if(previewCode.enabled) previewCode.click();event.accepted=true}
                     }
@@ -939,7 +986,7 @@ ApplicationWindow {
             }
             Btn {flatStyle:true;text:(receive.current?"✓  ":"○  ")+t("Use current versions instead","Заменить версии на текущие из каталога")
                 onClicked:receive.current=!receive.current}
-            Txt {visible:!!receive.problem;Layout.fillWidth:true;color:"#ffaaa2";wrapMode:Text.Wrap;text:message(receive.problem)}
+            Txt {visible:!!receive.problem;Layout.fillWidth:true;color:themed("#ffaaa2");wrapMode:Text.Wrap;text:message(receive.problem)}
             RowLayout {
                 Btn {text:t("Import JSON","Импорт JSON");flatStyle:true;onClicked:{receive.close();jsonIn.open()}}
                 Item {Layout.fillWidth:true}
@@ -982,7 +1029,7 @@ ApplicationWindow {
                 }
             }
             Txt {
-                visible:!!settings.problem;Layout.fillWidth:true;color:"#ffaaa2"
+                visible:!!settings.problem;Layout.fillWidth:true;color:themed("#ffaaa2")
                 wrapMode:Text.Wrap;elide:Text.ElideNone;text:message(settings.problem)
             }
             Txt {text:t("Language","Язык");font.bold:true;Layout.fillWidth:true;Layout.topMargin:4}
@@ -1010,14 +1057,14 @@ ApplicationWindow {
                     text:"▾";color:muted
                 }
                 background:Rectangle {
-                    radius:8;color:"#0f161f";border.color:languageChoice.activeFocus?mint:edge
+                    radius:8;color:themed("#0f161f");border.color:languageChoice.activeFocus?mint:edge
                 }
                 delegate:ItemDelegate {
                     required property var modelData
                     required property int index
                     width:languageChoice.width
                     contentItem:Txt {text:modelData.name;leftPadding:12}
-                    background:Rectangle {color:languageChoice.highlightedIndex===index?"#2c3b4b":"#161e29"}
+                    background:Rectangle {color:languageChoice.highlightedIndex===index?themed("#2c3b4b"):panel}
                 }
                 popup:Popup {
                     y:languageChoice.height+4;width:languageChoice.width;padding:1
@@ -1025,6 +1072,56 @@ ApplicationWindow {
                     contentItem:ListView {
                         implicitHeight:contentHeight;model:languageChoice.popup.visible?languageChoice.delegateModel:null
                         currentIndex:languageChoice.highlightedIndex;clip:true
+                    }
+                    background:Rectangle {color:panel;border.color:edge;radius:8}
+                }
+            }
+            Txt {text:t("Color scheme","Цветовая схема");font.bold:true;Layout.fillWidth:true;Layout.topMargin:4}
+            ComboBox {
+                id:schemeChoice;Layout.fillWidth:true;implicitHeight:37
+                model:win.schemes;textRole:"name"
+                currentIndex:win.schemes.findIndex(item=>item.id===win.scheme.id)
+                Accessible.name:t("Color scheme","Цветовая схема")
+                onActivated:index=>{
+                    win.schemeId=win.schemes[index].id
+                    backend.saveColorScheme(win.schemeId)
+                }
+                contentItem:RowLayout {
+                    spacing:8
+                    Txt {text:schemeChoice.displayText;Layout.fillWidth:true;Layout.leftMargin:12}
+                    PaletteSwatches {
+                        colors:[win.scheme.colors[0],win.scheme.colors[2],win.scheme.colors[6],win.scheme.colors[8]]
+                        Layout.rightMargin:32
+                    }
+                }
+                indicator:Txt {
+                    x:schemeChoice.width-width-12;y:(schemeChoice.height-height)/2
+                    text:"▾";color:muted
+                }
+                background:Rectangle {
+                    radius:8;color:themed("#0f161f");border.color:schemeChoice.activeFocus?mint:edge
+                }
+                delegate:ItemDelegate {
+                    required property var modelData
+                    required property int index
+                    width:schemeChoice.width
+                    contentItem:RowLayout {
+                        spacing:8
+                        Txt {text:modelData.name;Layout.fillWidth:true;Layout.leftMargin:12}
+                        PaletteSwatches {
+                            colors:[modelData.colors[0],modelData.colors[2],modelData.colors[6],modelData.colors[8]]
+                            Layout.rightMargin:12
+                        }
+                    }
+                    background:Rectangle {color:schemeChoice.highlightedIndex===index?themed("#2c3b4b"):panel}
+                }
+                popup:Popup {
+                    y:schemeChoice.height+4;width:schemeChoice.width;padding:1
+                    implicitHeight:Math.min(260,contentItem.contentHeight+2)
+                    contentItem:ListView {
+                        model:schemeChoice.popup.visible?schemeChoice.delegateModel:null
+                        currentIndex:schemeChoice.highlightedIndex;clip:true
+                        ScrollBar.vertical:ScrollBar {}
                     }
                     background:Rectangle {color:panel;border.color:edge;radius:8}
                 }
