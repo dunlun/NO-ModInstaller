@@ -323,7 +323,7 @@ ApplicationWindow {
                         Image {
                             id:brandingIcon
                             objectName:"branding-icon"
-                            source:scheme.id==="default"?"qrc:/jet-icon.svg":backend.iconImage(scheme.colors[1],scheme.colors[6],scheme.colors[4],!!scheme.light)
+                            source:backend.iconImage(scheme.colors[1],scheme.colors[6],scheme.colors[4],!!scheme.light,scheme.id==="default")
                             sourceSize.width:288;sourceSize.height:288;mipmap:true
                             Layout.preferredWidth:compact || win.height<630?58:72;Layout.preferredHeight:Layout.preferredWidth
                         }
