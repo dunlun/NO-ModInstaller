@@ -64,7 +64,10 @@ try {
     }
     if(!$extracted){throw 'Cannot extract miniz with the available archive tools.'}
     Copy-Item "$PSScriptRoot\*","$root\catalog.json","$root\dunlun.json" .
-    Copy-Item jet-icon-128.ico launcher.ico -Force
+    g++ -std=c++17 -O2 icon.cpp "-I$Sdk\include" "-I$Sdk\include\QtCore" "-I$Sdk\include\QtGui" "-I$Sdk\include\QtSvg" "-L$Sdk\lib" -lQt6Svg -lQt6Gui -lQt6Core -o render-icon.exe
+    if($LASTEXITCODE){throw 'Icon tool build failed'}
+    & .\render-icon.exe jet-icon.svg launcher.ico
+    if($LASTEXITCODE){throw 'Launcher icon failed'}
     Copy-Item launcher.ico setup.ico -Force
     qmake launcher.pro
     if($LASTEXITCODE){throw 'qmake failed'}

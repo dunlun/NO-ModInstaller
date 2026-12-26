@@ -41,7 +41,7 @@ To use an existing toolchain instead:
 .\qt\build.ps1 -Sdk C:\Qt\6.8.2\mingw_64 -Mingw C:\Qt\Tools\mingw1310_64 -Nsis 'C:\Program Files (x86)\NSIS' -Package -Test
 ```
 
-The script downloads and checks miniz 3.1.2 and uses the bundled jet ICO for the application and installer. The Qt executable has no .NET runtime dependency. Outputs are `dist\qt\DNL.exe` and `dist\DNL-Setup.exe`. The installer is unsigned.
+The script downloads and checks miniz 3.1.2 and renders `jet-icon.svg` into a multi-size ICO for the application and installer. The Qt executable has no .NET runtime dependency. Outputs are `dist\qt\DNL.exe` and `dist\DNL-Setup.exe`. The installer is unsigned.
 
 Local builds use the committed `qt/versions.json`. For release maintenance, run `.\qt\RefreshVersions.ps1` with an authenticated GitHub CLI to refresh it. Review changes to the filenames and digests. The bundled history supplements the live release list when GitHub is unavailable. Installing an uncached version still requires a network connection.
 

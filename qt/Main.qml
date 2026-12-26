@@ -27,11 +27,11 @@ ApplicationWindow {
         {id:"rose-pine",name:"Rosé Pine",colors:["#191724","#1F1D2E","#26233A","#524F67","#E0DEF4","#A6A2BC","#EBBCBA","#191724","#9CCFD8","#EB6F92"]},
         {id:"solarized-dark",name:"Solarized Dark",colors:["#002B36","#00212B","#073642","#45646D","#B2C5C6","#93A1A1","#2AA198","#00212B","#859900","#DC322F"]},
         {id:"graphite",name:"Graphite",colors:["#252525","#1B1B1B","#363636","#505050","#EAEAEA","#B1B1B1","#A9C7F5","#172A45","#8FC9A3","#FF8A85"]},
-        {id:"github-light",name:"GitHub Light",colors:["#F6F8FA","#FFFFFF","#EAEFF3","#D0D7DE","#1F2328","#59636E","#0969DA","#FFFFFF","#1A7F37","#CF222E"]},
-        {id:"catppuccin-latte",name:"Catppuccin Latte",colors:["#EFF1F5","#FFFFFF","#E6E9EF","#BCC0CC","#4C4F69","#5C5F77","#8839EF","#FFFFFF","#407B25","#D20F39"]},
-        {id:"solarized-light",name:"Solarized Light",colors:["#FDF6E3","#FFFBEF","#EEE8D5","#C9C4B2","#415B64","#586E75","#176B9C","#FFFFFF","#637500","#DC322F"]},
-        {id:"rose-pine-dawn",name:"Rosé Pine Dawn",colors:["#FAF4ED","#FFFAF3","#F2E9E1","#D9CEC6","#575279","#6E6A86","#906291","#FFFFFF","#286983","#B4637A"]},
-        {id:"nord-snow",name:"Nord Snow",colors:["#ECEFF4","#FFFFFF","#E5E9F0","#B8C5D6","#2E3440","#4C566A","#476989","#FFFFFF","#49753D","#A4414E"]}
+        {id:"github-light",name:"GitHub Light",light:true,colors:["#F6F8FA","#FFFFFF","#EAEFF3","#D0D7DE","#1F2328","#59636E","#0969DA","#FFFFFF","#1A7F37","#CF222E"]},
+        {id:"catppuccin-latte",name:"Catppuccin Latte",light:true,colors:["#EFF1F5","#FFFFFF","#E6E9EF","#BCC0CC","#4C4F69","#5C5F77","#8839EF","#FFFFFF","#407B25","#D20F39"]},
+        {id:"solarized-light",name:"Solarized Light",light:true,colors:["#FDF6E3","#FFFBEF","#EEE8D5","#C9C4B2","#415B64","#586E75","#176B9C","#FFFFFF","#637500","#DC322F"]},
+        {id:"rose-pine-dawn",name:"Rosé Pine Dawn",light:true,colors:["#FAF4ED","#FFFAF3","#F2E9E1","#D9CEC6","#575279","#6E6A86","#906291","#FFFFFF","#286983","#B4637A"]},
+        {id:"nord-snow",name:"Nord Snow",light:true,colors:["#ECEFF4","#FFFFFF","#E5E9F0","#B8C5D6","#2E3440","#4C566A","#476989","#FFFFFF","#49753D","#A4414E"]}
     ]
     property string schemeId: backend.colorScheme()
     readonly property var scheme: schemes.find(s=>s.id===schemeId)||schemes[0]
@@ -323,7 +323,7 @@ ApplicationWindow {
                         Image {
                             id:brandingIcon
                             objectName:"branding-icon"
-                            source:scheme.id==="default"?"qrc:/jet-icon.svg":backend.iconImage(scheme.colors[1],scheme.colors[6],scheme.colors[4])
+                            source:scheme.id==="default"?"qrc:/jet-icon.svg":backend.iconImage(scheme.colors[1],scheme.colors[6],scheme.colors[4],!!scheme.light)
                             sourceSize.width:288;sourceSize.height:288;mipmap:true
                             Layout.preferredWidth:compact || win.height<630?58:72;Layout.preferredHeight:Layout.preferredWidth
                         }
