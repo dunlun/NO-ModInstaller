@@ -429,7 +429,10 @@ int main(int argc,char **argv) {
             window->grabWindow().save(QDir::tempPath()+"/opencode/no-qt-settings.png");
             QQmlExpression themeCheck(qmlContext(window),window,
                 "schemeId='github-light'; schemes.length===15 && schemeChoice.currentIndex===10"
-                " && color.toString().toLowerCase()==='#f6f8fa' && mint.toString().toLowerCase()==='#0969da'");
+                " && color.toString().toLowerCase()==='#f6f8fa' && mint.toString().toLowerCase()==='#0969da'"
+                " && bannerShade.radius===activeBanner.radius"
+                " && activeBanner.gradient.stops[0].color.toString()!==activeBanner.gradient.stops[1].color.toString()"
+                " && bannerShade.gradient.stops[0].color.a>0");
             if(!themeCheck.evaluate().toBool()){
                 logLine("Color scheme check failed: "+themeCheck.error().toString());QCoreApplication::exit(17);return;
             }

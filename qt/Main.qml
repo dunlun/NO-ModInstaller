@@ -374,19 +374,26 @@ ApplicationWindow {
                     enabled:changes.length>0;onClicked:install(changes,"all")}
             }
             Card {
+                id:activeBanner
                 visible:page==="home";Layout.fillWidth:true;Layout.preferredHeight:win.height<665?112:139
-                gradient:Gradient {orientation:Gradient.Horizontal;GradientStop {position:0;color:themed("#183831")}GradientStop {position:1;color:themed("#172434")}}
+                gradient:Gradient {
+                    orientation:Gradient.Horizontal
+                    GradientStop {position:0;color:scheme.id==="default"?"#183831":Qt.tint(panel,Qt.rgba(mint.r,mint.g,mint.b,0.16))}
+                    GradientStop {position:1;color:scheme.id==="default"?"#172434":panel}
+                }
                 Flight {
                     anchors.fill:parent
                 }
                 Rectangle {
+                    id:bannerShade
                     anchors.left:parent.left;height:parent.height
                     width:Math.min(parent.width*0.78,Math.max(360,activeName.implicitWidth+112))
+                    radius:activeBanner.radius
                     gradient:Gradient {
                         orientation:Gradient.Horizontal
-                        GradientStop {position:0;color:scheme.id==="default"?"#ad12332f":"transparent"}
-                        GradientStop {position:0.72;color:scheme.id==="default"?"#99143130":"transparent"}
-                        GradientStop {position:1;color:scheme.id==="default"?"#00143130":"transparent"}
+                        GradientStop {position:0;color:scheme.id==="default"?"#ad12332f":Qt.rgba(panel.r,panel.g,panel.b,0.68)}
+                        GradientStop {position:0.72;color:scheme.id==="default"?"#99143130":Qt.rgba(panel.r,panel.g,panel.b,0.60)}
+                        GradientStop {position:1;color:scheme.id==="default"?"#00143130":Qt.rgba(panel.r,panel.g,panel.b,0)}
                     }
                 }
                 ColumnLayout {
