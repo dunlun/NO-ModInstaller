@@ -10,7 +10,9 @@ ApplicationWindow {
     width: Math.min(1150,Screen.desktopAvailableWidth-30)
     height: Math.min(760,Screen.desktopAvailableHeight-55)
     minimumWidth: 840; minimumHeight: 560
-    visible: true; color: themed("#0b111b")
+    visible: true; color: scheme.id==="default"?"#0b111b"
+                         :scheme.id==="rose-pine"?"#14121F"
+                         :scheme.light?scheme.colors[0]:scheme.colors[1]
     font.family: "Segoe UI"; font.pixelSize: 14
     readonly property color mint: themed("#62edcf")
     readonly property color muted: themed("#95a6b9")
@@ -313,7 +315,7 @@ ApplicationWindow {
     RowLayout {
         anchors.fill:parent;spacing:0;enabled:!backend.busy || toggling
         Rectangle {
-            Layout.preferredWidth:compact?190:222;Layout.fillHeight:true;color:themed("#101a26")
+            Layout.preferredWidth:compact?190:222;Layout.fillHeight:true;color:scheme.light?scheme.colors[2]:themed("#101a26")
             ColumnLayout {
                 anchors.fill:parent;anchors.margins:14;spacing:5
                 ColumnLayout {

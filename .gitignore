@@ -5,5 +5,7 @@
 /.omm/
 *.user
 *.suo
+/.stfolder/
 Thumbs.db
 Desktop.ini
+run-remote-build.sh
