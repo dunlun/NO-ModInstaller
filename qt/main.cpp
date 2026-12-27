@@ -1,4 +1,5 @@
 #include "Engine.h"
+#include "WindowDecoration.h"
 #include <QtConcurrent>
 #include <QQmlApplicationEngine>
 #include <QQmlContext>
@@ -30,7 +31,8 @@ static QString detect() {
 }
 static QString logFile() {return QDir::tempPath()+"/opencode/no-qt-test.log";}
 static void logLine(QString line) {
-    QFile file(logFile());file.open(QIODevice::Append);file.write(line.toUtf8()+"\n");
+    QFile file(logFile());
+    if(file.open(QIODevice::Append)) file.write(line.toUtf8()+"\n");
 }
 static QByteArray sampleZip(const char *filename) {
     mz_zip_archive z{};
@@ -267,6 +269,7 @@ class Controller: public QObject {
     bool running=false;
     QSettings prefs{"HKEY_CURRENT_USER\\Software\\dunlun\\NO-ModInstaller",QSettings::NativeFormat};
 public:
+    QSettings &settings() { return prefs; }
     bool test=false;
     void start(QString root) {
         test=!root.isEmpty();
@@ -406,13 +409,78 @@ int main(int argc,char **argv) {
         }
         bridge.start(test?tmp.path():QString());
     } catch(QString message) {logLine(message);return 2;}
+    WindowDecoration decoration(bridge.settings(),test);
     QQmlApplicationEngine ui;
+    ui.rootContext()->setContextProperty("decoration",&decoration);
     ui.rootContext()->setContextProperty("backend",&bridge);
     ui.rootContext()->setContextProperty("testing",test);
     ui.load(QUrl("qrc:/Main.qml"));
     if(ui.rootObjects().isEmpty()) return 3;
     auto window=qobject_cast<QQuickWindow*>(ui.rootObjects().first());
-    if(test && qEnvironmentVariableIsSet("NO_QT_FRAMES")) {
+    decoration.initialize(window);
+    window->show();
+    if(test && app.arguments().contains("--decoration-test")) {
+        const QStringList themes{"gruvbox","nord","rose-pine","solarized-light","github-light"};
+        const auto directory=QDir::tempPath()+"/opencode/decoration/";
+        QDir().mkpath(directory);
+        auto timer=new QTimer(window);
+        QObject::connect(timer,&QTimer::timeout,window,[window,&decoration,themes,directory,index=0]() mutable {
+            const int count=themes.size();
+            if(index) {
+                const int step=index-1;
+                const bool integrated=step>=2*count;
+                const bool maximized=(step/count)%2;
+                const auto name=themes[step%count]+(integrated?"-integrated":"-native")
+                                +(maximized?"-maximized":"-restored");
+                auto header=window->findChild<QQuickItem*>("window-header");
+                if(header && integrated) {
+                    const HWND h=reinterpret_cast<HWND>(window->winId());
+                    for(auto *item:header->childItems()) {
+                        if(!item->isVisible() || item->width()<=0) continue;
+                        const auto center=item->mapToScene(item->boundingRect().center())*window->devicePixelRatio();
+                        POINT p{qRound(center.x()),qRound(center.y())};
+                        ClientToScreen(h,&p);
+                        const auto hit=SendMessageW(h,WM_NCHITTEST,0,MAKELPARAM(p.x,p.y));
+                        if(hit!=(item->objectName()=="window-heading"?HTCAPTION:HTCLIENT)) {
+                            logLine("Header hit test failed: "+name);QCoreApplication::exit(25);return;
+                        }
+                    }
+                }
+                const auto image=window->grabWindow();
+                const auto sidebar=window->property("sidebarColor").value<QColor>();
+                if(image.isNull() || image.pixelColor(0,0)!=sidebar ||
+                   image.pixelColor(image.width()/2,0)!=window->color()) {
+                    logLine("Top edge backgrounds failed: "+name);QCoreApplication::exit(25);return;
+                }
+                if(integrated && !image.isNull()) {
+                    const int x=image.width()-qRound(decoration.topInset()*image.devicePixelRatio());
+                    const int y=qRound(decoration.topInset()*image.devicePixelRatio()/2);
+                    if(!image.valid(x,y) || image.pixelColor(x,y)!=window->color()) {
+                        logLine("Caption background mismatch: "+name);QCoreApplication::exit(25);return;
+                    }
+                }
+                if(!header || (integrated && header->mapToScene({0,0}).y()<decoration.topInset()+12)
+                   || integrated!=(decoration.topInset()>0)
+                   || (window->windowState()==Qt::WindowMaximized)!=maximized
+                   || !image.save(directory+name+".png")) {
+                    logLine("Decoration check failed: "+name);QCoreApplication::exit(25);return;
+                }
+                logLine(name+" inset="+QString::number(decoration.topInset()));
+            }
+            if(index==4*count || (index==2*count && !decoration.supported())) {
+                logLine(decoration.supported()?"Both decoration modes passed":"Native fallback passed; integration unavailable");
+                QCoreApplication::quit();return;
+            }
+            if(index%count==0) {
+                if((index/count)%2) window->showMaximized();
+                else window->showNormal();
+                decoration.setIntegrated(index>=2*count);
+            }
+            window->setProperty("schemeId",themes[index%count]);
+            ++index;
+        });
+        timer->start(450);
+    } else if(test && qEnvironmentVariableIsSet("NO_QT_FRAMES")) {
         QTimer::singleShot(500,[window]{
             auto flight=window->findChild<QQuickItem*>("flight");
             auto dir=QDir::tempPath()+"/opencode/ifrit/";
@@ -428,8 +496,20 @@ int main(int argc,char **argv) {
             QCoreApplication::quit();
         });
     } else if(test) {
+        // Start each delay after the previous step finishes. On software-rendered
+        // desktops a blocking screenshot can otherwise exhaust the next delay.
+        auto step=[window,previous=static_cast<QTimer*>(nullptr)](int delay,auto action) mutable {
+            auto timer=new QTimer(window);
+            timer->setSingleShot(true);
+            timer->setTimerType(Qt::PreciseTimer);
+            timer->setInterval(delay);
+            QObject::connect(timer,&QTimer::timeout,window,action);
+            if(previous) QObject::connect(previous,&QTimer::timeout,timer,[timer]{timer->start();});
+            else timer->start();
+            previous=timer;
+        };
         bridge.run("scan","","");
-        QTimer::singleShot(800,[window,&bridge]{
+        step(800,[window,&bridge]{
             if(bridge.busy() || !bridge.data()["ready"].toBool()) {logLine("Async scan failed");QCoreApplication::exit(4);return;}
             window->grabWindow().save(QDir::tempPath()+"/opencode/no-qt.png");
             auto expr=new QQmlExpression(qmlContext(window),window,"grid.itemAtIndex(0).children[0]",window);
@@ -446,15 +526,15 @@ int main(int argc,char **argv) {
                 logLine("Toggle retained plugin cards without overlay");
             });
         });
-        QTimer::singleShot(1550,[window,&bridge]{
-            if(bridge.busy() || window->property("failed").toBool()){logLine("Toggle failed");QCoreApplication::exit(14);return;}
+        step(750,[window,&bridge]{
+            if(bridge.busy() || window->property("failed").toBool()){logLine("Toggle failed: "+(bridge.busy()?QString("busy"):window->property("note").toString()));QCoreApplication::exit(14);return;}
             window->setProperty("page","preview");
         });
-        QTimer::singleShot(1980,[window]{
+        step(430,[window]{
             window->grabWindow().save(QDir::tempPath()+"/opencode/no-qt-preview.png");
             window->resize(860,590);window->setProperty("ru",true);window->setProperty("page","packs");
         });
-        QTimer::singleShot(2450,[window,&bridge]{
+        step(470,[window,&bridge]{
             window->grabWindow().save(QDir::tempPath()+"/opencode/no-qt-ru.png");
             QQmlExpression settingsCheck(qmlContext(window),window,
                 "settings.open(); languageChoice.currentIndex===1 && settings.visible && settings.languages.length===2");
@@ -475,7 +555,7 @@ int main(int argc,char **argv) {
             window->grabWindow().save(QDir::tempPath()+"/opencode/no-qt-settings.png");
             QQmlExpression themeCheck(qmlContext(window),window,
                 "schemeId='github-light'; schemes.length===15 && schemeChoice.currentIndex===10"
-                " && color.toString().toLowerCase()==='#f6f8fa' && mint.toString().toLowerCase()==='#0969da'"
+                " && workspaceColor.toString().toLowerCase()==='#eff2f5' && mint.toString().toLowerCase()==='#0969da'"
                 " && bannerShade.radius===activeBanner.radius"
                 " && activeBanner.gradient.stops[0].color.toString()!==activeBanner.gradient.stops[1].color.toString()"
                 " && bannerShade.gradient.stops[0].color.a>0"
@@ -493,16 +573,16 @@ int main(int argc,char **argv) {
             window->setProperty("previewTransfer",true);
             emit bridge.progress("download","AryxWeaponsPack_1.1.4.dll",15852340,26100736,4,9);
         });
-        QTimer::singleShot(3000,[window]{
+        step(550,[window]{
             window->grabWindow().save(QDir::tempPath()+"/opencode/no-qt-progress.png");
             window->setProperty("previewTransfer",false);
             window->setProperty("viewMode",1);
         });
-        QTimer::singleShot(3500,[window]{
+        step(500,[window]{
             window->grabWindow().save(QDir::tempPath()+"/opencode/dnl-list.png");
             window->resize(2250,760);
         });
-        QTimer::singleShot(3750,[window]{
+        step(250,[window]{
             auto flight=window->findChild<QQuickItem*>("flight");
             auto jet=window->findChild<QQuickItem*>("ifrit");
             auto art=window->findChild<QObject*>("jet-art");
@@ -530,7 +610,7 @@ int main(int argc,char **argv) {
             window->resize(860,590);
             flight->setProperty("animate",true);
         });
-        QTimer::singleShot(4050,[window]{
+        step(300,[window]{
             auto jet=window->findChild<QObject*>("ifrit");
             auto flight=window->findChild<QObject*>("flight");
             if(!jet || !flight || flight->property("phase").toReal()<=0 || flight->property("phase").toReal()>=0.5) {
@@ -544,7 +624,7 @@ int main(int argc,char **argv) {
                 if(!QMetaObject::invokeMethod(window,"deleteMod",Q_ARG(QVariant,fixture))) QCoreApplication::exit(8);
             });
         });
-        QTimer::singleShot(4900,[window]{
+        step(850,[window]{
             window->grabWindow().save(QDir::tempPath()+"/opencode/dnl-delete.png");
             QQmlExpression fixture(qmlContext(window),window,
                 "prompt.close();viewMode=0;db=Object.assign({},db,{mods:[{name:'Very long plugin name with a VeryLongUnbrokenPluginIdentifierThatMustRemainVisible123456789',version:'1.2.3',packs:['Training'],on:true}].concat(db.mods)})");
@@ -552,7 +632,7 @@ int main(int argc,char **argv) {
             if(fixture.hasError()){logLine(fixture.error().toString());QCoreApplication::exit(9);return;}
             window->resize(1020,760);
         });
-        QTimer::singleShot(5500,[window]{
+        step(600,[window]{
             window->grabWindow().save(QDir::tempPath()+"/opencode/dnl-wrap.png");
             QQmlExpression check(qmlContext(window),window,
                 "browse(db.catalog,'dunlun',0,4).length>=4 && browse(db.catalog,'croezus',0,0)[0].name==='CNO-EVIL'"
@@ -563,18 +643,18 @@ int main(int argc,char **argv) {
             if(!check.evaluate().toBool()){logLine("Browser checks failed: "+check.error().toString());QCoreApplication::exit(15);return;}
             window->setProperty("page","catalog");window->resize(1150,760);
         });
-        QTimer::singleShot(6000,[window]{
+        step(500,[window]{
             window->grabWindow().save(QDir::tempPath()+"/opencode/dnl-browser.png");
             QQmlExpression open(qmlContext(window),window,"inspectMod(db.catalog.find(m=>m.name==='NO-GPD'))");
             open.evaluate();
             if(open.hasError()){logLine(open.error().toString());QCoreApplication::exit(16);}
         });
-        QTimer::singleShot(6460,[window]{
+        step(460,[window]{
             window->grabWindow().save(QDir::tempPath()+"/opencode/dnl-details.png");
             QQmlExpression close(qmlContext(window),window,"detailsPanel.close();ru=true");
             close.evaluate();window->resize(840,560);
         });
-        QTimer::singleShot(6950,[window,&bridge,&tmp]{
+        step(490,[window,&bridge,&tmp]{
             window->grabWindow().save(QDir::tempPath()+"/opencode/dnl-browser-ru.png");
             logLine("Browser search, installed filter, numeric sorting, details and drop validation passed");
             try {
@@ -606,43 +686,43 @@ int main(int argc,char **argv) {
             run.evaluate();
             if(run.hasError()){logLine(run.error().toString());QCoreApplication::exit(18);}
         });
-        QTimer::singleShot(7900,Qt::PreciseTimer,[window]{
+        step(950,[window]{
             if(window->property("page")!="diagnostics"){logLine("Diagnostics page failed");QCoreApplication::exit(19);return;}
             window->grabWindow().save(QDir::tempPath()+"/opencode/dnl-diagnostics-ru.png");
             window->setProperty("ru",false);window->resize(1150,760);
         });
-        QTimer::singleShot(8350,Qt::PreciseTimer,[window]{
+        step(450,[window]{
             window->grabWindow().save(QDir::tempPath()+"/opencode/dnl-diagnostics.png");
             window->setProperty("diagnosticTab",1);
         });
-        QTimer::singleShot(8750,Qt::PreciseTimer,[window,&bridge]{
+        step(400,[window,&bridge]{
             window->grabWindow().save(QDir::tempPath()+"/opencode/dnl-errors.png");
             bridge.run("switch","dunlun","");
         });
-        QTimer::singleShot(9420,Qt::PreciseTimer,[window]{
+        step(670,[window]{
             QQmlExpression open(qmlContext(window),window,"if(db.active==='dunlun' && db.versions.length>=4){page='home';picker.open()}else throw Error('missing versions')");
             open.evaluate();
             if(open.hasError()){logLine(open.error().toString());QCoreApplication::exit(20);}
         });
-        QTimer::singleShot(9890,Qt::PreciseTimer,[window]{
+        step(470,[window]{
             window->grabWindow().save(QDir::tempPath()+"/opencode/dnl-versions.png");
             QQmlExpression share(qmlContext(window),window,"picker.close();go('packs');exporting='dunlun';send('share',exporting)");
             share.evaluate();
             if(share.hasError()){logLine(share.error().toString());QCoreApplication::exit(21);}
         });
-        QTimer::singleShot(10500,Qt::PreciseTimer,[window]{
+        step(610,[window]{
             window->grabWindow().save(QDir::tempPath()+"/opencode/dnl-share.png");
             QQmlExpression receive(qmlContext(window),window,"if(!shareBox.visible || !shareBox.code)throw Error('Missing code');shareBox.close();ru=true;codeField.text=shareBox.code;receive.open()");
             receive.evaluate();window->resize(840,560);
             if(receive.hasError()){logLine(receive.error().toString());QCoreApplication::exit(22);}
         });
-        QTimer::singleShot(11000,Qt::PreciseTimer,[window]{
+        step(500,[window]{
             window->grabWindow().save(QDir::tempPath()+"/opencode/dnl-import-ru.png");
             QQmlExpression preview(qmlContext(window),window,"previewCode.click()");
             preview.evaluate();
             if(preview.hasError()){logLine(preview.error().toString());QCoreApplication::exit(23);}
         });
-        QTimer::singleShot(11700,Qt::PreciseTimer,[window]{
+        step(700,[window]{
             if(window->property("page")!="preview" || window->property("packName")!="dunlun 2"){
                 logLine("Preview name collision failed");QCoreApplication::exit(24);return;
             }

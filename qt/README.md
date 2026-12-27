@@ -31,20 +31,45 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\qt\build.ps1 -Package
 
 Add `-Build` to the setup command to do both steps at once. `-Test` on setup includes the build, packaging and automated tests. For subsequent builds with tests, run `.\qt\build.ps1 -Package -Test`. The root `build.ps1` builds the archived Windows Forms launcher.
 
-Setup downloads about 255 MiB of archives for Qt 6.8.2, MinGW 13.1 x64, NSIS 3 and miniz 3.1.2. It verifies SHA-256 before extraction and reuses verified downloads on subsequent runs. No administrator access, permanent PATH changes or game installation are needed. The execution policy override applies only to that PowerShell process.
+Setup downloads about 265 MiB of tool archives plus 51 MiB of QtBase and Vulkan header sources. It verifies SHA-256 before extraction and reuses verified downloads on subsequent runs. The default plugin build needs `tar.exe` and 7-Zip if tar cannot read xz. No administrator access, permanent PATH changes or game installation are needed. The execution policy override applies only to that PowerShell process.
 
 Tools and downloads live in `%LOCALAPPDATA%\DNL-Build`. To change this location, pass the same `-ToolsRoot C:\DNLTools` to both scripts. Use a dedicated directory; deleting it removes the downloaded environment. Choose a short ASCII path without spaces if MinGW has trouble with your profile path.
 
 To use an existing toolchain instead:
 
 ```powershell
-.\qt\build.ps1 -Sdk C:\Qt\6.8.2\mingw_64 -Mingw C:\Qt\Tools\mingw1310_64 -Nsis 'C:\Program Files (x86)\NSIS' -Package -Test
+.\qt\build.ps1 -Sdk C:\Qt\6.11.3\mingw_64 -Mingw C:\Qt\Tools\mingw1310_64 -Nsis 'C:\Program Files (x86)\NSIS' -Package -Test
 ```
 
 The script downloads and checks miniz 3.1.2 and renders `jet-icon.svg` into a multi-size ICO for the application and installer. The Qt executable has no .NET runtime dependency. Outputs are `dist\qt\DNL.exe` and `dist\DNL-Setup.exe`. The installer is unsigned.
 
+### Window decoration
+
+Setup caches the [patched Windows platform plugin](platform-plugin/README.md).
+The build also prepares it on demand, verifies it after `windeployqt` and uses
+it for every default package. For diagnostics only, run
+`.\qt\build.ps1 -StockPlatformPlugin -Package -Test` to use the SDK plugin in
+`dist\stock\qt` and `dist\stock\DNL-Setup.exe`. Setup accepts the same switch.
+See the [standalone probe](../diagnostics/caption/README.md) for A/B testing.
+
+Run setup again when upgrading from Qt 6.8.2. The new SDK installs alongside the old one.
+Settings → Appearance → Window decoration changes the main window immediately. Integrated
+uses Qt's Windows expanded-client-area caption overlay on an opaque background, with
+Windows non-client hit testing. Native uses the standard system title bar and buttons.
+The selection is independent of the color scheme. High contrast,
+older Windows and Qt 6.8 builds use Native. Fullscreen temporarily removes the header inset.
+
+For interactive testing, check both modes with Gruvbox, Nord, Rosé Pine, Solarized Light
+and GitHub Light. Test native button hover and Snap Layouts, right-click, double-click,
+dragging from maximized, edge resizing, F11, Alt+Space, Alt+F4 and Win+Arrow. Check
+restored, maximized and snapped layouts at 100–200% scaling, including moving between
+monitors and taskbar auto-hide. Qt client-area screenshots alone cannot confirm DWM rendering.
+Run `dist\qt\DNL.exe --test --decoration-test` to cycle those themes in restored and
+maximized windows using isolated sample data. Client images go to `%TEMP%\opencode\decoration`;
+`%TEMP%\opencode\no-qt-test.log` reports which modes were available.
+
 Local builds use the committed `qt/versions.json`. For release maintenance, run `.\qt\RefreshVersions.ps1` with an authenticated GitHub CLI to refresh it. Review changes to the filenames and digests. The bundled history supplements the live release list when GitHub is unavailable. Installing an uncached version still requires a network connection.
 
-Publish `dist\DNL-Setup.exe` as a GitHub pre-release tagged `v0.x.y`. Keep launcher versions below 1.0 until the maintainer explicitly approves graduation from beta. Earlier updaters only query stable releases.
+Publish `dist\DNL-Setup.exe` **and the matching `dist\DNL-qwindows-source.zip`** together as a GitHub pre-release tagged `v0.x.y`. Keep the source bundle available alongside the binaries, including for bridge releases. It contains the original archives, patch, build recipe and instructions. Keep launcher versions below 1.0 until the maintainer explicitly approves graduation from beta. Earlier updaters only query stable releases.
 
 Tests create a temporary game folder and use checksum-verified cached release assets, downloading any missing ones. Set `$env:NO_QT_LIVE='1'` for live GitHub checks or `$env:NO_QT_TRANSFER_TEST='1'` to test progress with a fresh v0.9.0 installer download in an isolated cache. UI snapshots and the log go to `%TEMP%\opencode`. These tests do not start the game or execute graphics setup.

@@ -1,14 +1,31 @@
-param($Sdk,$Mingw,$Nsis,[switch]$Package,[switch]$Test,[string]$ToolsRoot="$env:LOCALAPPDATA\DNL-Build")
+param($Sdk,$Mingw,$Nsis,[switch]$Package,[switch]$Test,[string]$ToolsRoot="$env:LOCALAPPDATA\DNL-Build",[switch]$StockPlatformPlugin)
 $ErrorActionPreference='Stop'
 $ToolsRoot=$ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($ToolsRoot)
-if(!$Sdk){$Sdk="$ToolsRoot\qt-6.8.2"}
+if(!$Sdk){$Sdk="$ToolsRoot\qt-6.11.3"}
 if(!$Mingw){$Mingw="$Sdk\Tools\mingw1310_64"}
 if(!$Nsis){$Nsis="$ToolsRoot\nsis-3.0.4.1"}
 if(!(Test-Path "$Sdk\bin\qmake.exe") -or !(Test-Path "$Mingw\bin\g++.exe") -or ($Package -and !(Test-Path "$Nsis\makensis.exe"))){
     throw 'Missing build tools. Run .\qt\setup-build.ps1 first or specify -Sdk, -Mingw and -Nsis.'
 }
 $root=Split-Path $PSScriptRoot
-$out="$root\dist\qt"
+$dist="$root\dist"
+$platform="$Sdk\plugins\platforms\qwindows.dll"
+if($StockPlatformPlugin){
+    $dist="$dist\stock"
+    $expected=(Get-FileHash $platform).Hash
+} else {
+    $plugin=& "$PSScriptRoot\platform-plugin\build.ps1" -ToolsRoot $ToolsRoot -Sdk $Sdk -Mingw $Mingw
+    $platform=$plugin.Path
+    $expected=$plugin.Hash
+}
+function Deploy-Platform($destination){
+    New-Item "$destination\platforms" -ItemType Directory -Force | Out-Null
+    $dll="$destination\platforms\qwindows.dll"
+    Copy-Item $platform $dll -Force
+    if((Get-FileHash $dll).Hash -ne $expected){throw "Platform plugin mismatch: $dll"}
+    Write-Host "Deployed $dll SHA256 $expected"
+}
+$out="$dist\qt"
 $work="$env:TEMP\opencode\dnl-$([guid]::NewGuid().ToString('N'))"
 New-Item $work,$out,"$ToolsRoot\downloads" -ItemType Directory -Force | Out-Null
 $oldPath=$env:PATH
@@ -74,27 +91,38 @@ try {
     mingw32-make -s -j4
     if($LASTEXITCODE){throw 'Compilation failed'}
     Copy-Item release\DNL.exe $out
+    if(!$Package){Deploy-Platform $out}
     if($Package){
         $stage=New-Item -ItemType Directory -Path "$work\package-$([guid]::NewGuid().ToString('N'))"
         Copy-Item "$out\DNL.exe" $stage.FullName
         windeployqt --release --no-translations --qmldir . "$stage\DNL.exe"
         if($LASTEXITCODE){throw 'Deployment failed'}
+        Deploy-Platform $stage.FullName
         Copy-Item LICENSE "$stage\miniz-LICENSE.txt"
         Copy-Item NOTICES.txt $stage.FullName
         New-Item "$stage\licenses" -ItemType Directory -Force | Out-Null
         Copy-Item "$Mingw\licenses\gcc\COPYING*" "$stage\licenses"
+        if(!$StockPlatformPlugin){
+            Copy-Item "$($plugin.Licenses)\*" "$stage\licenses" -Recurse
+            Get-Content "$PSScriptRoot\platform-plugin\NOTICE.txt" | Add-Content "$stage\NOTICES.txt" -Encoding ASCII
+            $source=New-Item -ItemType Directory "$work\qwindows-source"
+            Copy-Item $plugin.Archives $source.FullName
+            Copy-Item "$PSScriptRoot\platform-plugin\*" $source.FullName
+            Compress-Archive "$source\*" "$dist\DNL-qwindows-source.zip" -CompressionLevel NoCompression -Force
+        }
         Get-ChildItem $stage.FullName -Recurse | Sort-Object FullName -Descending | ForEach-Object {
             $cmd=if($_.PSIsContainer){'RMDir'}else{'Delete'}
             $cmd+' "$INSTDIR'+$_.FullName.Substring($stage.FullName.Length)+'"'
         } | Set-Content remove.nsh -Encoding ASCII
         & "$Nsis\makensis.exe" /V2 /INPUTCHARSET UTF8 "/DAPP=$stage" setup.nsi
         if($LASTEXITCODE){throw 'Packaging failed'}
-        Copy-Item .\NO-ModInstaller-Qt-Setup.exe "$root\dist"
-        Copy-Item .\NO-ModInstaller-Qt-Setup.exe "$root\dist\DNL-Setup.exe"
-        New-Item "$root\dist\upgrade" -ItemType Directory -Force | Out-Null
-        & "$env:windir\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /target:winexe /platform:x64 /optimize+ /define:QT_BRIDGE /win32icon:launcher.ico /resource:NO-ModInstaller-Qt-Setup.exe,setup "/out:$root\dist\upgrade\NO-ModInstaller.exe" "$root\LauncherUpdate.cs" QtBridge.cs
+        Copy-Item .\NO-ModInstaller-Qt-Setup.exe $dist
+        Copy-Item .\NO-ModInstaller-Qt-Setup.exe "$dist\DNL-Setup.exe"
+        New-Item "$dist\upgrade" -ItemType Directory -Force | Out-Null
+        & "$env:windir\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /target:winexe /platform:x64 /optimize+ /define:QT_BRIDGE /win32icon:launcher.ico /resource:NO-ModInstaller-Qt-Setup.exe,setup "/out:$dist\upgrade\NO-ModInstaller.exe" "$root\LauncherUpdate.cs" QtBridge.cs
         if($LASTEXITCODE){throw 'Compatibility launcher failed'}
         Copy-Item "$stage\*" $out -Recurse -Force
+        if((Get-FileHash "$out\platforms\qwindows.dll").Hash -ne $expected){throw 'Output plugin mismatch'}
         Remove-Item $stage.FullName -Recurse -Force
     }
     if($Test){

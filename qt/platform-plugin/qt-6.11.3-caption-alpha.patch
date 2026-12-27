@@ -1,0 +1,5 @@
+--- a/src/plugins/platforms/windows/qwindowswindow.cpp
++++ b/src/plugins/platforms/windows/qwindowswindow.cpp
+@@ -3567 +3567 @@
+-    QImage image(windowWidth, titleBarHeight, QImage::Format_ARGB32);
++    QImage image(windowWidth, titleBarHeight, QImage::Format_ARGB32_Premultiplied);

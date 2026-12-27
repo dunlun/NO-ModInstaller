@@ -6,13 +6,21 @@ import QtQuick.Window
 
 ApplicationWindow {
     id: win
+    // Replace ApplicationWindow's safe-area binding, including on DPI/state changes.
+    // Qt 6.8 has no topPadding property. Only the workspace header needs clearance.
+    Binding {
+        target: "topPadding" in win ? win : null
+        property: "topPadding"
+        value: 0
+    }
     title: "DNL  —  DunluN's Mod Launcher"
     width: Math.min(1150,Screen.desktopAvailableWidth-30)
     height: Math.min(760,Screen.desktopAvailableHeight-55)
     minimumWidth: 840; minimumHeight: 560
-    visible: true; color: scheme.id==="default"?"#0b111b"
+    readonly property color workspaceColor: scheme.id==="default"?"#0b111b"
                          :scheme.id==="rose-pine"?"#14121F"
                          :scheme.light?surfaces.workspace:scheme.colors[1]
+    color: workspaceColor
     font.family: "Segoe UI"; font.pixelSize: 14
     readonly property color mint: themed("#62edcf")
     readonly property color muted: themed("#95a6b9")
@@ -38,6 +46,11 @@ ApplicationWindow {
     ]
     property string schemeId: backend.colorScheme()
     readonly property var scheme: schemes.find(s=>s.id===schemeId)||schemes[0]
+    readonly property bool lightDecoration: !!scheme.light
+    onLightDecorationChanged: decoration.setLight(lightDecoration)
+    readonly property bool operationBusy: backend.busy
+    readonly property bool headerBlocked: operationBusy || settings.visible || guide.visible || prompt.visible
+        || detailsPanel.visible || picker.visible || receive.visible || shareBox.visible
     readonly property var lightSurfaces: ({
         "github-light": {workspace:"#EFF2F5",sidebar:"#FFFFFF",selected:"#DDEBFC"},
         "catppuccin-latte": {workspace:"#E6E9EF",sidebar:"#F5F6FA",selected:"#E8DDF9"},
@@ -239,6 +252,7 @@ ApplicationWindow {
     Shortcut {sequence:"F11";enabled:!silentOperation;onActivated:full()}
     Shortcut {sequence:"Escape";enabled:!silentOperation && visibility===Window.FullScreen && !settings.visible;onActivated:full()}
     Component.onCompleted: {
+        decoration.setLight(lightDecoration)
         if(!testing) {
             backend.checkInBackground()
             if(backend.path) send("scan")
@@ -292,11 +306,27 @@ ApplicationWindow {
         font.family:"Segoe UI";font.pixelSize:14;color:themed("#ecf2fa");elide:Text.ElideRight
         textFormat:Text.PlainText;verticalAlignment:Text.AlignVCenter
     }
+    // Animate only the highlight. Selection and its contrasting text switch together.
+    component ButtonSurface: Rectangle {
+        required property Button control
+        property bool accentFill:false
+        Rectangle {
+            anchors.fill:parent
+            anchors.margins:parent.border.width
+            radius:parent.radius
+            color:scheme.light?"black":"white"
+            readonly property real strength:accentFill?(scheme.light?0.14:0.22):(scheme.light?0.09:0.12)
+            opacity:!control.enabled?0:control.down?strength+0.10:control.hovered?strength:0
+            Behavior on opacity {enabled:!testing;NumberAnimation {duration:100}}
+        }
+    }
     component Btn: Button {
         id:b
+        hoverEnabled:true
         property bool primary:false
         property bool flatStyle:false
         property bool danger:false
+        property color idleColor:flatStyle?"transparent":scheme.light?surfaces.button:themed("#212e3d")
         implicitHeight:36;implicitWidth:Math.max(34,contentItem.implicitWidth+24)
         opacity:enabled?1:0.43
         scale:down?0.965:1
@@ -305,12 +335,11 @@ ApplicationWindow {
             text:b.text;horizontalAlignment:Text.AlignHCenter;font.weight:Font.DemiBold
             color:b.primary?themed("#09271f"):b.danger?themed("#ff9997"):b.flatStyle?mint:themed("#e0e9f4")
         }
-        background:Rectangle {
-            radius:8;border.width:b.activeFocus?2:0;border.color:themed("#e4fff7")
-            color:scheme.light
-                ? (b.primary?(b.down?blend(mint,surfaces.text,0.22):b.hovered?blend(mint,surfaces.text,0.12):mint):b.down?surfaces.pressed:b.hovered?surfaces.hover:b.flatStyle?"transparent":surfaces.button)
-                : (b.down?themed("#488879"):b.primary?(b.hovered?themed("#91f7d8"):mint):b.hovered?themed("#2c3b4b"):b.flatStyle?"transparent":themed("#212e3d"))
-            Behavior on color {enabled:!testing;ColorAnimation{duration:120}}
+        background:ButtonSurface {
+            control:b;accentFill:b.primary
+            radius:8;border.width:b.visualFocus?2:0
+            border.color:b.primary?themed("#09271f"):scheme.light?surfaces.focus:mint
+            color:b.primary?mint:b.idleColor
         }
     }
     component Field: TextField {
@@ -343,9 +372,9 @@ ApplicationWindow {
             Txt {text:n.text;color:n.selected?(scheme.light?surfaces.selectedText:mint):themed("#c1cfdf");font.weight:Font.DemiBold;Layout.fillWidth:true}
             BusyIndicator {visible:n.scanning;running:visible;Layout.preferredWidth:20;Layout.preferredHeight:20}
         }
-        background:Rectangle {
-            radius:9;color:scheme.light?(n.down?surfaces.pressed:n.selected?surfaces.selected:n.hovered?surfaces.hover:win.sidebarColor)
-                                   :n.selected?themed("#193530"):n.hovered?themed("#202c39"):win.sidebarColor
+        background:ButtonSurface {
+            control:n
+            radius:9;color:n.selected?(scheme.light?surfaces.selected:themed("#193530")):win.sidebarColor
             border.width:scheme.light && n.activeFocus?2:0
             border.color:scheme.light?surfaces.focus:"transparent"
             Behavior on color {ColorAnimation {duration:160}}
@@ -358,6 +387,7 @@ ApplicationWindow {
             ColumnLayout {
                 anchors.fill:parent;anchors.margins:14;spacing:5
                 ColumnLayout {
+                    objectName:"window-brand"
                     Layout.topMargin:6;Layout.bottomMargin:win.height<630?6:20;Layout.leftMargin:7;spacing:4
                     RowLayout {
                         spacing:10
@@ -365,7 +395,7 @@ ApplicationWindow {
                             id:brandingIcon
                             objectName:"branding-icon"
                             source:scheme.id==="default"
-                                ? backend.iconImage(win.color.toString(),scheme.colors[6],"#F3FCFF",false)
+                                ? backend.iconImage(win.workspaceColor.toString(),scheme.colors[6],"#F3FCFF",false)
                                 : backend.iconImage(scheme.colors[1],scheme.colors[6],scheme.colors[4],!!scheme.light)
                             sourceSize.width:288;sourceSize.height:288;mipmap:true
                             Layout.preferredWidth:compact || win.height<630?58:72;Layout.preferredHeight:Layout.preferredWidth
@@ -394,6 +424,7 @@ ApplicationWindow {
         ColumnLayout {
             id:workspace
             Layout.fillWidth:true;Layout.fillHeight:true;Layout.margins:compact?16:26;spacing:14
+            Layout.topMargin:decoration.topInset>0?decoration.topInset+12:Layout.margins
             transform:Translate {id:slide}
             ParallelAnimation {
                 id:pageIn
@@ -401,8 +432,10 @@ ApplicationWindow {
                 NumberAnimation {target:slide;property:"x";from:14;to:0;duration:210;easing.type:Easing.OutCubic}
             }
             RowLayout {
+                objectName:"window-header"
                 Btn {visible:["preview","trash","assets"].includes(page);text:"←";onClicked:go(page==="preview"||page==="trash"?"packs":"add")}
                 Txt {
+                    objectName:"window-heading"
                     Layout.fillWidth:true;font.pixelSize:compact?23:27;font.bold:true
                     text:({home:t("My mods","Мои моды"),packs:t("Manage modpacks","Управление сборками"),trash:t("Deleted packs","Удалённые сборки"),
                         preview:t("Pack preview","Просмотр сборки")+"  /  "+db.preview,add:t("Add mods","Добавить моды"),assets:db.repo,
@@ -474,9 +507,8 @@ ApplicationWindow {
                                 required property int index
                                 required property string modelData
                                 width:compact?38:80;height:29
-                                primary:viewMode===index;flatStyle:!primary
+                                primary:viewMode===index;idleColor:panel
                                 Accessible.name:modelData
-                                ToolTip.visible:hovered;ToolTip.text:modelData
                                 contentItem:RowLayout {
                                     spacing:5
                                     Txt {text:["\ue80a","\ue8fd"][index];font.family:"Segoe MDL2 Assets";font.pixelSize:14;color:viewMode===index?themed("#09271f"):muted;horizontalAlignment:Text.AlignHCenter;Layout.fillWidth:compact}
@@ -637,9 +669,9 @@ ApplicationWindow {
                             Layout.fillWidth:true;Layout.preferredWidth:1;implicitHeight:60
                             Accessible.name:modelData+" "+total
                             onClicked:diagnosticTab=index
-                            background:Rectangle {
-                                radius:10;color:scheme.light?(tab.down?surfaces.pressed:tab.selected?surfaces.selected:tab.hovered?surfaces.hover:panel)
-                                                               :tab.selected?themed("#193530"):tab.hovered?themed("#202c39"):panel
+                            background:ButtonSurface {
+                                control:tab
+                                radius:10;color:tab.selected?(scheme.light?surfaces.selected:themed("#193530")):panel
                                 border.color:tab.selected?mint:edge
                                 Behavior on color {ColorAnimation {duration:120}}
                             }
@@ -1127,7 +1159,7 @@ ApplicationWindow {
                     text:"▾";color:muted
                 }
                 background:Rectangle {
-                    radius:8;color:scheme.light?surfaces.input:themed("#0f161f");border.color:languageChoice.activeFocus?mint:edge
+                    radius:8;color:scheme.light?surfaces.input:themed("#0f161f");border.color:languageChoice.activeFocus||languageChoice.hovered?mint:edge
                 }
                 delegate:ItemDelegate {
                     required property var modelData
@@ -1146,7 +1178,8 @@ ApplicationWindow {
                     background:Rectangle {color:panel;border.color:edge;radius:8}
                 }
             }
-            Txt {text:t("Color scheme","Цветовая схема");font.bold:true;Layout.fillWidth:true;Layout.topMargin:4}
+            Txt {text:t("Appearance","Оформление");font.bold:true;Layout.fillWidth:true;Layout.topMargin:4}
+            Txt {text:t("Color scheme","Цветовая схема");Layout.fillWidth:true}
             ComboBox {
                 id:schemeChoice;Layout.fillWidth:true;implicitHeight:37
                 model:win.schemes;textRole:"name"
@@ -1169,7 +1202,7 @@ ApplicationWindow {
                     text:"▾";color:muted
                 }
                 background:Rectangle {
-                    radius:8;color:scheme.light?surfaces.input:themed("#0f161f");border.color:schemeChoice.activeFocus?mint:edge
+                    radius:8;color:scheme.light?surfaces.input:themed("#0f161f");border.color:schemeChoice.activeFocus||schemeChoice.hovered?mint:edge
                 }
                 delegate:ItemDelegate {
                     required property var modelData
@@ -1194,6 +1227,19 @@ ApplicationWindow {
                         ScrollBar.vertical:ScrollBar {}
                     }
                     background:Rectangle {color:panel;border.color:edge;radius:8}
+                }
+            }
+            RowLayout {
+                Layout.fillWidth:true
+                Txt {text:t("Window decoration","Оформление окна");Layout.fillWidth:true}
+                Btn {
+                    text:t("Integrated","Встроенное");primary:decoration.integrated
+                    enabled:decoration.supported
+                    onClicked:decoration.setIntegrated(true)
+                }
+                Btn {
+                    text:t("Native","Системное");primary:!decoration.integrated
+                    onClicked:decoration.setIntegrated(false)
                 }
             }
             RowLayout {

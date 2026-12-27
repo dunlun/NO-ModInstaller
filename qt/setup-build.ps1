@@ -2,6 +2,7 @@
 param(
     [string]$ToolsRoot="$env:LOCALAPPDATA\DNL-Build",
     [switch]$Build,
+    [switch]$StockPlatformPlugin,
     [switch]$Test
 )
 $ErrorActionPreference='Stop'
@@ -22,7 +23,7 @@ if(!(Test-Path "$env:windir\Microsoft.NET\Framework64\v4.0.30319\csc.exe")){
 }
 $ToolsRoot=$ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($ToolsRoot)
 $cache="$ToolsRoot\downloads"
-$sdk="$ToolsRoot\qt-6.8.2"
+$sdk="$ToolsRoot\qt-6.11.3"
 $nsis="$ToolsRoot\nsis-3.0.4.1"
 New-Item -ItemType Directory -Force -Path $cache | Out-Null
 
@@ -81,18 +82,18 @@ function Expand-ArchiveWithFallback([string]$Archive,[string]$Destination,[strin
 
 $mirrors='https://mirrors.dotsrc.org/qtproject','https://qt.mirror.constant.com','https://download.qt.io'
 $modules=[ordered]@{
-    qtbase='577DAE1A94C480259960854DD2480D4DED03AB8473F5B73B3DBD1542DF27D308'
-    qtdeclarative='4839BCE098E95A901DF71F9EB896E0F57868A839F0A4C8DA7761413B6F9B1647'
-    qtsvg='817D062619A1E98BBD10E067A8EE82E85A6232F5E3CA9F7787DA134C61B476B3'
-    qttools='0A213F02BE96A3B6EA8ACDC9FA4909431EA6E217747EE754C617194712E66ACA'
-    qttranslations='6A10255E2F23ABD90F538D3BECC37D336A4553181A5CE4C04039C2FB1D688146'
+    qtbase='643531b7858fd8e0b4cd1ffe65bd5c134c4f6d246803c80a09c80e28796a6c83'
+    qtdeclarative='1e50df78b08286d0e69cceca484e610e961340153a36677f1f694291b1655fe1'
+    qtsvg='f9c7f9d1032b3a19a1f717608d26a46973dd2821f82a7af39574169d7f204fdf'
+    qttools='3298a02a2e58172e3ea2dd29f5ca326076d0a2b72140896ff5ea357ee8cb65e4'
+    qttranslations='4f3a3dce75b0df9a941ac34753cb23db659008079f2e183f896f50407b1829d1'
     mingw1310='A7B502294A903B64FCCD4A41BA39F48D3F6C9A5ECE167F0CFAEAC920D15B344F'
 }
 foreach($name in $modules.Keys){
-    $path="qt6_682/qt6_682/qt.qt6.682.win64_mingw/6.8.2-0-202501260838$name-Windows-Windows_10_22H2-Mingw-Windows-Windows_10_22H2-X86_64.7z"
+    $path="qt6_6113/qt6_6113_mingw/qt.qt6.6113.win64_mingw/6.11.3-0-202610220312$name-Windows-Windows_11_24H2-Mingw-Windows-Windows_11_24H2-X86_64.7z"
     if($name -eq 'mingw1310'){$path='tools_mingw1310/qt.tools.win64_mingw1310/13.1.0-202407240918mingw1310.7z'}
     $urls=$mirrors | ForEach-Object {"$_/online/qtsdkrepository/windows_x86/desktop/$path"}
-    $archive=Get-Archive "$name.7z" $urls $modules[$name]
+    $archive=Get-Archive ([IO.Path]::GetFileName($path)) $urls $modules[$name]
     Expand-ArchiveWithFallback $archive $sdk $name
 }
 $archive=Get-Archive 'nsis.7z' 'https://github.com/electron-userland/electron-builder-binaries/releases/download/nsis-3.0.4.1/nsis-3.0.4.1.7z' '9877DF902530F96357D13A7A31AE2B9DF67F48B11FFC9A1700A7C961574EC5FA'
@@ -109,5 +110,8 @@ try {
     & "$nsis\makensis.exe" /VERSION
     if($LASTEXITCODE){throw 'NSIS check failed'}
 } finally {$env:PATH=$oldPath}
+if(!$StockPlatformPlugin -and !$Build -and !$Test){
+    & "$PSScriptRoot\platform-plugin\build.ps1" -ToolsRoot $ToolsRoot | Out-Null
+}
 Write-Host "`nBuild environment ready: $ToolsRoot"
-if($Build -or $Test){& "$PSScriptRoot\build.ps1" -ToolsRoot $ToolsRoot -Package -Test:$Test}
+if($Build -or $Test){& "$PSScriptRoot\build.ps1" -ToolsRoot $ToolsRoot -Package -Test:$Test -StockPlatformPlugin:$StockPlatformPlugin}
