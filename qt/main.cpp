@@ -435,6 +435,9 @@ int main(int argc,char **argv) {
                 auto header=window->findChild<QQuickItem*>("window-header");
                 if(header && integrated) {
                     const HWND h=reinterpret_cast<HWND>(window->winId());
+                    if((GetWindowLongPtrW(h,GWL_STYLE)&WS_CAPTION)!=WS_CAPTION) {
+                        logLine("Missing native caption style: "+name);QCoreApplication::exit(25);return;
+                    }
                     for(auto *item:header->childItems()) {
                         if(!item->isVisible() || item->width()<=0) continue;
                         const auto center=item->mapToScene(item->boundingRect().center())*window->devicePixelRatio();

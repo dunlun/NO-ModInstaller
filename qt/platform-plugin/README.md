@@ -3,8 +3,13 @@
 `QWindowsWindow::updateCustomTitlebar()` paints the expanded caption into a
 straight ARGB32 image. `toHBITMAP()` preserves those bytes, but `UpdateLayeredWindow`
 with `AC_SRC_ALPHA` requires premultiplied RGB. For white at alpha 64 this
-means 64,64,64 rather than 255,255,255. The one-line patch changes the image
+means 64,64,64 rather than 255,255,255. The first patch hunk changes the image
 format before painting. No palette setting controls this internal allocation.
+
+The second hunk skips title and icon painting when the window sets
+`_dnlHideCaptionBranding`. Integrated mode supplies its own branding while
+keeping `WindowTitleHint` for the native `WS_CAPTION` style and DWM transitions.
+Stock Qt ignores the property, so the diagnostic build can show duplicate branding.
 
 Interactive Windows 11 A/B results (Integrated mode):
 

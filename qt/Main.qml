@@ -151,7 +151,6 @@ ApplicationWindow {
         return (bytes/Math.pow(1024,unit)).toLocaleString(Qt.locale(ru?"ru_RU":"en_US"),"f",unit?1:0)
             +" "+(ru?["Б","КиБ","МиБ"]:["B","KiB","MiB"])[unit]
     }
-    property bool maximizedBefore: false
     function t(en,rs) {return ru?rs:en}
     function message(msg) {
         if(!ru) return msg
@@ -211,11 +210,6 @@ ApplicationWindow {
         }
         return candidate
     }
-    function full() {
-        if(visibility===Window.FullScreen) {
-            if(maximizedBefore) showMaximized(); else showNormal()
-        } else {maximizedBefore=visibility===Window.Maximized;showFullScreen()}
-    }
     function ask(title,body,op,arg="",value="",edit=false) {
         prompt.heading=title;prompt.body=body;prompt.op=op;prompt.arg=arg
         prompt.edit=edit;entry.text=value;prompt.open()
@@ -249,8 +243,6 @@ ApplicationWindow {
         ask("Frame Generation  /  "+mode,t("Run the author's Setup.cmd in your game folder? This changes graphics files separately. DLSS downloads NVIDIA files.","Запустить Setup.cmd автора для папки игры? Графические файлы меняются отдельно. DLSS загружает файлы NVIDIA."),"graphics",mode)
     }
     onClosing: close=>{close.accepted=!backend.busy}
-    Shortcut {sequence:"F11";enabled:!silentOperation;onActivated:full()}
-    Shortcut {sequence:"Escape";enabled:!silentOperation && visibility===Window.FullScreen && !settings.visible;onActivated:full()}
     Component.onCompleted: {
         decoration.setLight(lightDecoration)
         if(!testing) {

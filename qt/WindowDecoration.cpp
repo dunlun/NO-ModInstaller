@@ -109,7 +109,7 @@ void WindowDecoration::initialize(QQuickWindow *mainWindow) {
 
 void WindowDecoration::savePlacement() {
 #ifdef DNL_WINDOWS_FRAME
-    if (test || window->windowState() == Qt::WindowFullScreen) return;
+    if (test) return;
     WINDOWPLACEMENT p{};
     p.length = sizeof(p);
     if (!GetWindowPlacement(reinterpret_cast<HWND>(window->winId()),&p)) return;
@@ -149,7 +149,7 @@ void WindowDecoration::refresh() {
     QScopedValueRollback<bool> guard(refreshing,true);
     HWND h = reinterpret_cast<HWND>(window->winId());
     available = WindowsFrame::supported();
-    const bool enable = integrated() && window->windowState() != Qt::WindowFullScreen;
+    const bool enable = integrated();
     auto *hints = QGuiApplication::styleHints();
     if (enable)
         hints->setColorScheme(light ? Qt::ColorScheme::Light : Qt::ColorScheme::Dark);
@@ -162,8 +162,10 @@ void WindowDecoration::refresh() {
             flags |= Qt::ExpandedClientAreaHint | Qt::NoTitleBarBackgroundHint
                    | Qt::CustomizeWindowHint | Qt::WindowSystemMenuHint
                    | Qt::WindowMinMaxButtonsHint | Qt::WindowCloseButtonHint;
-            flags.setFlag(Qt::WindowTitleHint,false);
+            // Keep WS_CAPTION for DWM transitions. The plugin skips our QML branding.
+            flags |= Qt::WindowTitleHint;
         }
+        window->setProperty("_dnlHideCaptionBranding",enable);
         window->setFlags(flags);
         SetWindowPos(h,nullptr,0,0,0,0,SWP_NOACTIVATE | SWP_NOZORDER | SWP_NOMOVE |
                      SWP_NOSIZE | SWP_FRAMECHANGED);

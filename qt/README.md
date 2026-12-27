@@ -57,11 +57,11 @@ Settings → Appearance → Window decoration changes the main window immediatel
 uses Qt's Windows expanded-client-area caption overlay on an opaque background, with
 Windows non-client hit testing. Native uses the standard system title bar and buttons.
 The selection is independent of the color scheme. High contrast,
-older Windows and Qt 6.8 builds use Native. Fullscreen temporarily removes the header inset.
+older Windows and Qt 6.8 builds use Native.
 
 For interactive testing, check both modes with Gruvbox, Nord, Rosé Pine, Solarized Light
 and GitHub Light. Test native button hover and Snap Layouts, right-click, double-click,
-dragging from maximized, edge resizing, F11, Alt+Space, Alt+F4 and Win+Arrow. Check
+dragging from maximized, edge resizing, Alt+Space, Alt+F4 and Win+Arrow. Check
 restored, maximized and snapped layouts at 100–200% scaling, including moving between
 monitors and taskbar auto-hide. Qt client-area screenshots alone cannot confirm DWM rendering.
 Run `dist\qt\DNL.exe --test --decoration-test` to cycle those themes in restored and

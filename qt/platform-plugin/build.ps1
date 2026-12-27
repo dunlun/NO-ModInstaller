@@ -43,13 +43,19 @@ function Build-Plugin {
     tar.exe -xf $vkArchive Vulkan-Headers-1.4.321/include Vulkan-Headers-1.4.321/LICENSE.md Vulkan-Headers-1.4.321/LICENSES
     if($LASTEXITCODE){throw 'Vulkan header extraction failed'}
 
-    # A single-line unified diff: apply exactly once, without requiring Git or patch.exe.
+    # Apply the two one-line replacements without requiring Git or patch.exe.
     $diff=Get-Content -LiteralPath $patch
-    if($diff.Count -ne 5 -or $diff[3][0] -ne '-' -or $diff[4][0] -ne '+'){throw 'Expected one caption patch hunk'}
+    if($diff.Count -ne 8){throw 'Expected two caption patch hunks'}
     $file=Join-Path $PWD "$win/qwindowswindow.cpp"
     $lines=[IO.File]::ReadAllLines($file)
-    if($lines[3566] -cne $diff[3].Substring(1)){throw 'Qt caption patch does not match the pinned source'}
-    $lines[3566]=$diff[4].Substring(1)
+    foreach($i in 2,5){
+        if($diff[$i] -notmatch '^@@ -(\d+) \+\1 @@$' -or $diff[$i+1][0] -ne '-' -or $diff[$i+2][0] -ne '+'){
+            throw 'Invalid caption patch hunk'
+        }
+        $line=[int]$Matches[1]-1
+        if($lines[$line] -cne $diff[$i+1].Substring(1)){throw 'Qt caption patch does not match the pinned source'}
+        $lines[$line]=$diff[$i+2].Substring(1)
+    }
     [IO.File]::WriteAllLines($file,$lines)
 
     @('<RCC><qresource prefix="/qt-project.org/windows/openglblacklists">',
