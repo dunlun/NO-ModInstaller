@@ -541,7 +541,7 @@ ApplicationWindow {
                         color:tap.containsMouse?(scheme.light?surfaces.cardHover:themed("#202e3a")):panel
                         Behavior on color {ColorAnimation {duration:125}}
                         MouseArea {id:tap;anchors.fill:parent;anchors.rightMargin:48;hoverEnabled:true;cursorShape:Qt.PointingHandCursor;enabled:!!db.ready
-                            onClicked:toggle(modelData);ToolTip.visible:containsMouse;ToolTip.delay:650;ToolTip.text:modelData.name+"  "+modelData.version+"\n"+linked(modelData)}
+                            onClicked:toggle(modelData)}
                         RowLayout {
                             anchors.fill:parent;anchors.leftMargin:13;anchors.rightMargin:9;spacing:10
                             Rectangle {implicitWidth:4;implicitHeight:28;radius:3;color:modelData.on?mint:themed("#42505e")
