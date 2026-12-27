@@ -469,7 +469,7 @@ int main(int argc,char **argv) {
             QQmlExpression defaultIcon(qmlContext(window),window,"brandingIcon.source.toString()");
             auto defaultSvg=QByteArray::fromBase64(defaultIcon.evaluate().toString().section(',',1).toLatin1());
             if(!defaultSvg.contains("fill=\"#62edcf\"") || !defaultSvg.contains("fill=\"#f3fcff\"")
-                || !defaultSvg.contains("fill=\"#161e29\"")) {
+                || !defaultSvg.contains("fill=\"#0b111b\"")) {
                 logLine("Default icon colors failed");QCoreApplication::exit(17);return;
             }
             window->grabWindow().save(QDir::tempPath()+"/opencode/no-qt-settings.png");

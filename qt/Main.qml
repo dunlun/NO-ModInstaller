@@ -12,12 +12,13 @@ ApplicationWindow {
     minimumWidth: 840; minimumHeight: 560
     visible: true; color: scheme.id==="default"?"#0b111b"
                          :scheme.id==="rose-pine"?"#14121F"
-                         :scheme.light?scheme.colors[0]:scheme.colors[1]
+                         :scheme.light?surfaces.workspace:scheme.colors[1]
     font.family: "Segoe UI"; font.pixelSize: 14
     readonly property color mint: themed("#62edcf")
     readonly property color muted: themed("#95a6b9")
-    readonly property color panel: themed("#161e29")
-    readonly property color edge: themed("#273442")
+    readonly property color panel: scheme.light?surfaces.card:themed("#161e29")
+    readonly property color sidebarColor: scheme.light?surfaces.sidebar:themed("#101a26")
+    readonly property color edge: scheme.light?surfaces.border:themed("#273442")
     readonly property var schemes: [
         {id:"default",name:t("Default","По умолчанию"),colors:["#0b111b","#0f161f","#212e3d","#273442","#ecf2fa","#95a6b9","#62edcf","#09271f","#95dacf","#ffaaa2"]},
         {id:"nord",name:"Nord",colors:["#2E3440","#242933","#3B4252","#4C566A","#ECEFF4","#B8C3D4","#88C0D0","#2E3440","#A3BE8C","#BF616A"]},
@@ -37,8 +38,36 @@ ApplicationWindow {
     ]
     property string schemeId: backend.colorScheme()
     readonly property var scheme: schemes.find(s=>s.id===schemeId)||schemes[0]
+    readonly property var lightSurfaces: ({
+        "github-light": {workspace:"#EFF2F5",sidebar:"#FFFFFF",selected:"#DDEBFC"},
+        "catppuccin-latte": {workspace:"#E6E9EF",sidebar:"#F5F6FA",selected:"#E8DDF9"},
+        "solarized-light": {workspace:"#F0EAD9",sidebar:"#FFFCF3",selected:"#E1EBEB"},
+        "rose-pine-dawn": {workspace:"#F0E9E2",sidebar:"#FFFAF3",selected:"#EEDFE8"},
+        "nord-snow": {workspace:"#E5E9F0",sidebar:"#F8FAFC",selected:"#DCE7F2"}
+    })
+    function blend(surface,foreground,amount) {
+        const c=Qt.lighter(foreground,1)
+        return Qt.tint(surface,Qt.rgba(c.r,c.g,c.b,amount))
+    }
+    readonly property var surfaces: {
+        const s=lightSurfaces[scheme.id]||{workspace:scheme.colors[0],sidebar:scheme.colors[1],
+                                           selected:blend(scheme.colors[1],scheme.colors[6],0.13)}
+        const text=scheme.colors[4],accent=scheme.colors[6]
+        return {
+            workspace:s.workspace,sidebar:s.sidebar,card:s.sidebar,elevated:s.sidebar,
+            banner:blend(s.sidebar,accent,0.07),input:s.sidebar,
+            button:blend(s.sidebar,text,0.07),hover:blend(s.sidebar,text,0.06),
+            cardHover:blend(s.sidebar,text,0.04),selected:s.selected,
+            pressed:blend(s.sidebar,accent,0.22),focus:accent,
+            border:blend(s.sidebar,text,0.14),separator:blend(s.sidebar,text,0.10),
+            text:text,textSecondary:scheme.colors[5],textDisabled:blend(s.sidebar,text,0.50),
+            accent:accent,selectedText:blend(accent,text,0.50),onAccent:scheme.colors[7],success:scheme.colors[8],
+            warning:blend(text,"#C77C00",0.30),error:scheme.colors[9]
+        }
+    }
     function themed(original) {
         if(scheme.id==="default") return original
+        if(scheme.light && original==="#f9c780") return surfaces.warning
         const groups=[
             ["#0b111b","#161e29","#101a26","#183831","#172434"],
             ["#0f161f"],
@@ -148,10 +177,13 @@ ApplicationWindow {
         const where=pack?t(" from “"," из сборки «")+label(pack)+t("”","»"):t(" from your library"," из библиотеки")
         ask(t("Delete mod?","Удалить мод?"),t("Permanently delete ","Удалить навсегда ")+m.name+where+"?","removeMod",m.name,pack)
     }
-    property bool toggling:false
+    property string activeOperation:""
+    readonly property bool toggling:activeOperation==="toggle"
+    readonly property bool diagnosticScanning:activeOperation==="diagnostics"
+    readonly property bool silentOperation:diagnosticScanning || activeOperation==="sort"
     function send(op,arg="",value="") {
         if(backend.busy) return
-        toggling=op==="toggle"
+        activeOperation=op
         if(!toggling || failed) note=""
         failed=false
         backend.run(op,String(arg),String(value))
@@ -204,8 +236,8 @@ ApplicationWindow {
         ask("Frame Generation  /  "+mode,t("Run the author's Setup.cmd in your game folder? This changes graphics files separately. DLSS downloads NVIDIA files.","Запустить Setup.cmd автора для папки игры? Графические файлы меняются отдельно. DLSS загружает файлы NVIDIA."),"graphics",mode)
     }
     onClosing: close=>{close.accepted=!backend.busy}
-    Shortcut {sequence:"F11";onActivated:full()}
-    Shortcut {sequence:"Escape";enabled:visibility===Window.FullScreen && !settings.visible;onActivated:full()}
+    Shortcut {sequence:"F11";enabled:!silentOperation;onActivated:full()}
+    Shortcut {sequence:"Escape";enabled:!silentOperation && visibility===Window.FullScreen && !settings.visible;onActivated:full()}
     Component.onCompleted: {
         if(!testing) {
             backend.checkInBackground()
@@ -220,7 +252,7 @@ ApplicationWindow {
         }
         function onAvailable(tag) {upgradeTag=tag}
         function onFinished(op,error) {
-            toggling=false
+            activeOperation=""
             if(op==="scan" && settings.scanning) {
                 settings.scanning=false
                 settings.problem=error
@@ -229,7 +261,7 @@ ApplicationWindow {
             if(op==="code" && error) {receive.problem=error;receive.open();return}
             if(error) {failed=true;note=error;return}
             if(op==="share") {shareBox.exact=!!db.sharing.exact;shareBox.open();return}
-            if(op==="toggle") return
+            if(op==="toggle" || op==="sort") return
             if(op==="versions") {picker.open();return}
             if(op==="version" || op==="rollback") {
                 note=op==="rollback"?t("Previous version restored.","Предыдущая версия восстановлена."):t("Selected version installed.","Выбранная версия установлена.")
@@ -275,14 +307,16 @@ ApplicationWindow {
         }
         background:Rectangle {
             radius:8;border.width:b.activeFocus?2:0;border.color:themed("#e4fff7")
-            color:b.down?themed("#488879"):b.primary?(b.hovered?themed("#91f7d8"):mint):b.hovered?themed("#2c3b4b"):b.flatStyle?"transparent":themed("#212e3d")
+            color:scheme.light
+                ? (b.primary?(b.down?blend(mint,surfaces.text,0.22):b.hovered?blend(mint,surfaces.text,0.12):mint):b.down?surfaces.pressed:b.hovered?surfaces.hover:b.flatStyle?"transparent":surfaces.button)
+                : (b.down?themed("#488879"):b.primary?(b.hovered?themed("#91f7d8"):mint):b.hovered?themed("#2c3b4b"):b.flatStyle?"transparent":themed("#212e3d"))
             Behavior on color {enabled:!testing;ColorAnimation{duration:120}}
         }
     }
     component Field: TextField {
         implicitHeight:37;color:themed("#f2f6fa");leftPadding:12;rightPadding:10
         placeholderTextColor:muted;selectionColor:themed("#326658")
-        background:Rectangle {color:themed("#0f161f");border.color:parent.activeFocus?mint:edge;radius:8}
+        background:Rectangle {color:scheme.light?surfaces.input:themed("#0f161f");border.color:parent.activeFocus?mint:edge;radius:8}
     }
     component Card: Rectangle {color:panel;radius:12;border.color:edge;clip:true}
     component Caption: Txt {color:muted;font.pixelSize:11;font.letterSpacing:1.3;font.weight:Font.DemiBold}
@@ -301,21 +335,26 @@ ApplicationWindow {
         id:n
         property string symbol
         property bool selected:false
+        property bool scanning:false
         Layout.fillWidth:true;implicitHeight:win.height<630?33:win.height<700?39:44
         contentItem: RowLayout {
             spacing:compact?7:12
-            Txt {text:n.symbol;color:n.selected?mint:muted;font.family:"Segoe MDL2 Assets";font.pixelSize:17;Layout.leftMargin:9}
-            Txt {text:n.text;color:n.selected?mint:themed("#c1cfdf");font.weight:Font.DemiBold;Layout.fillWidth:true}
+            Txt {text:n.symbol;color:n.selected?(scheme.light?surfaces.selectedText:mint):muted;font.family:"Segoe MDL2 Assets";font.pixelSize:17;Layout.leftMargin:9}
+            Txt {text:n.text;color:n.selected?(scheme.light?surfaces.selectedText:mint):themed("#c1cfdf");font.weight:Font.DemiBold;Layout.fillWidth:true}
+            BusyIndicator {visible:n.scanning;running:visible;Layout.preferredWidth:20;Layout.preferredHeight:20}
         }
         background:Rectangle {
-            radius:9;color:n.selected?themed("#193530"):n.hovered?themed("#202c39"):"transparent"
+            radius:9;color:scheme.light?(n.down?surfaces.pressed:n.selected?surfaces.selected:n.hovered?surfaces.hover:win.sidebarColor)
+                                   :n.selected?themed("#193530"):n.hovered?themed("#202c39"):win.sidebarColor
+            border.width:scheme.light && n.activeFocus?2:0
+            border.color:scheme.light?surfaces.focus:"transparent"
             Behavior on color {ColorAnimation {duration:160}}
         }
     }
     RowLayout {
-        anchors.fill:parent;spacing:0;enabled:!backend.busy || toggling
+        anchors.fill:parent;spacing:0;enabled:!backend.busy || toggling || silentOperation
         Rectangle {
-            Layout.preferredWidth:compact?190:222;Layout.fillHeight:true;color:scheme.light?scheme.colors[2]:themed("#101a26")
+            Layout.preferredWidth:compact?190:222;Layout.fillHeight:true;color:win.sidebarColor
             ColumnLayout {
                 anchors.fill:parent;anchors.margins:14;spacing:5
                 ColumnLayout {
@@ -326,7 +365,7 @@ ApplicationWindow {
                             id:brandingIcon
                             objectName:"branding-icon"
                             source:scheme.id==="default"
-                                ? backend.iconImage(win.panel.toString(),scheme.colors[6],"#F3FCFF",false)
+                                ? backend.iconImage(win.color.toString(),scheme.colors[6],"#F3FCFF",false)
                                 : backend.iconImage(scheme.colors[1],scheme.colors[6],scheme.colors[4],!!scheme.light)
                             sourceSize.width:288;sourceSize.height:288;mipmap:true
                             Layout.preferredWidth:compact || win.height<630?58:72;Layout.preferredHeight:Layout.preferredWidth
@@ -341,11 +380,11 @@ ApplicationWindow {
                 Nav {text:t("Add mods","Добавить моды");symbol:"\ue710";selected:["add","assets"].includes(page);enabled:!!db.ready;onClicked:go("add")}
                 Nav {text:t("Modpacks","Сборки");symbol:"\ue8b7";selected:["packs","preview","trash"].includes(page);enabled:!!db.valid;onClicked:go("packs")}
                 Nav {text:t("Mod updates",compact?"Обновить моды":"Обновления модов");symbol:"\ue895";selected:page==="updates";enabled:!!db.ready;onClicked:send("updates")}
-                Nav {text:t("Diagnostics","Диагностика");symbol:"\ue9d9";selected:page==="diagnostics";enabled:!!db.valid;onClicked:send("diagnostics")}
+                Nav {text:t("Diagnostics","Диагностика");symbol:"\ue9d9";selected:page==="diagnostics";scanning:diagnosticScanning && page!=="diagnostics";enabled:!!db.valid;onClicked:send("diagnostics")}
                 Item {Layout.fillHeight:true}
                 Nav {text:t("Quick guide","Инструкция");symbol:"\ue897";onClicked:guide.open()}
                 Nav {text:t("Settings","Настройки");symbol:"\ue713";onClicked:settings.open()}
-                Rectangle {Layout.topMargin:9;Layout.bottomMargin:4;Layout.fillWidth:true;implicitHeight:1;color:edge}
+                Rectangle {Layout.topMargin:9;Layout.bottomMargin:4;Layout.fillWidth:true;implicitHeight:1;color:scheme.light?surfaces.separator:edge}
                 Caption {text:"DNL   /   v0.9.4 Beta";Layout.alignment:Qt.AlignHCenter;Layout.bottomMargin:3}
                 Btn {text:upgradeTag?t("Update to ","Обновить до ")+upgradeTag:t("Update launcher","Обновить лаунчер")
                     primary:!!upgradeTag;Layout.fillWidth:true;onClicked:send("check")
@@ -369,7 +408,15 @@ ApplicationWindow {
                         preview:t("Pack preview","Просмотр сборки")+"  /  "+db.preview,add:t("Add mods","Добавить моды"),assets:db.repo,
                          catalog:t("Browse mods","Каталог модов"),updates:t("Updates","Обновления"),diagnostics:t("Diagnostics","Диагностика")})[page]||""
                 }
-                Btn {visible:page==="diagnostics";primary:true;text:t("Scan again","Проверить снова");onClicked:send("diagnostics")}
+                Btn {
+                    id:scanAgain
+                    visible:page==="diagnostics";primary:true;text:t("Scan again","Проверить снова");onClicked:send("diagnostics")
+                    contentItem:RowLayout {
+                        spacing:6
+                        BusyIndicator {visible:diagnosticScanning;running:visible;Layout.preferredWidth:20;Layout.preferredHeight:20}
+                        Txt {text:scanAgain.text;horizontalAlignment:Text.AlignHCenter;font.weight:Font.DemiBold;color:themed("#09271f")}
+                    }
+                }
                 Btn {visible:page==="catalog";text:t("Submit a mod  ↗","Предложить мод  ↗");flatStyle:true
                     onClicked:Qt.openUrlExternally("https://github.com/dunlun/NO-ModInstaller/issues/new?template=mod-submission.yml")}
                 Btn {visible:page==="catalog";text:t("Refresh","Обновить");onClicked:send("catalog")}
@@ -385,7 +432,7 @@ ApplicationWindow {
                 visible:page==="home";Layout.fillWidth:true;Layout.preferredHeight:win.height<665?112:139
                 gradient:Gradient {
                     orientation:Gradient.Horizontal
-                    GradientStop {position:0;color:scheme.id==="default"?"#183831":Qt.tint(panel,Qt.rgba(mint.r,mint.g,mint.b,0.16))}
+                    GradientStop {position:0;color:scheme.id==="default"?"#183831":scheme.light?surfaces.banner:Qt.tint(panel,Qt.rgba(mint.r,mint.g,mint.b,0.16))}
                     GradientStop {position:1;color:scheme.id==="default"?"#172434":panel}
                 }
                 Flight {
@@ -467,7 +514,7 @@ ApplicationWindow {
                         Layout.preferredWidth:Math.floor((grid.width-8)/grid.columns)-8
                         Layout.fillHeight:true
                         implicitHeight:Math.max(viewMode===0?64:58,info.implicitHeight+18)
-                        color:tap.containsMouse?themed("#202e3a"):panel
+                        color:tap.containsMouse?(scheme.light?surfaces.cardHover:themed("#202e3a")):panel
                         Behavior on color {ColorAnimation {duration:125}}
                         MouseArea {id:tap;anchors.fill:parent;anchors.rightMargin:48;hoverEnabled:true;cursorShape:Qt.PointingHandCursor;enabled:!!db.ready
                             onClicked:toggle(modelData);ToolTip.visible:containsMouse;ToolTip.delay:650;ToolTip.text:modelData.name+"  "+modelData.version+"\n"+linked(modelData)}
@@ -591,7 +638,8 @@ ApplicationWindow {
                             Accessible.name:modelData+" "+total
                             onClicked:diagnosticTab=index
                             background:Rectangle {
-                                radius:10;color:tab.selected?themed("#193530"):tab.hovered?themed("#202c39"):panel
+                                radius:10;color:scheme.light?(tab.down?surfaces.pressed:tab.selected?surfaces.selected:tab.hovered?surfaces.hover:panel)
+                                                               :tab.selected?themed("#193530"):tab.hovered?themed("#202c39"):panel
                                 border.color:tab.selected?mint:edge
                                 Behavior on color {ColorAnimation {duration:120}}
                             }
@@ -746,6 +794,13 @@ ApplicationWindow {
     readonly property var findings:report.issues||[]
     readonly property var logData:report.log||({})
     MouseArea {anchors.fill:parent;visible:toggling;acceptedButtons:Qt.AllButtons}
+    // Block input without switching the underlying controls to their disabled appearance.
+    Popup {
+        visible:silentOperation
+        width:win.width;height:win.height;padding:0
+        modal:true;dim:false;focus:true
+        background:null;closePolicy:Popup.NoAutoClose
+    }
     component Meter: Rectangle {
         id:bar
         property real fraction:0
@@ -767,7 +822,7 @@ ApplicationWindow {
     }
     Rectangle {
         id:overlay
-        anchors.fill:parent;visible:(backend.busy && !toggling) || (testing && previewTransfer);color:"#b5090f15"
+        anchors.fill:parent;visible:(backend.busy && !toggling && !silentOperation) || (testing && previewTransfer);color:"#b5090f15"
         readonly property var job:win.transfer
         readonly property bool known:job.total>0
         readonly property real fraction:known?Math.min(1,job.received/job.total):0
@@ -913,7 +968,7 @@ ApplicationWindow {
                 ScrollBar.vertical:ScrollBar {}
                 delegate:Card {
                     required property var modelData
-                    width:choices.width-10;height:64;color:themed("#101a26")
+                    width:choices.width-10;height:64;color:scheme.light?surfaces.button:themed("#101a26")
                     RowLayout {
                         anchors.fill:parent;anchors.margins:12;spacing:10
                         ColumnLayout {
@@ -961,7 +1016,7 @@ ApplicationWindow {
                 id:outgoing;visible:!!text;readOnly:true;selectByMouse:true;Layout.fillWidth:true;Layout.minimumWidth:0
                 text:shareBox.code;font.family:"Consolas";font.pixelSize:14;color:mint;padding:12
                 wrapMode:TextEdit.WrapAnywhere;textFormat:TextEdit.PlainText
-                background:Rectangle {color:themed("#0f161f");border.color:edge;radius:8}
+                background:Rectangle {color:scheme.light?surfaces.input:themed("#0f161f");border.color:edge;radius:8}
             }
             RowLayout {
                 Btn {text:t("Export JSON","Экспорт JSON");flatStyle:true;onClicked:{shareBox.close();jsonOut.open()}
@@ -992,7 +1047,7 @@ ApplicationWindow {
                     TextArea {
                         id:codeField;placeholderText:"DNL1-…";selectByMouse:true;font.family:"Consolas";padding:10
                         color:themed("#ecf2fa");placeholderTextColor:muted;wrapMode:TextEdit.WrapAnywhere;textFormat:TextEdit.PlainText
-                        background:Rectangle {color:themed("#0f161f");border.color:codeField.activeFocus?mint:edge;radius:8}
+                        background:Rectangle {color:scheme.light?surfaces.input:themed("#0f161f");border.color:codeField.activeFocus?mint:edge;radius:8}
                         onTextChanged:receive.problem=""
                         Keys.onReturnPressed:event=>{if(previewCode.enabled) previewCode.click();event.accepted=true}
                     }
@@ -1072,14 +1127,14 @@ ApplicationWindow {
                     text:"▾";color:muted
                 }
                 background:Rectangle {
-                    radius:8;color:themed("#0f161f");border.color:languageChoice.activeFocus?mint:edge
+                    radius:8;color:scheme.light?surfaces.input:themed("#0f161f");border.color:languageChoice.activeFocus?mint:edge
                 }
                 delegate:ItemDelegate {
                     required property var modelData
                     required property int index
                     width:languageChoice.width
                     contentItem:Txt {text:modelData.name;leftPadding:12}
-                    background:Rectangle {color:languageChoice.highlightedIndex===index?themed("#2c3b4b"):panel}
+                    background:Rectangle {color:languageChoice.highlightedIndex===index?(scheme.light?surfaces.hover:themed("#2c3b4b")):panel}
                 }
                 popup:Popup {
                     y:languageChoice.height+4;width:languageChoice.width;padding:1
@@ -1114,7 +1169,7 @@ ApplicationWindow {
                     text:"▾";color:muted
                 }
                 background:Rectangle {
-                    radius:8;color:themed("#0f161f");border.color:schemeChoice.activeFocus?mint:edge
+                    radius:8;color:scheme.light?surfaces.input:themed("#0f161f");border.color:schemeChoice.activeFocus?mint:edge
                 }
                 delegate:ItemDelegate {
                     required property var modelData
@@ -1128,7 +1183,7 @@ ApplicationWindow {
                             Layout.rightMargin:12
                         }
                     }
-                    background:Rectangle {color:schemeChoice.highlightedIndex===index?themed("#2c3b4b"):panel}
+                    background:Rectangle {color:schemeChoice.highlightedIndex===index?(scheme.light?surfaces.hover:themed("#2c3b4b")):panel}
                 }
                 popup:Popup {
                     y:schemeChoice.height+4;width:schemeChoice.width;padding:1
