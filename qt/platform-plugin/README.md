@@ -24,24 +24,37 @@ deployed for all Windows versions and both decoration preferences.
 ## Rebuild
 
 Use the Windows x64 Qt 6.11.3 MinGW SDK including private headers and MinGW
-13.1.0 x64. Use Windows PowerShell 5.1, curl.exe, tar.exe and 7-Zip (needed
-where tar lacks xz). In the repository `qt\setup-build.ps1` prepares the SDK.
-From the extracted release source bundle, run in its directory:
+13.1.0 x64. Use Windows PowerShell 5.1, curl.exe and tar.exe. In the repository,
+run `.\qt\setup-build.ps1` from the root, then `.\qt\platform-plugin\build.ps1`.
+Alternatively, extract the installed `licenses\qwindows-source.zip` to a
+writable directory. From that directory run:
 
 ```powershell
 $tools="$env:LOCALAPPDATA\DNL-Build"
 New-Item "$tools\downloads" -ItemType Directory -Force | Out-Null
-Copy-Item *.tar.xz,*.tar.gz "$tools\downloads"
+Copy-Item Vulkan-Headers-1.4.321.tar.gz "$tools\downloads"
+.\setup-build.ps1 -ToolsRoot $tools -StockPlatformPlugin
 $plugin = .\build.ps1 -ToolsRoot $tools
 $plugin.Path
 ```
 
-Pass `-Sdk` and `-Mingw` for other SDK/compiler locations. The script checks
-the archives, extracts fresh sources, applies the single exact diff, builds
-with qmake and places the result under `patched-plugins`. The cache key covers
-the recipe, project, patch, stock DLL, Qt Core/Gui and compiler binaries.
+The setup step only prepares tools; `build.ps1` builds the modified plugin.
+Close DNL, back up `platforms\qwindows.dll` and replace it with `$plugin.Path`.
+Pass `-Sdk` and `-Mingw` for other SDK/compiler locations. The build verifies
+the Vulkan headers, compiles `src` directly with qmake and caches the result
+under `patched-plugins`. The cache key covers the source paths and contents,
+recipe, project, stock DLL, Qt Core/Gui and compiler binaries.
 Delete the reported cache entry to force a rebuild. A missing or corrupt DLL
 or checksum stops deployment. No SDK files are replaced.
+
+## Source provenance
+
+`src/plugins/platforms/windows` and `src/3rdparty/wintab` come from
+[QtBase 6.11.3](https://download.qt.io/archive/qt/6.11/6.11.3/submodules/qtbase-everywhere-src-6.11.3.tar.xz)
+(SHA-256 `46de0710b594945a5d446ae44354daa386141c6903c53781b2ca547bc62f8f8f`).
+Only `qwindowswindow.cpp` was changed. The patch records the difference for
+review; do not apply it again. See `NOTICE.txt`, `LICENSES` and the Wintab
+headers for licensing. DNL distributes its Qt plugin changes under LGPLv3.
 
 ## Upgrade and retirement
 

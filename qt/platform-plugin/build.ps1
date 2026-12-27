@@ -7,10 +7,9 @@ param(
 $ErrorActionPreference='Stop'
 $ToolsRoot=$ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($ToolsRoot)
 $downloads="$ToolsRoot\downloads"
-$patch="$PSScriptRoot\qt-6.11.3-caption-alpha.patch"
+$src="$PSScriptRoot\src"
 $project="$PSScriptRoot\plugin.pro"
 $stock="$Sdk\plugins\platforms\qwindows.dll"
-$qtArchive="$downloads\qtbase-everywhere-src-6.11.3.tar.xz"
 $vkArchive="$downloads\Vulkan-Headers-1.4.321.tar.gz"
 
 function Fetch($file,$url,$hash){
@@ -27,36 +26,10 @@ function Fetch($file,$url,$hash){
 }
 
 function Build-Plugin {
-    $base='qtbase-everywhere-src-6.11.3'
-    $win="$base/src/plugins/platforms/windows"
-    $files=@($win,"$base/src/3rdparty/wintab","$base/LICENSES")
-    $seven=Get-Command 7z.exe -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1 -ExpandProperty Source
-    if(!$seven -and (Test-Path "$env:ProgramFiles\7-Zip\7z.exe")){$seven="$env:ProgramFiles\7-Zip\7z.exe"}
-    if($seven){
-        & $seven x -y $qtArchive | Out-Host
-        if($LASTEXITCODE){throw 'Qt source decompression failed'}
-        tar.exe -xf "$base.tar" @files
-    } else {
-        tar.exe -xf $qtArchive @files
-    }
-    if($LASTEXITCODE){throw 'Cannot extract Qt source. Install 7-Zip if tar.exe lacks xz support.'}
+    $win='src/plugins/platforms/windows'
+    Copy-Item $src . -Recurse
     tar.exe -xf $vkArchive Vulkan-Headers-1.4.321/include Vulkan-Headers-1.4.321/LICENSE.md Vulkan-Headers-1.4.321/LICENSES
     if($LASTEXITCODE){throw 'Vulkan header extraction failed'}
-
-    # Apply the two one-line replacements without requiring Git or patch.exe.
-    $diff=Get-Content -LiteralPath $patch
-    if($diff.Count -ne 8){throw 'Expected two caption patch hunks'}
-    $file=Join-Path $PWD "$win/qwindowswindow.cpp"
-    $lines=[IO.File]::ReadAllLines($file)
-    foreach($i in 2,5){
-        if($diff[$i] -notmatch '^@@ -(\d+) \+\1 @@$' -or $diff[$i+1][0] -ne '-' -or $diff[$i+2][0] -ne '+'){
-            throw 'Invalid caption patch hunk'
-        }
-        $line=[int]$Matches[1]-1
-        if($lines[$line] -cne $diff[$i+1].Substring(1)){throw 'Qt caption patch does not match the pinned source'}
-        $lines[$line]=$diff[$i+2].Substring(1)
-    }
-    [IO.File]::WriteAllLines($file,$lines)
 
     @('<RCC><qresource prefix="/qt-project.org/windows/openglblacklists">',
         "<file alias='default.json'>$win/openglblacklists/default.json</file>",
@@ -83,10 +56,12 @@ try {
         throw 'The caption patch requires Qt 6.11.3 and MinGW 13.1.0 x64.'
     }
     New-Item $downloads -ItemType Directory -Force | Out-Null
-    Fetch $qtArchive 'https://download.qt.io/archive/qt/6.11/6.11.3/submodules/qtbase-everywhere-src-6.11.3.tar.xz' '46de0710b594945a5d446ae44354daa386141c6903c53781b2ca547bc62f8f8f'
     Fetch $vkArchive 'https://codeload.github.com/KhronosGroup/Vulkan-Headers/tar.gz/refs/tags/v1.4.321' '7c1874f9186d9e7d5245e279cdccaa77a66ed8f52871b428630aeb771dc7623c'
-    $inputs=@($PSCommandPath,$project,$patch,$stock,"$Sdk\bin\Qt6Gui.dll","$Sdk\bin\Qt6Core.dll","$Mingw\bin\g++.exe")
+    $inputs=@($PSCommandPath,$project,$stock,"$Sdk\bin\Qt6Gui.dll","$Sdk\bin\Qt6Core.dll","$Mingw\bin\g++.exe")
     $identity=($inputs | ForEach-Object {(Get-FileHash -LiteralPath $_).Hash}) -join ':'
+    Get-ChildItem $src -File -Recurse | Sort-Object FullName | ForEach-Object {
+        $identity+=":$($_.FullName.Substring($src.Length)): $((Get-FileHash -LiteralPath $_.FullName).Hash)"
+    }
     $sha=[Security.Cryptography.SHA256]::Create()
     try {$key=[BitConverter]::ToString($sha.ComputeHash([Text.Encoding]::ASCII.GetBytes($identity))).Replace('-','')}
     finally {$sha.Dispose()}
@@ -101,7 +76,6 @@ try {
             Build-Plugin
             New-Item "$pending\licenses" -ItemType Directory -Force | Out-Null
             Copy-Item release\qwindows.dll $pending
-            Copy-Item qtbase-everywhere-src-6.11.3\LICENSES\LGPL-3.0-only.txt,qtbase-everywhere-src-6.11.3\LICENSES\GPL-3.0-only.txt "$pending\licenses"
             Copy-Item Vulkan-Headers-1.4.321\LICENSE.md "$pending\licenses\Vulkan-Headers.md"
             Copy-Item Vulkan-Headers-1.4.321\LICENSES "$pending\licenses\Vulkan-Headers" -Recurse
             (Get-FileHash "$pending\qwindows.dll").Hash | Set-Content "$pending\sha256.txt" -Encoding ASCII
@@ -117,5 +91,5 @@ try {
         throw "Invalid patched plugin. Remove this cache entry and rebuild: $cache"
     }
     Write-Host "Verified patched qwindows.dll: $hash"
-    [pscustomobject]@{Path="$cache\qwindows.dll"; Hash=$hash; Licenses="$cache\licenses"; Archives=@($qtArchive,$vkArchive)}
+    [pscustomobject]@{Path="$cache\qwindows.dll"; Hash=$hash; Licenses="$cache\licenses"; VulkanArchive=$vkArchive}
 } finally {$env:PATH=$oldPath}

@@ -1,8 +1,13 @@
 DNL (DunluN's Mod Launcher) dynamically loads Qt 6.11.3 (The Qt Company Ltd.
 and contributors), distributed under the GNU LGPL v3. Users may replace the
 Qt libraries with compatible builds and debug modifications to them.
-See licenses/COPYING3.LIB and licenses/COPYING3.
+See licenses/LGPL-3.0-only.txt and licenses/GPL-3.0-only.txt.
+The Qt libraries and plugins may be modified and replaced. Reverse
+engineering for debugging those modifications is permitted.
 Qt source: https://download.qt.io/archive/qt/6.11/6.11.3/single/
+QtBase, Qt Declarative and Qt SVG sources:
+https://download.qt.io/archive/qt/6.11/6.11.3/submodules/
+Offline third-party notices: licenses/Qt-6.11-third-party.txt
 Qt third-party notices: https://doc.qt.io/qt-6.11/licenses-used-in-qt.html
 
 MinGW-w64 GCC 13.1 runtime libraries: see licenses/COPYING.RUNTIME.

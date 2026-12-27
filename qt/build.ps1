@@ -1,4 +1,4 @@
-param($Sdk,$Mingw,$Nsis,[switch]$Package,[switch]$Test,[string]$ToolsRoot="$env:LOCALAPPDATA\DNL-Build",[switch]$StockPlatformPlugin)
+param($Sdk,$Mingw,$Nsis,[switch]$Package,[switch]$Test,[string]$ToolsRoot="$env:LOCALAPPDATA\DNL-Build",[switch]$StockPlatformPlugin,[string]$ReleaseTag)
 $ErrorActionPreference='Stop'
 $ToolsRoot=$ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($ToolsRoot)
 if(!$Sdk){$Sdk="$ToolsRoot\qt-6.11.3"}
@@ -8,6 +8,16 @@ if(!(Test-Path "$Sdk\bin\qmake.exe") -or !(Test-Path "$Mingw\bin\g++.exe") -or (
     throw 'Missing build tools. Run .\qt\setup-build.ps1 first or specify -Sdk, -Mingw and -Nsis.'
 }
 $root=Split-Path $PSScriptRoot
+if($ReleaseTag){
+    if(!$Package -or $StockPlatformPlugin -or $ReleaseTag -notmatch '^v\d+\.\d+\.\d+$' -or
+       !(Select-String -Path "$PSScriptRoot\launcher.pro" -SimpleMatch "VERSION = $($ReleaseTag.Substring(1)).0" -Quiet)){
+        throw 'Use -Package and the matching vX.Y.Z release tag for a patched release.'
+    }
+    $changes=git -C $root status --porcelain --untracked-files=all -- qt
+    if($LASTEXITCODE -or $changes){throw 'Release builds require a clean qt directory.'}
+    git -C $root diff --quiet "refs/tags/$ReleaseTag" -- qt
+    if($LASTEXITCODE){throw "Qt sources must match the local release tag $ReleaseTag"}
+}
 $dist="$root\dist"
 $platform="$Sdk\plugins\platforms\qwindows.dll"
 if($StockPlatformPlugin){
@@ -102,20 +112,48 @@ try {
         Copy-Item NOTICES.txt $stage.FullName
         New-Item "$stage\licenses" -ItemType Directory -Force | Out-Null
         Copy-Item "$Mingw\licenses\gcc\COPYING*" "$stage\licenses"
+        Copy-Item "$PSScriptRoot\platform-plugin\LICENSES\*.txt","$PSScriptRoot\licenses\Qt-6.11-third-party.txt" "$stage\licenses"
         if(!$StockPlatformPlugin){
             Copy-Item "$($plugin.Licenses)\*" "$stage\licenses" -Recurse
             Get-Content "$PSScriptRoot\platform-plugin\NOTICE.txt" | Add-Content "$stage\NOTICES.txt" -Encoding ASCII
             $source=New-Item -ItemType Directory "$work\qwindows-source"
-            Copy-Item $plugin.Archives $source.FullName
-            Copy-Item "$PSScriptRoot\platform-plugin\*" $source.FullName
-            Compress-Archive "$source\*" "$dist\DNL-qwindows-source.zip" -CompressionLevel NoCompression -Force
+            if($ReleaseTag){
+                "https://github.com/dunlun/NO-ModInstaller/tree/$ReleaseTag/qt/platform-plugin" | Add-Content "$stage\NOTICES.txt" -Encoding ASCII
+            }
+            foreach($item in 'src','LICENSES','build.ps1','plugin.pro','NOTICE.txt','README.md','qt-6.11.3-caption-alpha.patch'){
+                Copy-Item "$PSScriptRoot\platform-plugin\$item" $source.FullName -Recurse
+            }
+            Copy-Item $plugin.VulkanArchive,"$PSScriptRoot\setup-build.ps1" $source.FullName
+            Compress-Archive "$source\*" "$stage\licenses\qwindows-source.zip"
         }
+        $required=@('NOTICES.txt','miniz-LICENSE.txt','licenses/GPL-3.0-only.txt','licenses/LGPL-3.0-only.txt',
+            'licenses/Qt-6.11-third-party.txt','licenses/COPYING.RUNTIME','licenses/COPYING3','licenses/COPYING3.LIB')
+        if(!$StockPlatformPlugin){
+            $required+=@('licenses/qwindows-source.zip','licenses/Vulkan-Headers.md','licenses/Vulkan-Headers/MIT.txt','licenses/Vulkan-Headers/Apache-2.0.txt')
+        }
+        foreach($file in $required){
+            if(!(Get-Item -LiteralPath "$stage\$file").Length){throw "Empty required notice or source: $file"}
+        }
+        $approved=Get-Content "$PSScriptRoot\licenses\runtime-dlls.txt"
+        $actual=Get-ChildItem $stage.FullName -Recurse -File -Filter '*.dll' | ForEach-Object {
+            $_.FullName.Substring($stage.FullName.Length+1).Replace('\','/')
+        }
+        $delta=Compare-Object $approved $actual
+        if($delta){throw "Review Qt deployment and licensing before packaging: $($delta.InputObject -join ', ')"}
         Get-ChildItem $stage.FullName -Recurse | Sort-Object FullName -Descending | ForEach-Object {
             $cmd=if($_.PSIsContainer){'RMDir'}else{'Delete'}
             $cmd+' "$INSTDIR'+$_.FullName.Substring($stage.FullName.Length)+'"'
         } | Set-Content remove.nsh -Encoding ASCII
         & "$Nsis\makensis.exe" /V2 /INPUTCHARSET UTF8 "/DAPP=$stage" setup.nsi
         if($LASTEXITCODE){throw 'Packaging failed'}
+        if($sevenZip){
+            $listing=& $sevenZip l -ba .\NO-ModInstaller-Qt-Setup.exe
+            if($LASTEXITCODE){throw 'Cannot inspect NSIS installer'}
+            $paths=$listing | ForEach-Object {($_ -split '\s+')[-1].Replace('\','/')}
+            foreach($file in ($required+$approved)){
+                if($paths -notcontains $file){throw "Missing from NSIS installer: $file"}
+            }
+        } elseif($ReleaseTag){throw 'Install 7-Zip to verify release installer contents.'}
         Copy-Item .\NO-ModInstaller-Qt-Setup.exe $dist
         Copy-Item .\NO-ModInstaller-Qt-Setup.exe "$dist\DNL-Setup.exe"
         New-Item "$dist\upgrade" -ItemType Directory -Force | Out-Null

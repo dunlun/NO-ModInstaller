@@ -31,7 +31,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\qt\build.ps1 -Package
 
 Add `-Build` to the setup command to do both steps at once. `-Test` on setup includes the build, packaging and automated tests. For subsequent builds with tests, run `.\qt\build.ps1 -Package -Test`. The root `build.ps1` builds the archived Windows Forms launcher.
 
-Setup downloads about 265 MiB of tool archives plus 51 MiB of QtBase and Vulkan header sources. It verifies SHA-256 before extraction and reuses verified downloads on subsequent runs. The default plugin build needs `tar.exe` and 7-Zip if tar cannot read xz. No administrator access, permanent PATH changes or game installation are needed. The execution policy override applies only to that PowerShell process.
+Setup downloads about 265 MiB of tool archives plus 3 MiB of Vulkan header sources. It verifies SHA-256 before extraction and reuses verified downloads on subsequent runs. The Windows plugin sources are in `platform-plugin/src`. No administrator access, permanent PATH changes or game installation are needed. The execution policy override applies only to that PowerShell process.
 
 Tools and downloads live in `%LOCALAPPDATA%\DNL-Build`. To change this location, pass the same `-ToolsRoot C:\DNLTools` to both scripts. Use a dedicated directory; deleting it removes the downloaded environment. Choose a short ASCII path without spaces if MinGW has trouble with your profile path.
 
@@ -70,6 +70,6 @@ maximized windows using isolated sample data. Client images go to `%TEMP%\openco
 
 Local builds use the committed `qt/versions.json`. For release maintenance, run `.\qt\RefreshVersions.ps1` with an authenticated GitHub CLI to refresh it. Review changes to the filenames and digests. The bundled history supplements the live release list when GitHub is unavailable. Installing an uncached version still requires a network connection.
 
-Publish `dist\DNL-Setup.exe` **and the matching `dist\DNL-qwindows-source.zip`** together as a GitHub pre-release tagged `v0.x.y`. Keep the source bundle available alongside the binaries, including for bridge releases. It contains the original archives, patch, build recipe and instructions. Keep launcher versions below 1.0 until the maintainer explicitly approves graduation from beta. Earlier updaters only query stable releases.
+For publication use `.\qt\build.ps1 -Package -Test -ReleaseTag v0.x.y` with the actual new tag in a clean Git checkout and 7-Zip installed. Publish `dist\DNL-Setup.exe` as a GitHub pre-release. The installer and bridge contain the modified plugin source in `licenses\qwindows-source.zip`. Follow the [source and notice instructions](licenses/README.md), including the release description links. Keep launcher versions below 1.0 until the maintainer explicitly approves graduation from beta. Earlier updaters only query stable releases.
 
 Tests create a temporary game folder and use checksum-verified cached release assets, downloading any missing ones. Set `$env:NO_QT_LIVE='1'` for live GitHub checks or `$env:NO_QT_TRANSFER_TEST='1'` to test progress with a fresh v0.9.0 installer download in an isolated cache. UI snapshots and the log go to `%TEMP%\opencode`. These tests do not start the game or execute graphics setup.

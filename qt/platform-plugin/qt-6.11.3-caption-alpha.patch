@@ -1,8 +1,10 @@
 --- a/src/plugins/platforms/windows/qwindowswindow.cpp
 +++ b/src/plugins/platforms/windows/qwindowswindow.cpp
-@@ -3567 +3567 @@
+@@ -3,0 +4 @@
++// DNL, 2026-12-27: premultiply caption pixels and allow custom title/icon painting.
+@@ -3567 +3568 @@
 -    QImage image(windowWidth, titleBarHeight, QImage::Format_ARGB32);
 +    QImage image(windowWidth, titleBarHeight, QImage::Format_ARGB32_Premultiplied);
-@@ -3583 +3583 @@
+@@ -3583 +3584 @@
 -    if (wnd->flags().testFlags(Qt::WindowTitleHint | Qt::CustomizeWindowHint) || !wnd->flags().testFlag(Qt::CustomizeWindowHint)) {
 +    if (!wnd->property("_dnlHideCaptionBranding").toBool() && (wnd->flags().testFlags(Qt::WindowTitleHint | Qt::CustomizeWindowHint) || !wnd->flags().testFlag(Qt::CustomizeWindowHint))) {
