@@ -1,4 +1,5 @@
 #include "Engine.h"
+#include "Languages.h"
 #include "WindowDecoration.h"
 #include <QtConcurrent>
 #include <QQmlApplicationEngine>
@@ -44,6 +45,20 @@ static QByteArray sampleZip(const char *filename) {
     mz_free(p);return data;
 }
 static void tests(Engine &e,QString root) {
+    {
+        QSettings prefs(root+"/language.ini",QSettings::IniFormat);
+        prefs.setValue("Language","RUS");
+        Languages languages(&prefs);
+        require(languages.code()=="ru" && prefs.value("Language")=="ru" &&
+                QCoreApplication::translate("Main","Language")=="Язык","Russian pack or preference migration failed");
+        require(QCoreApplication::translate("Main","Missing translation")=="Missing translation",
+                "Untranslated text did not fall back to English");
+        languages.select("en");
+        languages.save();
+        require(prefs.value("Language")=="en" && QCoreApplication::translate("Main","Language")=="Language",
+                "English switch or persistence failed");
+        logLine("Translation loading, migration, fallback and switching passed");
+    }
     auto release=[](QString tag,bool beta=true,bool draft=false){
         Object asset{{"name","DML-Setup.exe"},{"digest","sha256:"+QString(64,'a')},{"size",100}};
         return Object{{"tag_name",tag},{"draft",draft},{"prerelease",beta},{"assets",Array{asset}}};
@@ -285,7 +300,6 @@ public:
     QVariantMap data() const {return snapshot.toVariantMap();}
     QString path() const {return engine.path;}
     bool busy() const {return running;}
-    Q_INVOKABLE bool russian() {return !test && prefs.value("Language").toString()=="RUS";}
     Q_INVOKABLE bool first() {return !test && prefs.value("QuickGuideSeen").toInt()!=1;}
     Q_INVOKABLE int viewMode() {return test?0:qBound(0,prefs.value("PluginView",0).toInt(),1);}
     Q_INVOKABLE void saveView(int mode) {if(!test) prefs.setValue("PluginView",qBound(0,mode,1));}
@@ -325,10 +339,8 @@ public:
             svg.replace(QByteArray("@role")+QByteArray::number(i),QColor(colors[i]).name().toLatin1());
         return "data:image/svg+xml;base64,"+QString::fromLatin1(svg.toBase64());
     }
-    Q_INVOKABLE void language(bool ru,bool seen) {
-        if(test) return;
-        prefs.setValue("Language",ru?"RUS":"ENG");
-        if(seen) prefs.setValue("QuickGuideSeen",1);
+    Q_INVOKABLE void guideSeen() {
+        if(!test) prefs.setValue("QuickGuideSeen",1);
     }
     Q_INVOKABLE QString local(QUrl url) {return url.toLocalFile();}
     Q_INVOKABLE bool sameVersion(QString a,QString b) {
@@ -410,7 +422,10 @@ int main(int argc,char **argv) {
         bridge.start(test?tmp.path():QString());
     } catch(QString message) {logLine(message);return 2;}
     WindowDecoration decoration(bridge.settings(),test);
+    Languages languages(test?nullptr:&bridge.settings());
     QQmlApplicationEngine ui;
+    QObject::connect(&languages,&Languages::changed,&ui,&QQmlEngine::retranslate);
+    ui.rootContext()->setContextProperty("i18n",&languages);
     ui.rootContext()->setContextProperty("decoration",&decoration);
     ui.rootContext()->setContextProperty("backend",&bridge);
     ui.rootContext()->setContextProperty("testing",test);
@@ -533,14 +548,14 @@ int main(int argc,char **argv) {
             if(bridge.busy() || window->property("failed").toBool()){logLine("Toggle failed: "+(bridge.busy()?QString("busy"):window->property("note").toString()));QCoreApplication::exit(14);return;}
             window->setProperty("page","preview");
         });
-        step(430,[window]{
+        step(430,[window,&languages]{
             window->grabWindow().save(QDir::tempPath()+"/opencode/no-qt-preview.png");
-            window->resize(860,590);window->setProperty("ru",true);window->setProperty("page","packs");
+            window->resize(860,590);languages.select("ru");window->setProperty("page","packs");
         });
-        step(470,[window,&bridge]{
+        step(470,[window,&bridge,&languages]{
             window->grabWindow().save(QDir::tempPath()+"/opencode/no-qt-ru.png");
             QQmlExpression settingsCheck(qmlContext(window),window,
-                "settings.open(); languageChoice.currentIndex===1 && settings.visible && settings.languages.length===2");
+                "settings.open(); settings.visible && languageChoice.currentValue==='ru' && languageChoice.accessibleLabel==='Язык'");
             if(!settingsCheck.evaluate().toBool()){
                 logLine("Settings check failed: "+settingsCheck.error().toString());QCoreApplication::exit(16);return;
             }
@@ -571,7 +586,7 @@ int main(int argc,char **argv) {
             resetTheme.evaluate();
             QQmlExpression closeSettings(qmlContext(window),window,"settings.close()");
             closeSettings.evaluate();
-            window->setProperty("ru",false);
+            languages.select("en");
             window->setProperty("page","home");
             window->setProperty("previewTransfer",true);
             emit bridge.progress("download","AryxWeaponsPack_1.1.4.dll",15852340,26100736,4,9);
@@ -654,11 +669,17 @@ int main(int argc,char **argv) {
         });
         step(460,[window]{
             window->grabWindow().save(QDir::tempPath()+"/opencode/dml-details.png");
-            QQmlExpression close(qmlContext(window),window,"detailsPanel.close();ru=true");
+            QQmlExpression close(qmlContext(window),window,"detailsPanel.close();i18n.select('ru')");
             close.evaluate();window->resize(840,560);
         });
         step(490,[window,&bridge,&tmp]{
             window->grabWindow().save(QDir::tempPath()+"/opencode/dml-browser-ru.png");
+            QQmlExpression translated(qmlContext(window),window,
+                "db.catalog.some(m=>description(m) && description(m)!==m.description"
+                " && browse([m],description(m),0,0).length===1)");
+            if(!translated.evaluate().toBool()){
+                logLine("Catalog translation failed: "+translated.error().toString());QCoreApplication::exit(16);return;
+            }
             logLine("Browser search, installed filter, numeric sorting, details and drop validation passed");
             try {
                 Store s(tmp.path());
@@ -689,10 +710,11 @@ int main(int argc,char **argv) {
             run.evaluate();
             if(run.hasError()){logLine(run.error().toString());QCoreApplication::exit(18);}
         });
-        step(950,[window]{
+        step(950,[window,&languages]{
             if(window->property("page")!="diagnostics"){logLine("Diagnostics page failed");QCoreApplication::exit(19);return;}
             window->grabWindow().save(QDir::tempPath()+"/opencode/dml-diagnostics-ru.png");
-            window->setProperty("ru",false);window->resize(1150,760);
+            languages.select("en");
+            window->resize(1150,760);
         });
         step(450,[window]{
             window->grabWindow().save(QDir::tempPath()+"/opencode/dml-diagnostics.png");
@@ -715,7 +737,7 @@ int main(int argc,char **argv) {
         });
         step(610,[window]{
             window->grabWindow().save(QDir::tempPath()+"/opencode/dml-share.png");
-            QQmlExpression receive(qmlContext(window),window,"if(!shareBox.visible || !shareBox.code)throw Error('Missing code');shareBox.close();ru=true;codeField.text=shareBox.code;receive.open()");
+            QQmlExpression receive(qmlContext(window),window,"if(!shareBox.visible || !shareBox.code)throw Error('Missing code');shareBox.close();i18n.select('ru');codeField.text=shareBox.code;receive.open()");
             receive.evaluate();window->resize(840,560);
             if(receive.hasError()){logLine(receive.error().toString());QCoreApplication::exit(22);}
         });

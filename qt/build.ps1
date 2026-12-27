@@ -101,12 +101,23 @@ try {
     mingw32-make -s -j4
     if($LASTEXITCODE){throw 'Compilation failed'}
     Copy-Item release\DML.exe $out
-    if(!$Package){Deploy-Platform $out}
+    $translationDir=New-Item -ItemType Directory "$work\compiled-translations"
+    foreach($ts in Get-ChildItem "$PSScriptRoot\translations\dml_*.ts"){
+        lrelease -nounfinished -fail-on-invalid $ts.FullName -qm "$translationDir\$($ts.BaseName).qm"
+        if($LASTEXITCODE){throw "Translation compilation failed: $($ts.Name)"}
+    }
+    if(!(Test-Path "$translationDir\dml_ru.qm")){throw 'Missing Russian translation'}
+    if(!$Package){
+        Deploy-Platform $out
+        New-Item -ItemType Directory "$out\translations" -Force | Out-Null
+        Copy-Item "$translationDir\*.qm" "$out\translations" -Force
+    }
     if($Package){
         $stage=New-Item -ItemType Directory -Path "$work\package-$([guid]::NewGuid().ToString('N'))"
         Copy-Item "$out\DML.exe" $stage.FullName
         windeployqt --release --no-translations --qmldir . "$stage\DML.exe"
         if($LASTEXITCODE){throw 'Deployment failed'}
+        Copy-Item $translationDir.FullName "$stage\translations" -Recurse
         Deploy-Platform $stage.FullName
         Copy-Item LICENSE "$stage\miniz-LICENSE.txt"
         Copy-Item NOTICES.txt $stage.FullName
@@ -131,6 +142,7 @@ try {
         if(!$StockPlatformPlugin){
             $required+=@('licenses/qwindows-source.zip','licenses/Vulkan-Headers.md','licenses/Vulkan-Headers/MIT.txt','licenses/Vulkan-Headers/Apache-2.0.txt')
         }
+        foreach($qm in Get-ChildItem "$translationDir\*.qm"){$required+="translations/$($qm.Name)"}
         foreach($file in $required){
             if(!(Get-Item -LiteralPath "$stage\$file").Length){throw "Empty required notice or source: $file"}
         }

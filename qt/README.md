@@ -17,6 +17,10 @@ Windows x64. The Qt Quick interface uses a native C++17 backend. [Download DML B
 
 ![Compact Russian view](packs-ru.png)
 
+## Languages
+
+DML starts in a supported system language or falls back to English. Choose a language in the quick guide or **Settings → Language** to save it. To install a language pack, put `dml_<locale>.qm` in `translations` beside `DML.exe` and restart DML. [Contribute a translation](translations/README.md).
+
 ## Build
 
 Use Windows 10/11 x64 with Windows PowerShell 5.1, `curl.exe`, `tar.exe` and the Windows .NET Framework 4.x compiler (`csc.exe`, used for the compatibility launcher). Run from the repository root:

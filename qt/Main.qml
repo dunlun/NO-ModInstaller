@@ -28,7 +28,7 @@ ApplicationWindow {
     readonly property color sidebarColor: scheme.light?surfaces.sidebar:themed("#101a26")
     readonly property color edge: scheme.light?surfaces.border:themed("#273442")
     readonly property var schemes: [
-        {id:"default",name:t("Default","По умолчанию"),colors:["#0b111b","#0f161f","#212e3d","#273442","#ecf2fa","#95a6b9","#62edcf","#09271f","#95dacf","#ffaaa2"]},
+        {id:"default",name:qsTr("Default"),colors:["#0b111b","#0f161f","#212e3d","#273442","#ecf2fa","#95a6b9","#62edcf","#09271f","#95dacf","#ffaaa2"]},
         {id:"nord",name:"Nord",colors:["#2E3440","#242933","#3B4252","#4C566A","#ECEFF4","#B8C3D4","#88C0D0","#2E3440","#A3BE8C","#BF616A"]},
         {id:"catppuccin-mocha",name:"Catppuccin Mocha",colors:["#1E1E2E","#181825","#313244","#45475A","#CDD6F4","#A6ADC8","#CBA6F7","#1E1E2E","#A6E3A1","#F38BA8"]},
         {id:"dracula",name:"Dracula",colors:["#282A36","#21222C","#44475A","#6272A4","#F8F8F2","#B8BED8","#BD93F9","#282A36","#50FA7B","#FF5555"]},
@@ -97,7 +97,6 @@ ApplicationWindow {
         return index<0?original:scheme.colors[index]
     }
     readonly property bool compact: width<1020
-    property bool ru: backend.russian()
     property string page: "home"
     onPageChanged:pageIn.restart()
     onViewModeChanged:if(layoutIn) layoutIn.restart()
@@ -128,7 +127,7 @@ ApplicationWindow {
             if(filter===1 && m.status!=="install") return false
             if(filter===2 && !["ok","update","local"].includes(m.status)) return false
             if(filter===3 && m.status!=="update") return false
-            return [m.name,m.author,m.description,m.ru,m.source,m.requires.join(" ")].join(" ").toLowerCase().includes(q)
+            return [m.name,m.author,m.description,m.ru,description(m),m.source,m.requires.join(" ")].join(" ").toLowerCase().includes(q)
         }),order)
     }
     function inspectMod(m) {
@@ -148,46 +147,25 @@ ApplicationWindow {
     property var transfer: ({phase:"",file:"",received:0,total:-1,index:1,count:1})
     function sizeText(bytes) {
         const unit=bytes>=1048576?2:bytes>=1024?1:0
-        return (bytes/Math.pow(1024,unit)).toLocaleString(Qt.locale(ru?"ru_RU":"en_US"),"f",unit?1:0)
-            +" "+(ru?["Б","КиБ","МиБ"]:["B","KiB","MiB"])[unit]
+        return (bytes/Math.pow(1024,unit)).toLocaleString(Qt.locale(i18n.code),"f",unit?1:0)
+            +" "+[qsTr("B"),qsTr("KiB"),qsTr("MiB")][unit]
     }
-    function t(en,rs) {return ru?rs:en}
-    function message(msg) {
-        if(!ru) return msg
-        if(msg.startsWith("Version unavailable: ")) return "Версия недоступна: "+msg.slice(21)
-        return ({
-            "Invalid or incomplete DML code.":"Неверный или неполный код DML.",
-            "Resolve duplicate plugins before sharing.":"Устраните дубликаты модов перед отправкой.",
-            "Close Nuclear Option first.":"Сначала закройте Nuclear Option.",
-            "Installed files changed. Rollback cancelled.":"Установленные файлы изменились. Откат отменён.",
-            "Backup checksum mismatch.":"Контрольная сумма резервной копии не совпадает. Откат отменён.",
-            "No rollback available.":"Нет доступной версии для отката.",
-            "Refresh the version list.":"Обновите список версий.",
-            "Cannot replace local files.":"Нельзя заменить локальные файлы.",
-            "Install BepInEx first.":"Сначала установите BepInEx.",
-            "Select the folder containing NuclearOption.exe and NuclearOption_Data.":"Выберите папку с NuclearOption.exe и NuclearOption_Data.",
-            "A modpack with that name already exists.":"Сборка с таким названием уже существует.",
-            "Use 1–48 letters, numbers, spaces, underscores or hyphens.":"Используйте 1–48 букв, цифр, пробелов, дефисов или подчёркиваний.",
-            "Some GitHub checks failed. Using saved versions.":"Не все релизы GitHub доступны. Используются сохранённые версии.",
-            "Using the embedded catalog.":"Используется встроенный каталог.",
-            "Already imported. Use a distinct filename.":"Уже импортировано. Выберите другое имя файла.",
-            "Invalid modpack.":"Неверный формат сборки.",
-            "Enter owner/repository.":"Укажите владельца и репозиторий: owner/repository.",
-            "No verified DLL or ZIP assets.":"В релизе нет файлов DLL или ZIP с контрольной суммой."
-        })[msg]||msg
+    function description(mod) {
+        return mod.description ? qsTranslate("Catalog",mod.description) : ""
     }
     function label(name) {
-        if(name==="My original setup") return "default"
-        if(name && name.toLowerCase()==="default" && (db.packs||[]).some(p=>p.name==="My original setup")) return name+" (2)"
+        if(name==="My original setup") return qsTr("default")
+        if(name && name.toLowerCase()===qsTr("default").toLowerCase() && (db.packs||[]).some(p=>p.name==="My original setup")) return name+" (2)"
         return name||"—"
     }
     function linked(m) {
-        return m.packs.length?m.packs.map(p=>label(p)).join("  ·  "):t("Unassigned","Без сборки")
+        return m.packs.length?m.packs.map(p=>label(p)).join("  ·  "):qsTr("Unassigned")
     }
     function deleteMod(m) {
         const pack=m.packs.includes(db.active)?db.active:(m.packs[0]||"")
-        const where=pack?t(" from “"," из сборки «")+label(pack)+t("”","»"):t(" from your library"," из библиотеки")
-        ask(t("Delete mod?","Удалить мод?"),t("Permanently delete ","Удалить навсегда ")+m.name+where+"?","removeMod",m.name,pack)
+        const question=pack?qsTr("Permanently delete %1 from “%2”?").arg(m.name).arg(label(pack))
+                           :qsTr("Permanently delete %1 from your library?").arg(m.name)
+        ask(qsTr("Delete mod?"),question,"removeMod",m.name,pack)
     }
     property string activeOperation:""
     readonly property bool toggling:activeOperation==="toggle"
@@ -202,7 +180,8 @@ ApplicationWindow {
     }
     function go(p) {page=p;query="";search.clear();note="";failed=false}
     function suggestedPack(name) {
-        const used=(db.packs||[]).map(p=>label(p.name).toLowerCase())
+        const used=(db.packs||[]).map(p=>p.name.toLowerCase())
+        if(used.includes("my original setup")) used.push("default")
         let candidate=name
         for(let i=2;used.includes(candidate.toLowerCase());i++) {
             const suffix=" "+i
@@ -219,7 +198,7 @@ ApplicationWindow {
         if(!m.on) {
             const r=db.catalog.find(c=>c.name===m.name)
             if(r && r.requires.length && !db.mods.some(v=>v.name===r.requires[0] && v.on)) {
-                ask(t("Enable dependencies","Включить зависимости"),m.name+"  +  "+r.requires.join(", "),"toggle",m.name)
+                ask(qsTr("Enable dependencies"),m.name+"  +  "+r.requires.join(", "),"toggle",m.name)
                 return
             }
         }
@@ -235,12 +214,12 @@ ApplicationWindow {
             }
             if(m.name==="Aryx Weapons Pack" && !m.enabled && db.catalog.some(v=>v.name==="NO-GPD" && v.status==="ok")) names.push("NO-GPD  /  Aryx")
         }
-        ask(t("Install in ","Установить в ")+label(db.active),names.filter((v,i,a)=>a.indexOf(v)===i).join("\n")+
-            (version?t("\n\nOlder builds may be incompatible with your game or other mods.","\n\nСтарые версии могут быть несовместимы с игрой или другими модами."):"")+
-            t("\n\nReplaced files will be backed up. Only install trusted plugins.","\n\nБудут созданы резервные копии. Устанавливайте только проверенные моды."),version?"version":"install",key,version)
+        ask(qsTr("Install in %1").arg(label(db.active)),names.filter((v,i,a)=>a.indexOf(v)===i).join("\n")+
+            (version?qsTr("\n\nOlder builds may be incompatible with your game or other mods."):"")+
+            qsTr("\n\nReplaced files will be backed up. Only install trusted plugins."),version?"version":"install",key,version)
     }
     function setup(mode) {
-        ask("Frame Generation  /  "+mode,t("Run the author's Setup.cmd in your game folder? This changes graphics files separately. DLSS downloads NVIDIA files.","Запустить Setup.cmd автора для папки игры? Графические файлы меняются отдельно. DLSS загружает файлы NVIDIA."),"graphics",mode)
+        ask("Frame Generation  /  "+mode,qsTr("Run the author's Setup.cmd in your game folder? This changes graphics files separately. DLSS downloads NVIDIA files."),"graphics",mode)
     }
     onClosing: close=>{close.accepted=!backend.busy}
     Component.onCompleted: {
@@ -270,7 +249,7 @@ ApplicationWindow {
             if(op==="toggle" || op==="sort") return
             if(op==="versions") {picker.open();return}
             if(op==="version" || op==="rollback") {
-                note=op==="rollback"?t("Previous version restored.","Предыдущая версия восстановлена."):t("Selected version installed.","Выбранная версия установлена.")
+                note=Qt.binding(()=>op==="rollback"?qsTr("Previous version restored."):qsTr("Selected version installed."))
                 return
             }
             if(op==="diagnostics") {
@@ -286,12 +265,12 @@ ApplicationWindow {
             else if(op==="switch" || op==="asset" || op==="local" || op==="scan") go("home")
             else if(op==="check") {
                 upgradeTag=(db.update||{}).tag||""
-                if(upgradeTag) ask(t("Update launcher","Обновить лаунчер"),"DML  0.9.4 Beta   →   "+upgradeTag,"upgrade")
-                else note=t("DML is up to date.","Установлена последняя версия DML.")
+                if(upgradeTag) ask(qsTr("Update launcher"),"DML  0.9.4 Beta   →   "+upgradeTag,"upgrade")
+                else note=Qt.binding(()=>qsTr("DML is up to date."))
             } else if(op==="removeMod") {
-                note=t("Mod deleted.","Мод удалён.")
-            } else if(op==="graphics") note=t("Select DirectX 12 for DLSS or Vulkan for FSR in Steam.","Выберите DirectX 12 для DLSS или Vulkan для FSR в Steam.")
-            else note=t("Done","Готово")
+                note=Qt.binding(()=>qsTr("Mod deleted."))
+            } else if(op==="graphics") note=Qt.binding(()=>qsTr("Select DirectX 12 for DLSS or Vulkan for FSR in Steam."))
+            else note=Qt.binding(()=>qsTr("Done"))
         }
     }
     component Txt: Text {
@@ -396,21 +375,21 @@ ApplicationWindow {
                     }
                     Txt {text:"DunluN's Mod Launcher";color:mint;font.pixelSize:compact?12:13;font.weight:Font.DemiBold}
                 }
-                Caption {text:t("WORKSPACE","БИБЛИОТЕКА");Layout.leftMargin:12;Layout.bottomMargin:6}
-                Nav {text:t("My mods","Мои моды");symbol:"\ue8a9";selected:page==="home";onClicked:go("home")}
-                Nav {text:t("Browse mods","Каталог модов");symbol:"\ue721";selected:page==="catalog";enabled:!!db.ready;onClicked:send("catalog")}
-                Nav {text:t("Add mods","Добавить моды");symbol:"\ue710";selected:["add","assets"].includes(page);enabled:!!db.ready;onClicked:go("add")}
-                Nav {text:t("Modpacks","Сборки");symbol:"\ue8b7";selected:["packs","preview","trash"].includes(page);enabled:!!db.valid;onClicked:go("packs")}
-                Nav {text:t("Mod updates",compact?"Обновить моды":"Обновления модов");symbol:"\ue895";selected:page==="updates";enabled:!!db.ready;onClicked:send("updates")}
-                Nav {text:t("Diagnostics","Диагностика");symbol:"\ue9d9";selected:page==="diagnostics";scanning:diagnosticScanning && page!=="diagnostics";enabled:!!db.valid;onClicked:send("diagnostics")}
+                Caption {text:qsTr("WORKSPACE");Layout.leftMargin:12;Layout.bottomMargin:6}
+                Nav {text:qsTr("My mods");symbol:"\ue8a9";selected:page==="home";onClicked:go("home")}
+                Nav {text:qsTr("Browse mods");symbol:"\ue721";selected:page==="catalog";enabled:!!db.ready;onClicked:send("catalog")}
+                Nav {text:qsTr("Add mods");symbol:"\ue710";selected:["add","assets"].includes(page);enabled:!!db.ready;onClicked:go("add")}
+                Nav {text:qsTr("Modpacks");symbol:"\ue8b7";selected:["packs","preview","trash"].includes(page);enabled:!!db.valid;onClicked:go("packs")}
+                Nav {text:compact?qsTr("Mod updates","compact navigation"):qsTr("Mod updates");symbol:"\ue895";selected:page==="updates";enabled:!!db.ready;onClicked:send("updates")}
+                Nav {text:qsTr("Diagnostics");symbol:"\ue9d9";selected:page==="diagnostics";scanning:diagnosticScanning && page!=="diagnostics";enabled:!!db.valid;onClicked:send("diagnostics")}
                 Item {Layout.fillHeight:true}
-                Nav {text:t("Quick guide","Инструкция");symbol:"\ue897";onClicked:guide.open()}
-                Nav {text:t("Settings","Настройки");symbol:"\ue713";onClicked:settings.open()}
+                Nav {text:qsTr("Quick guide");symbol:"\ue897";onClicked:guide.open()}
+                Nav {text:qsTr("Settings");symbol:"\ue713";onClicked:settings.open()}
                 Rectangle {Layout.topMargin:9;Layout.bottomMargin:4;Layout.fillWidth:true;implicitHeight:1;color:scheme.light?surfaces.separator:edge}
                 Caption {text:"DML   /   v0.9.4 Beta";Layout.alignment:Qt.AlignHCenter;Layout.bottomMargin:3}
-                Btn {text:upgradeTag?t("Update to ","Обновить до ")+upgradeTag:t("Update launcher","Обновить лаунчер")
+                Btn {text:upgradeTag?qsTr("Update to %1").arg(upgradeTag):qsTr("Update launcher")
                     primary:!!upgradeTag;Layout.fillWidth:true;onClicked:send("check")
-                    ToolTip.visible:hovered;ToolTip.text:t("Check for DML updates","Проверить обновления DML")}
+                    ToolTip.visible:hovered;ToolTip.text:qsTr("Check for DML updates")}
             }
         }
         ColumnLayout {
@@ -429,26 +408,26 @@ ApplicationWindow {
                 Txt {
                     objectName:"window-heading"
                     Layout.fillWidth:true;font.pixelSize:compact?23:27;font.bold:true
-                    text:({home:t("My mods","Мои моды"),packs:t("Manage modpacks","Управление сборками"),trash:t("Deleted packs","Удалённые сборки"),
-                        preview:t("Pack preview","Просмотр сборки")+"  /  "+db.preview,add:t("Add mods","Добавить моды"),assets:db.repo,
-                         catalog:t("Browse mods","Каталог модов"),updates:t("Updates","Обновления"),diagnostics:t("Diagnostics","Диагностика")})[page]||""
+                    text:({home:qsTr("My mods"),packs:qsTr("Manage modpacks"),trash:qsTr("Deleted packs"),
+                        preview:qsTr("Pack preview")+"  /  "+db.preview,add:qsTr("Add mods"),assets:db.repo,
+                         catalog:qsTr("Browse mods"),updates:qsTr("Updates"),diagnostics:qsTr("Diagnostics")})[page]||""
                 }
                 Btn {
                     id:scanAgain
-                    visible:page==="diagnostics";primary:true;text:t("Scan again","Проверить снова");onClicked:send("diagnostics")
+                    visible:page==="diagnostics";primary:true;text:qsTr("Scan again","diagnostics");onClicked:send("diagnostics")
                     contentItem:RowLayout {
                         spacing:6
                         BusyIndicator {visible:diagnosticScanning;running:visible;Layout.preferredWidth:20;Layout.preferredHeight:20}
                         Txt {text:scanAgain.text;horizontalAlignment:Text.AlignHCenter;font.weight:Font.DemiBold;color:themed("#09271f")}
                     }
                 }
-                Btn {visible:page==="catalog";text:t("Submit a mod  ↗","Предложить мод  ↗");flatStyle:true
+                Btn {visible:page==="catalog";text:qsTr("Submit a mod  ↗");flatStyle:true
                     onClicked:Qt.openUrlExternally("https://github.com/dunlun/NO-ModInstaller/issues/new?template=mod-submission.yml")}
-                Btn {visible:page==="catalog";text:t("Refresh","Обновить");onClicked:send("catalog")}
-                Btn {visible:page==="home" && !!db.ready;primary:true;text:t("+  Add mods","+  Добавить моды");onClicked:go("add")}
-                Btn {visible:page==="packs";text:t("Import pack","Импорт");onClicked:{receive.problem="";receive.current=false;codeField.clear();receive.open()}}
-                Btn {visible:page==="packs";text:t("dunlun pack","Сборка dunlun");primary:true;onClicked:send("preview")}
-                Btn {visible:page==="updates";text:t("Update all","Обновить всё");primary:true
+                Btn {visible:page==="catalog";text:qsTr("Refresh");onClicked:send("catalog")}
+                Btn {visible:page==="home" && !!db.ready;primary:true;text:qsTr("+  Add mods");onClicked:go("add")}
+                Btn {visible:page==="packs";text:qsTr("Import pack","toolbar");onClicked:{receive.problem="";receive.current=false;codeField.clear();receive.open()}}
+                Btn {visible:page==="packs";text:qsTr("dunlun pack");primary:true;onClicked:send("preview")}
+                Btn {visible:page==="updates";text:qsTr("Update all");primary:true
                     property var changes:(db.catalog||[]).filter(m=>m.status==="update")
                     enabled:changes.length>0;onClicked:install(changes,"all")}
             }
@@ -478,15 +457,15 @@ ApplicationWindow {
                 }
                 ColumnLayout {
                     anchors.fill:parent;anchors.margins:18;spacing:4
-                    Caption {text:"NUCLEAR OPTION   /   "+t("ACTIVE MODPACK","АКТИВНАЯ СБОРКА");color:mint}
+                    Caption {text:"NUCLEAR OPTION   /   "+qsTr("ACTIVE MODPACK");color:mint}
                     Txt {id:activeName;text:label(db.active);font.pixelSize:23;font.bold:true;Layout.maximumWidth:parent.width*0.51-18}
-                    Txt {text:db.ready?t("●   BepInEx 5 installed","●   BepInEx 5 установлен"):t("BepInEx required","Требуется BepInEx");color:themed("#b9d9d4")}
+                    Txt {text:db.ready?qsTr("●   BepInEx 5 installed"):qsTr("BepInEx required");color:themed("#b9d9d4")}
                 }
             }
             RowLayout {
                 visible:page==="home";spacing:10
-                Caption {text:t("LOCAL PLUGINS","ЛОКАЛЬНЫЕ МОДЫ")+"   /   "+(db.mods||[]).length;Layout.fillWidth:true}
-                Btn {visible:(db.mods||[]).length>0;text:["A → Z","Z → A",t("Enabled first","Активные"),t("Version ↓","Версия ↓")][libraryOrder]
+                Caption {text:qsTr("LOCAL PLUGINS")+"   /   "+(db.mods||[]).length;Layout.fillWidth:true}
+                Btn {visible:(db.mods||[]).length>0;text:["A → Z","Z → A",qsTr("Enabled first"),qsTr("Version ↓")][libraryOrder]
                     onClicked:{libraryOrder=(libraryOrder+1)%4;grid.positionViewAtBeginning()}}
                 Rectangle {
                     visible:(db.mods||[]).length>0;color:panel;border.color:edge;radius:9
@@ -494,7 +473,7 @@ ApplicationWindow {
                     Row {
                         id:viewButtons;anchors.centerIn:parent;spacing:2
                         Repeater {
-                            model:[t("Tiles","Плитка"),t("List","Список")]
+                            model:[qsTr("Tiles"),qsTr("List")]
                             delegate:Btn {
                                 required property int index
                                 required property string modelData
@@ -511,7 +490,7 @@ ApplicationWindow {
                         }
                     }
                 }
-                Field {id:search;visible:(db.mods||[]).length>0;placeholderText:t("Search mods","Поиск модов");Layout.preferredWidth:compact?165:200;onTextChanged:query=text.toLowerCase()}
+                Field {id:search;visible:(db.mods||[]).length>0;placeholderText:qsTr("Search mods");Layout.preferredWidth:compact?165:200;onTextChanged:query=text.toLowerCase()}
             }
             Item {
                 visible:page==="home";Layout.fillHeight:true;Layout.fillWidth:true
@@ -558,8 +537,8 @@ ApplicationWindow {
                             }
                             Btn {
                                 implicitWidth:24;implicitHeight:30;flatStyle:true
-                                Accessible.name:t("Details","Подробнее")+" "+modelData.name
-                                ToolTip.visible:hovered;ToolTip.text:t("Details","Подробнее")
+                                Accessible.name:qsTr("Details %1").arg(modelData.name)
+                                ToolTip.visible:hovered;ToolTip.text:qsTr("Details")
                                 contentItem:Txt {text:"\ue946";font.family:"Segoe MDL2 Assets";color:parent.hovered?mint:muted;horizontalAlignment:Text.AlignHCenter}
                                 onClicked:inspectMod((db.catalog||[]).find(m=>m.name===modelData.name)||modelData)
                             }
@@ -574,8 +553,8 @@ ApplicationWindow {
                             }
                             Btn {
                                 id:bin;implicitWidth:32;implicitHeight:32;flatStyle:true
-                                Accessible.name:t("Delete mod","Удалить мод")+" "+modelData.name
-                                ToolTip.visible:hovered;ToolTip.text:t("Delete mod","Удалить мод")
+                                Accessible.name:qsTr("Delete mod %1").arg(modelData.name)
+                                ToolTip.visible:hovered;ToolTip.text:qsTr("Delete mod")
                                 contentItem:Txt {text:"\ue74d";font.family:"Segoe MDL2 Assets";color:bin.hovered?themed("#ff9997"):muted;horizontalAlignment:Text.AlignHCenter}
                                 onClicked:deleteMod(modelData)
                             }
@@ -585,14 +564,14 @@ ApplicationWindow {
                     }
                 }
                 Txt {anchors.centerIn:parent;visible:grid.count===0;color:muted;width:parent.width;horizontalAlignment:Text.AlignHCenter;wrapMode:Text.Wrap
-                    text:!db.valid?t("Choose the folder containing NuclearOption.exe in Settings","Выберите папку с NuclearOption.exe в настройках"):!db.ready?t("Install BepInEx first. No mods are included.","Установите BepInEx. Моды загружаются отдельно."):query?t("No matches","Ничего не найдено"):t("Use Add mods or preview a pack in Modpacks.","Добавьте моды или выберите готовую сборку.")}
+                    text:!db.valid?qsTr("Choose the folder containing NuclearOption.exe in Settings"):!db.ready?qsTr("Install BepInEx first. No mods are included."):query?qsTr("No matches"):qsTr("Use Add mods or preview a pack in Modpacks.")}
             }
             ColumnLayout {
                 visible:page==="add";spacing:12;Layout.fillWidth:true
                 Repeater {
-                    model:[{title:t("Browse catalog","Каталог модов"),desc:t("Choose individual plugins and review dependencies.","Выберите моды и проверьте зависимости."),action:"catalog"},
-                        {title:t("GitHub release","Релиз GitHub"),desc:t("Import a DLL or ZIP from a public repository.","Импорт DLL или ZIP из публичного репозитория."),action:"github"},
-                        {title:t("Local file","Локальный файл"),desc:t("Import a DLL or ZIP from your PC, then enable it in My mods.","Импортируйте DLL или ZIP и включите в разделе «Мои моды»."),action:"local"}]
+                    model:[{title:qsTr("Browse catalog"),desc:qsTr("Choose individual plugins and review dependencies."),action:"catalog"},
+                        {title:qsTr("GitHub release"),desc:qsTr("Import a DLL or ZIP from a public repository."),action:"github"},
+                        {title:qsTr("Local file"),desc:qsTr("Import a DLL or ZIP from your PC, then enable it in My mods."),action:"local"}]
                     delegate:Card {
                         required property var modelData
                         Layout.fillWidth:true;Layout.preferredHeight:84
@@ -611,24 +590,24 @@ ApplicationWindow {
                         }
                     }
                 }
-                Txt {Layout.fillWidth:true;wrapMode:Text.Wrap;text:t("Drop a DLL or ZIP anywhere in DML. Only import plugins you trust.","Перетащите DLL или ZIP в окно DML. Используйте проверенные файлы.");color:muted}
+                Txt {Layout.fillWidth:true;wrapMode:Text.Wrap;text:qsTr("Drop a DLL or ZIP anywhere in DML. Only import plugins you trust.");color:muted}
             }
             Item {visible:page==="add";Layout.fillHeight:true}
             RowLayout {
                 visible:page==="packs"
-                Btn {text:t("+  New pack","+  Создать");onClicked:ask(text,t("Create an empty inactive pack.","Создать пустую неактивную сборку."),"new","","",true)}
-                Btn {text:t("Deleted","Удалённые");onClicked:go("trash")}
+                Btn {text:qsTr("+  New pack");onClicked:ask(text,qsTr("Create an empty inactive pack."),"new","","",true)}
+                Btn {text:qsTr("Deleted");onClicked:go("trash")}
                 Item {Layout.fillWidth:true}
-                Btn {text:[t("Manual","Вручную"),"A → Z","Z → A"][db.sort||0];onClicked:send("sort",((db.sort||0)+1)%3)}
+                Btn {text:[qsTr("Manual"),"A → Z","Z → A"][db.sort||0];onClicked:send("sort",((db.sort||0)+1)%3)}
             }
             Txt {visible:page==="preview";Layout.fillWidth:true;color:muted;wrapMode:Text.Wrap
-                text:db.pinned?t("Matching shared versions. A new inactive pack will be created.","Версии из кода. Будет создана новая неактивная сборка."):
-                    t("Current catalog versions. Downloads to a new inactive pack. Frame Generation requires separate setup.","Версии из каталога. Будет создана неактивная сборка. Frame Generation устанавливается отдельно.")}
+                text:db.pinned?qsTr("Matching shared versions. A new inactive pack will be created."):
+                    qsTr("Current catalog versions. Downloads to a new inactive pack. Frame Generation requires separate setup.")}
             RowLayout {
                 visible:page==="catalog";spacing:7
-                Field {id:findMod;Layout.fillWidth:true;Layout.minimumWidth:90;placeholderText:compact?t("Search mods","Поиск модов"):t("Search mods, authors, dependencies","Поиск по модам, авторам, зависимостям")}
+                Field {id:findMod;Layout.fillWidth:true;Layout.minimumWidth:90;placeholderText:compact?qsTr("Search mods"):qsTr("Search mods, authors, dependencies")}
                 Repeater {
-                    model:[t("All","Все"),t("Available","Доступны"),t("Installed","Установлены"),t("Updates","Обновления")]
+                    model:[qsTr("All"),qsTr("Available"),qsTr("Installed","catalog filter"),qsTr("Updates")]
                     delegate:Btn {
                         required property int index
                         required property string modelData
@@ -643,7 +622,7 @@ ApplicationWindow {
                 visible:page==="catalog"
                 Caption {Layout.fillWidth:true;text:list.count+" / "+(db.catalog||[]).length+"     ·     "+label(db.active)}
                 Btn {flatStyle:true;implicitHeight:27
-                    text:t("Sort: ","Порядок: ")+({0:"A → Z",1:"Z → A",3:t("Version ↓","Версия ↓"),4:t("Author","Автор")})[browserOrder]
+                    text:qsTr("Sort: %1").arg(({0:"A → Z",1:"Z → A",3:qsTr("Version ↓"),4:qsTr("Author")})[browserOrder])
                     onClicked:browserOrder=({0:1,1:3,3:4,4:0})[browserOrder]}
             }
             ColumnLayout {
@@ -651,7 +630,7 @@ ApplicationWindow {
                 RowLayout {
                     spacing:10
                     Repeater {
-                        model:[t("Active pack","Активная сборка"),t("Log errors","Ошибки журнала"),t("Log warnings","Предупреждения")]
+                        model:[qsTr("Active pack"),qsTr("Log errors"),qsTr("Log warnings")]
                         delegate:Btn {
                             id:tab
                             required property int index
@@ -683,11 +662,9 @@ ApplicationWindow {
                 }
                 Txt {
                     Layout.fillWidth:true;wrapMode:Text.Wrap;elide:Text.ElideNone;color:muted
-                    text:diagnosticTab===0?t("Checks the loader, duplicate DLL names and known catalog requirements. No files are changed.",
-                        "Проверка загрузчика, повторяющихся имён DLL и зависимостей из каталога. Файлы не изменяются."):
-                        t("Local log only. Entries may be from another pack. Up to 100 newest matches per tab.",
-                        "Локальный журнал может относиться к другой сборке. До 100 последних записей на вкладке.")+
-                        (logData.partial?t(" Last 1 MiB only."," Только последний 1 МиБ."):"")
+                    text:diagnosticTab===0?qsTr("Checks the loader, duplicate DLL names and known catalog requirements. No files are changed."):
+                        qsTr("Local log only. Entries may be from another pack. Up to 100 newest matches per tab.")+
+                        (logData.partial?qsTr(" Last 1 MiB only."):"")
                 }
                 ListView {
                     id:checks;Layout.fillHeight:true;Layout.fillWidth:true;spacing:8;clip:true
@@ -698,10 +675,10 @@ ApplicationWindow {
                     Txt {
                         visible:checks.count===0;anchors.centerIn:parent;width:parent.width-32
                         color:muted;wrapMode:Text.Wrap;horizontalAlignment:Text.AlignHCenter
-                        text:diagnosticTab===0?t("No issues found by these checks.","Проверка не выявила проблем."):
-                            logData.status==="missing"?t("No log yet. Run the game with BepInEx, then scan again.","Журнал не найден. Запустите игру с BepInEx и повторите проверку."):
-                            logData.status!=="ok"?t("Cannot read the log. Close the game and retry.","Не удалось прочитать журнал. Закройте игру и повторите проверку."):
-                            t("No matching lines in the displayed log entries.","В показанных записях совпадений нет.")
+                        text:diagnosticTab===0?qsTr("No issues found by these checks."):
+                            logData.status==="missing"?qsTr("No log yet. Run the game with BepInEx, then scan again."):
+                            logData.status!=="ok"?qsTr("Cannot read the log. Close the game and retry."):
+                            qsTr("No matching lines in the displayed log entries.")
                     }
                     delegate:Card {
                         id:issue
@@ -715,14 +692,14 @@ ApplicationWindow {
                                 Txt {
                                     Layout.fillWidth:true;wrapMode:Text.Wrap;elide:Text.ElideNone;font.bold:true
                                     color:issue.kind==="warning"?themed("#f9c780"):themed("#ffaaa2")
-                                    text:({duplicate:t("Possible duplicate","Возможный дубликат"),dependency:t("Missing dependency","Нет зависимости"),
-                                        loader:t("Loader missing or incomplete","Загрузчик отсутствует или повреждён"),
-                                        warning:t("Warning","Предупреждение"),error:t("Error","Ошибка")})[issue.kind]+
+                                    text:({duplicate:qsTr("Possible duplicate"),dependency:qsTr("Missing dependency"),
+                                        loader:qsTr("Loader missing or incomplete"),
+                                        warning:qsTr("Warning"),error:qsTr("Error")})[issue.kind]+
                                         (issue.modelData.name?"   /   "+issue.modelData.name:"")
                                 }
                                 Btn {
                                     visible:diagnosticTab===0;implicitHeight:30
-                                    text:issue.kind==="dependency"?t("Find mod","Найти мод"):t("My mods","Мои моды")
+                                    text:issue.kind==="dependency"?qsTr("Find mod"):qsTr("My mods")
                                     onClicked:{
                                         if(issue.kind==="dependency"){
                                             findMod.text=issue.modelData.detail;browserFilter=0;send("catalog")
@@ -732,12 +709,11 @@ ApplicationWindow {
                             }
                             Txt {
                                 Layout.fillWidth:true;wrapMode:Text.Wrap;elide:Text.ElideNone
-                                text:issue.kind==="dependency"?t("Enable or install ","Включите или установите ")+issue.modelData.detail:issue.modelData.detail
+                                text:issue.kind==="dependency"?qsTr("Enable or install %1").arg(issue.modelData.detail):issue.modelData.detail
                             }
                             Txt {
                                 visible:issue.kind==="duplicate";Layout.fillWidth:true;wrapMode:Text.Wrap;elide:Text.ElideNone;color:muted
-                                text:t("Compare these files before disabling a copy. Shared libraries can have the same name.",
-                                    "Сравните файлы, прежде чем отключать копию. Имена общих библиотек могут совпадать.")
+                                text:qsTr("Compare these files before disabling a copy. Shared libraries can have the same name.")
                             }
                         }
                     }
@@ -752,9 +728,9 @@ ApplicationWindow {
                     (db.catalog||[]).filter(m=>page==="preview"?m.included:page==="updates" && m.enabled)
                 onModelChanged:positionViewAtBeginning()
                 ScrollBar.vertical:ScrollBar {}
-                Btn {anchors.centerIn:parent;visible:!list.count && page==="catalog";text:t("No matches · Reset filters","Ничего не найдено · Сбросить")
+                Btn {anchors.centerIn:parent;visible:!list.count && page==="catalog";text:qsTr("No matches · Reset filters")
                     onClicked:{findMod.clear();browserFilter=0}}
-                Txt {anchors.centerIn:parent;visible:!list.count && page!=="catalog";color:muted;text:t("Nothing to show","Список пуст")}
+                Txt {anchors.centerIn:parent;visible:!list.count && page!=="catalog";color:muted;text:qsTr("Nothing to show")}
                 delegate:Card {
                     id:row
                     required property var modelData
@@ -768,31 +744,31 @@ ApplicationWindow {
                             Layout.fillWidth:true
                             Txt {text:(row.active?"●   ":"")+(list.packs?label(row.m.name):row.m.name);elide:Text.ElideNone;wrapMode:Text.Wrap;Layout.minimumWidth:0;font.pixelSize:16;font.bold:true;Layout.fillWidth:true;color:row.active?mint:themed("#eaf2fa")}
                             Txt {visible:!!row.m.version;color:mint;text:page==="preview"?(row.m.previewVersion||""):(row.m.installed && row.m.status==="update"?row.m.installed+"  →  ":"")+(row.m.version||"")}
-                            Btn {visible:page==="catalog" || page==="updates";text:t("Details","Подробнее");implicitHeight:30;onClicked:inspectMod(row.m)}
+                            Btn {visible:page==="catalog" || page==="updates";text:qsTr("Details");implicitHeight:30;onClicked:inspectMod(row.m)}
                             Btn {visible:!!row.m.source;text:"GitHub  ↗";flatStyle:true;implicitHeight:28;onClicked:Qt.openUrlExternally(row.m.source)}
-                            Btn {visible:page==="assets";text:t("Import","Импорт");onClicked:ask(text,row.m.url,"asset",index)}
-                            Btn {visible:page==="trash";text:t("Restore","Вернуть");onClicked:ask(text,label(row.m.name),"restore",row.m.key,label(row.m.name),true)}
-                            Btn {visible:page==="packs";enabled:!row.active;text:row.active?t("Active","Активна"):t("Switch","Включить");primary:!row.active;onClicked:send("switch",row.m.name)}
+                            Btn {visible:page==="assets";text:qsTr("Import","toolbar");onClicked:ask(text,row.m.url,"asset",index)}
+                            Btn {visible:page==="trash";text:qsTr("Restore");onClicked:ask(text,label(row.m.name),"restore",row.m.key,row.m.name,true)}
+                            Btn {visible:page==="packs";enabled:!row.active;text:row.active?qsTr("Active"):qsTr("Switch");primary:!row.active;onClicked:send("switch",row.m.name)}
                             Btn {visible:["catalog","updates"].includes(page) && row.m.status!=="setup";implicitHeight:30
-                                text:({install:t("Install","Установить"),update:t("Update","Обновить"),ok:t("Current","Актуально"),local:t("Local copy","Локальная копия")})[row.m.status]||""
+                                text:({install:qsTr("Install"),update:qsTr("Update"),ok:qsTr("Current"),local:qsTr("Local copy")})[row.m.status]||""
                                 enabled:["install","update"].includes(row.m.status);primary:enabled;onClicked:install([row.m],row.m.name)}
                             Btn {visible:page==="catalog" && row.m.status==="setup";text:"FSR";onClicked:setup("FSR")}
                             Btn {visible:page==="catalog" && row.m.status==="setup";text:"DLSS + FSR";onClicked:setup("DLSS")}
                         }
                         Txt {visible:page!=="assets";Layout.fillWidth:true;wrapMode:Text.Wrap;elide:Text.ElideNone;color:muted
-                            text:list.packs?(row.m.mods||t("Empty pack","Пустая сборка")):((ru?row.m.ru:row.m.description)||"")+
-                            (row.m.requires && row.m.requires.length?t("   •   Requires: ","   •   Требуется: ")+row.m.requires.join(", "):"")}
+                            text:list.packs?(row.m.mods||qsTr("Empty pack")):description(row.m)+
+                            (row.m.requires && row.m.requires.length?qsTr("   •   Requires: %1").arg(row.m.requires.join(", ")):"")}
                         Txt {visible:page==="catalog";Layout.fillWidth:true;font.pixelSize:12;color:themed("#95dacf");text:"@"+(row.m.author||"")+"   ·   "+(row.m.asset||"")}
                         Txt {visible:page==="preview";Layout.fillWidth:true;font.pixelSize:12;color:themed("#84b4c3");text:(row.m.source||"").replace("https://github.com/","")+"   /   "+(row.m.previewAsset||"")}
                         RowLayout {
                             visible:page==="packs";Layout.topMargin:5
                             Btn {text:"↑";enabled:index>0;onClicked:send("order",row.m.name,-1)}
                             Btn {text:"↓";enabled:index<list.count-1;onClicked:send("order",row.m.name,1)}
-                            Btn {text:t("Rename","Название");onClicked:ask(text,label(row.m.name),"rename",row.m.name,label(row.m.name),true)}
-                            Btn {text:t("Clone","Копия");onClicked:ask(text,label(row.m.name),"clone",row.m.name,"",true)}
-                            Btn {text:t("Share","Поделиться");onClicked:{exporting=row.m.name;send("share",row.m.name)}}
+                            Btn {text:qsTr("Rename");onClicked:ask(text,label(row.m.name),"rename",row.m.name,row.m.name,true)}
+                            Btn {text:qsTr("Clone");onClicked:ask(text,label(row.m.name),"clone",row.m.name,"",true)}
+                            Btn {text:qsTr("Share");onClicked:{exporting=row.m.name;send("share",row.m.name)}}
                             Item {Layout.fillWidth:true}
-                            Btn {text:t("Delete","Удалить");danger:true;enabled:!row.active;onClicked:ask(text,label(row.m.name),"delete",row.m.name)}
+                            Btn {text:qsTr("Delete");danger:true;enabled:!row.active;onClicked:ask(text,label(row.m.name),"delete",row.m.name)}
                         }
                     }
                 }
@@ -800,17 +776,17 @@ ApplicationWindow {
             RowLayout {
                 visible:page==="preview"
                 Field {text:packName;onTextEdited:packName=text;maximumLength:48;Layout.fillWidth:true}
-                Btn {text:t("Cancel","Отмена");onClicked:go("packs")}
-                Btn {text:db.ready?t("Download pack","Скачать сборку"):t("Install BepInEx first","Требуется BepInEx");primary:true;enabled:!!db.ready && packName.trim()!=="";onClicked:send("pack",packName.trim())}
+                Btn {text:qsTr("Cancel");onClicked:go("packs")}
+                Btn {text:db.ready?qsTr("Download pack"):qsTr("Install BepInEx first");primary:true;enabled:!!db.ready && packName.trim()!=="";onClicked:send("pack",packName.trim())}
             }
             RowLayout {
                 visible:page==="home"
-                Btn {text:t("Manage modpacks","Управление сборками");enabled:!!db.valid;onClicked:go("packs")}
+                Btn {text:qsTr("Manage modpacks");enabled:!!db.valid;onClicked:go("packs")}
                 Item {Layout.fillWidth:true}
-                Btn {text:db.ready?t("▶   Play via Steam","▶   Играть в Steam"):t("Install BepInEx","Установить BepInEx");primary:true;enabled:!!db.valid
-                    onClicked:db.ready?Qt.openUrlExternally("steam://run/2168680"):ask(text,t("Install BepInEx 5.4.23.6 x64 only?","Установить только BepInEx 5.4.23.6 x64?"),"loader")}
+                Btn {text:db.ready?qsTr("▶   Play via Steam"):qsTr("Install BepInEx");primary:true;enabled:!!db.valid
+                    onClicked:db.ready?Qt.openUrlExternally("steam://run/2168680"):ask(text,qsTr("Install BepInEx 5.4.23.6 x64 only?"),"loader")}
             }
-            Txt {Layout.fillWidth:true;visible:!!note && !backend.busy;text:message(note);color:failed?themed("#ffac98"):mint;wrapMode:Text.Wrap;maximumLineCount:3}
+            Txt {Layout.fillWidth:true;visible:!!note && !backend.busy;text:note;color:failed?themed("#ffac98"):mint;wrapMode:Text.Wrap;maximumLineCount:3}
         }
     }
     property int diagnosticTab:0
@@ -861,9 +837,9 @@ ApplicationWindow {
                 RowLayout {
                     Txt {
                         Layout.fillWidth:true;font.pixelSize:19;font.bold:true
-                        text:({download:t("Downloading","Загрузка"),cache:t("Checking cache","Проверка кэша"),
-                            verify:t("Verifying SHA-256","Проверка SHA-256"),verified:t("File verified","Файл проверен"),
-                            check:t("Checking releases","Проверка релизов"),install:t("Installing","Установка")})[overlay.job.phase]||""
+                        text:({download:qsTr("Downloading"),cache:qsTr("Checking cache"),
+                            verify:qsTr("Verifying SHA-256"),verified:qsTr("File verified"),
+                            check:qsTr("Checking releases"),install:qsTr("Installing")})[overlay.job.phase]||""
                     }
                     Txt {color:mint;font.pixelSize:18;font.bold:true;text:overlay.known?Math.floor(overlay.fraction*100)+"%":""}
                 }
@@ -881,12 +857,12 @@ ApplicationWindow {
                     }
                     Txt {
                         visible:overlay.job.count>1;color:muted;font.pixelSize:13
-                        text:t("File ","Файл ")+overlay.job.index+" / "+overlay.job.count
+                        text:qsTr("File %1 / %2").arg(overlay.job.index).arg(overlay.job.count)
                     }
                 }
                 RowLayout {
                     visible:overlay.job.count>1;Layout.topMargin:8
-                    Txt {Layout.fillWidth:true;text:t("Verified files","Проверено файлов");font.weight:Font.DemiBold}
+                    Txt {Layout.fillWidth:true;text:qsTr("Verified files");font.weight:Font.DemiBold}
                     Txt {color:themed("#92c4ff");text:overlay.completed+" / "+overlay.job.count}
                 }
                 Meter {visible:overlay.job.count>1;implicitHeight:6;tint:themed("#92c4ff");fraction:overlay.completed/overlay.job.count}
@@ -901,13 +877,13 @@ ApplicationWindow {
             const file=localDrop(drop.urls)
             if(!file || !(drop.supportedActions & Qt.CopyAction)) {drop.accepted=false;return}
             drop.accept(Qt.CopyAction)
-            ask(t("Import disabled mod?","Импортировать отключённый мод?"),
-                file.split(/[\\/]/).pop()+"\n\n"+t("Only import files you trust. Enable it later in My mods.","Используйте проверенные файлы. Включите мод в разделе «Мои моды»."),"local",file)
+            ask(qsTr("Import disabled mod?"),
+                file.split(/[\\/]/).pop()+"\n\n"+qsTr("Only import files you trust. Enable it later in My mods."),"local",file)
         }
         Rectangle {
             anchors.fill:parent;anchors.margins:12;visible:parent.containsDrag
             color:scheme.id==="default"?"#ee101a26":panel;radius:14;border.color:mint;border.width:2
-            Txt {anchors.centerIn:parent;color:mint;font.pixelSize:22;text:t("Drop to import a disabled mod","Отпустите для импорта отключённого мода")}
+            Txt {anchors.centerIn:parent;color:mint;font.pixelSize:22;text:qsTr("Drop to import a disabled mod")}
         }
     }
     Popup {
@@ -930,40 +906,39 @@ ApplicationWindow {
                     component Paragraph: Txt {Layout.fillWidth:true;wrapMode:Text.Wrap;elide:Text.ElideNone}
                     Paragraph {text:content.m.name||"";font.bold:true;font.pixelSize:22}
                     Paragraph {color:mint;visible:!!content.m.source;text:"@"+(content.m.author||"")+"   /   "+(content.m.version||"")}
-                    Paragraph {text:(ru?content.m.ru:content.m.description)||t("Local plugin","Локальный мод")}
+                    Paragraph {text:description(content.m)||qsTr("Local plugin")}
                     Paragraph {color:muted;visible:!!detailsPanel.localMod
-                        text:t("Installed: ","Установлено: ")+(detailsPanel.localMod?.version||"—")+"   ·   "+(detailsPanel.localMod?linked(detailsPanel.localMod):"")}
+                        text:qsTr("Installed: %1").arg((detailsPanel.localMod?.version||"—"))+"   ·   "+(detailsPanel.localMod?linked(detailsPanel.localMod):"")}
                     Paragraph {color:muted;visible:!!content.m.source
-                        text:t("Requires: ","Зависимости: ")+((content.m.requires||[]).join(", ")||t("None listed","Не указаны"))}
+                        text:qsTr("Requires: %1").arg(((content.m.requires||[]).join(", ")||qsTr("None listed")))}
                     Paragraph {text:content.m.asset||content.m.leaf||"";color:themed("#94bad0");font.pixelSize:13}
                     RowLayout {
                         visible:!!content.m.source && content.m.status!=="setup" && content.m.status!=="local"
-                        Btn {text:t("Versions","Версии");onClicked:{detailsPanel.close();send("versions",content.m.name)}}
+                        Btn {text:qsTr("Versions");onClicked:{detailsPanel.close();send("versions",content.m.name)}}
                         Btn {
                             visible:!!content.m.previous
-                            text:t("Roll back to ","Откатить до ")+(content.m.previous||"")
+                            text:qsTr("Roll back to %1").arg((content.m.previous||""))
                             onClicked:{
                                 detailsPanel.close()
-                                ask(t("Restore previous version?","Вернуть предыдущую версию?"),
+                                ask(qsTr("Restore previous version?"),
                                     label(db.active)+"   /   "+content.m.name+"\n"+content.m.installed+"  →  "+content.m.previous+
-                                    t("\n\nRestore plugin files from this pack’s local backup. Settings stay unchanged.",
-                                      "\n\nВосстановить файлы мода из резервной копии этой сборки. Настройки не изменятся."),
+                                    qsTr("\n\nRestore plugin files from this pack’s local backup. Settings stay unchanged."),
                                     "rollback",content.m.name,content.m.previous)
                             }
                         }
                     }
-                    Caption {visible:!!content.m.source;text:t("RELEASE NOTES","ИЗМЕНЕНИЯ")}
-                    Paragraph {visible:!!content.m.source;text:content.m.notes||t("No notes loaded. Open the GitHub release for more information.","Нет описания. Подробности доступны на странице релиза GitHub.")}
+                    Caption {visible:!!content.m.source;text:qsTr("RELEASE NOTES")}
+                    Paragraph {visible:!!content.m.source;text:content.m.notes||qsTr("No notes loaded. Open the GitHub release for more information.")}
                 }
             }
             RowLayout {
                 id:footer;Layout.fillWidth:true
                 Btn {visible:!!content.m.source;text:"GitHub ↗";flatStyle:true;onClicked:Qt.openUrlExternally(content.m.source)}
-                Btn {visible:!!content.m.release;text:t("Release ↗","Релиз ↗");flatStyle:true;onClicked:Qt.openUrlExternally(content.m.release)}
+                Btn {visible:!!content.m.release;text:qsTr("Release ↗");flatStyle:true;onClicked:Qt.openUrlExternally(content.m.release)}
                 Item {Layout.fillWidth:true}
-                Btn {text:t("Close","Закрыть");onClicked:detailsPanel.close()}
+                Btn {text:qsTr("Close");onClicked:detailsPanel.close()}
                 Btn {visible:["install","update"].includes(content.m.status);primary:true
-                    text:content.m.status==="install"?t("Install","Установить"):t("Update","Обновить")
+                    text:content.m.status==="install"?qsTr("Install"):qsTr("Update")
                     onClicked:{detailsPanel.close();install([content.m],content.m.name)}}
             }
         }
@@ -978,14 +953,13 @@ ApplicationWindow {
             spacing:12
             RowLayout {
                 Txt {Layout.fillWidth:true;font.pixelSize:20;font.bold:true;text:db.versionMod||""}
-                Btn {text:t("Close","Закрыть");onClicked:picker.close()}
+                Btn {text:qsTr("Close");onClicked:picker.close()}
             }
-            Txt {Layout.fillWidth:true;color:mint;text:label(db.active)+"   ·   "+(picker.mod.installed?t("Installed: ","Установлено: ")+picker.mod.installed:t("Not installed","Не установлен"))}
+            Txt {Layout.fillWidth:true;color:mint;text:label(db.active)+"   ·   "+(picker.mod.installed?qsTr("Installed: %1").arg(picker.mod.installed):qsTr("Not installed"))}
             Txt {Layout.fillWidth:true;wrapMode:Text.Wrap;elide:Text.ElideNone;color:muted
-                text:(db.versions||[]).length===1?t("Only one matching release is available.","Доступен только один подходящий релиз."):
-                    t("Stable releases with matching files and SHA-256 checksums. Update all can replace an older version.",
-                       "Стабильные релизы с подходящими файлами и SHA-256. «Обновить всё» может заменить старую версию.")}
-            Txt {Layout.fillWidth:true;visible:!!db.warning;color:themed("#f9c780");text:message(db.warning||"")}
+                text:(db.versions||[]).length===1?qsTr("Only one matching release is available."):
+                    qsTr("Stable releases with matching files and SHA-256 checksums. Update all can replace an older version.")}
+            Txt {Layout.fillWidth:true;visible:!!db.warning;color:themed("#f9c780");text:db.warning||""}
             ListView {
                 id:choices;Layout.fillHeight:true;Layout.fillWidth:true;clip:true;spacing:7
                 model:db.versions||[]
@@ -1000,10 +974,10 @@ ApplicationWindow {
                             Txt {font.bold:true;text:modelData.version;color:mint}
                             Txt {Layout.fillWidth:true;Layout.minimumWidth:0;text:modelData.asset;color:muted;font.pixelSize:12}
                         }
-                        Btn {text:t("Release ↗","Релиз ↗");flatStyle:true;onClicked:Qt.openUrlExternally(modelData.url.split("/download/")[0]+"/tag/"+modelData.url.split("/").slice(-2)[0])}
+                        Btn {text:qsTr("Release ↗");flatStyle:true;onClicked:Qt.openUrlExternally(modelData.url.split("/download/")[0]+"/tag/"+modelData.url.split("/").slice(-2)[0])}
                         Btn {
                             readonly property bool current:backend.sameVersion(picker.mod.installed||"",modelData.version)
-                            enabled:!current;primary:!current;text:current?t("Installed","Установлено"):t("Install","Установить")
+                            enabled:!current;primary:!current;text:current?qsTr("Installed"):qsTr("Install")
                             onClicked:{picker.close();install([Object.assign({},picker.mod,{version:modelData.version})],modelData.name,modelData.version)}
                         }
                     }
@@ -1022,20 +996,19 @@ ApplicationWindow {
         background:Card {}
         contentItem:ColumnLayout {
             spacing:13
-            Txt {font.bold:true;font.pixelSize:21;Layout.fillWidth:true;text:t("Share pack","Поделиться сборкой")+"  /  "+label(exporting)}
+            Txt {font.bold:true;font.pixelSize:21;Layout.fillWidth:true;text:qsTr("Share pack")+"  /  "+label(exporting)}
             Txt {Layout.fillWidth:true;color:mint;wrapMode:Text.Wrap;elide:Text.ElideNone
-                text:(shareBox.pack.mods||[]).join("  ·  ")||t("No enabled catalog plugins to share.","Нет активных модов из каталога.")}
+                text:(shareBox.pack.mods||[]).join("  ·  ")||qsTr("No enabled catalog plugins to share.")}
             Txt {Layout.fillWidth:true;wrapMode:Text.Wrap;elide:Text.ElideNone;color:muted
-                text:t("Only the pack name, catalog mods and optional versions are shared. No files, settings or imports are uploaded.",
-                       "Код содержит название сборки, моды из каталога и при желании их версии. Файлы, настройки и локальные моды не отправляются.")}
-            Txt {visible:!!shareBox.pack.excluded;color:themed("#f9c780");text:t("Excluded plugins: ","Исключено модов: ")+(shareBox.pack.excluded||0)}
+                text:qsTr("Only the pack name, catalog mods and optional versions are shared. No files, settings or imports are uploaded.")}
+            Txt {visible:!!shareBox.pack.excluded;color:themed("#f9c780");text:qsTr("Excluded plugins: %1").arg((shareBox.pack.excluded||0))}
             RowLayout {
                 visible:!!shareBox.pack.current
-                Btn {text:t("Match versions","Исходные версии");Layout.fillWidth:true;primary:shareBox.exact;enabled:!!shareBox.pack.exact;onClicked:shareBox.exact=true}
-                Btn {text:t("Current catalog","Версии каталога");Layout.fillWidth:true;primary:!shareBox.exact;onClicked:shareBox.exact=false}
+                Btn {text:qsTr("Match versions");Layout.fillWidth:true;primary:shareBox.exact;enabled:!!shareBox.pack.exact;onClicked:shareBox.exact=true}
+                Btn {text:qsTr("Current catalog");Layout.fillWidth:true;primary:!shareBox.exact;onClicked:shareBox.exact=false}
             }
             Txt {visible:!!shareBox.pack.current && !shareBox.pack.exact;Layout.fillWidth:true;wrapMode:Text.Wrap;color:themed("#f9c780")
-                text:t("A version or dependency is missing. Share the catalog versions instead.","Не найдена версия или зависимость. Доступны версии каталога.")}
+                text:qsTr("A version or dependency is missing. Share the catalog versions instead.")}
             TextArea {
                 id:outgoing;visible:!!text;readOnly:true;selectByMouse:true;Layout.fillWidth:true;Layout.minimumWidth:0
                 text:shareBox.code;font.family:"Consolas";font.pixelSize:14;color:mint;padding:12
@@ -1043,11 +1016,11 @@ ApplicationWindow {
                 background:Rectangle {color:scheme.light?surfaces.input:themed("#0f161f");border.color:edge;radius:8}
             }
             RowLayout {
-                Btn {text:t("Export JSON","Экспорт JSON");flatStyle:true;onClicked:{shareBox.close();jsonOut.open()}
-                    ToolTip.visible:hovered;ToolTip.text:t("Legacy format: names only","Старый формат: только названия")}
+                Btn {text:qsTr("Export JSON");flatStyle:true;onClicked:{shareBox.close();jsonOut.open()}
+                    ToolTip.visible:hovered;ToolTip.text:qsTr("Legacy format: names only")}
                 Item {Layout.fillWidth:true}
-                Btn {text:t("Close","Закрыть");onClicked:shareBox.close()}
-                Btn {text:shareBox.copied?t("Copied","Скопировано"):t("Copy code","Копировать код");primary:true;enabled:!!shareBox.code
+                Btn {text:qsTr("Close");onClicked:shareBox.close()}
+                Btn {text:shareBox.copied?qsTr("Copied"):qsTr("Copy code");primary:true;enabled:!!shareBox.code
                     onClicked:{outgoing.selectAll();outgoing.copy();shareBox.copied=true}}
             }
         }
@@ -1060,10 +1033,9 @@ ApplicationWindow {
         background:Card {}
         contentItem:ColumnLayout {
             spacing:14
-            Txt {text:t("Import pack","Импорт сборки");font.bold:true;font.pixelSize:21}
+            Txt {text:qsTr("Import pack");font.bold:true;font.pixelSize:21}
             Txt {Layout.fillWidth:true;wrapMode:Text.Wrap;elide:Text.ElideNone;color:muted
-                text:t("Paste a DML code or open a JSON file. Review the mods before downloading. Your active pack stays unchanged.",
-                       "Вставьте код DML или откройте JSON. Перед скачиванием проверьте список модов. Активная сборка не изменится.")}
+                text:qsTr("Paste a DML code or open a JSON file. Review the mods before downloading. Your active pack stays unchanged.")}
             RowLayout {
                 ScrollView {
                     Layout.fillWidth:true;Layout.minimumWidth:0;Layout.preferredHeight:84;clip:true
@@ -1076,16 +1048,16 @@ ApplicationWindow {
                         Keys.onReturnPressed:event=>{if(previewCode.enabled) previewCode.click();event.accepted=true}
                     }
                 }
-                Btn {text:t("Paste","Вставить");onClicked:{codeField.selectAll();codeField.paste()}}
+                Btn {text:qsTr("Paste");onClicked:{codeField.selectAll();codeField.paste()}}
             }
-            Btn {flatStyle:true;text:(receive.current?"✓  ":"○  ")+t("Use current versions instead","Заменить версии на текущие из каталога")
+            Btn {flatStyle:true;text:(receive.current?"✓  ":"○  ")+qsTr("Use current versions instead")
                 onClicked:receive.current=!receive.current}
-            Txt {visible:!!receive.problem;Layout.fillWidth:true;color:themed("#ffaaa2");wrapMode:Text.Wrap;text:message(receive.problem)}
+            Txt {visible:!!receive.problem;Layout.fillWidth:true;color:themed("#ffaaa2");wrapMode:Text.Wrap;text:receive.problem}
             RowLayout {
-                Btn {text:t("Import JSON","Импорт JSON");flatStyle:true;onClicked:{receive.close();jsonIn.open()}}
+                Btn {text:qsTr("Import JSON");flatStyle:true;onClicked:{receive.close();jsonIn.open()}}
                 Item {Layout.fillWidth:true}
-                Btn {text:t("Cancel","Отмена");onClicked:receive.close()}
-                Btn {id:previewCode;primary:true;text:t("Preview","Просмотр");enabled:!!codeField.text.trim() && codeField.length<=1024
+                Btn {text:qsTr("Cancel");onClicked:receive.close()}
+                Btn {id:previewCode;primary:true;text:qsTr("Preview");enabled:!!codeField.text.trim() && codeField.length<=1024
                     onClicked:{receive.close();send("code",codeField.text.trim(),receive.current?"current":"exact")}}
             }
         }
@@ -1094,89 +1066,87 @@ ApplicationWindow {
         id:folder
         onAccepted:{settings.problem="";settings.scanning=true;send("folder",backend.local(selectedFolder))}
     }
-    FileDialog {id:jsonIn;nameFilters:["Modpack (*.json)"];onAccepted:send("preview",backend.local(selectedFile))}
-    FileDialog {id:jsonOut;fileMode:FileDialog.SaveFile;defaultSuffix:"json";nameFilters:["Modpack (*.json)"];onAccepted:send("export",exporting,backend.local(selectedFile))}
-    FileDialog {id:localFile;nameFilters:["Plugins (*.dll *.zip)"];onAccepted:send("local",backend.local(selectedFile))}
+    FileDialog {id:jsonIn;nameFilters:[qsTr("Modpack (*.json)")];onAccepted:send("preview",backend.local(selectedFile))}
+    FileDialog {id:jsonOut;fileMode:FileDialog.SaveFile;defaultSuffix:"json";nameFilters:[qsTr("Modpack (*.json)")];onAccepted:send("export",exporting,backend.local(selectedFile))}
+    FileDialog {id:localFile;nameFilters:[qsTr("Plugins (*.dll *.zip)")];onAccepted:send("local",backend.local(selectedFile))}
+    component LanguagePicker: ComboBox {
+        id:languageChoice
+        implicitHeight:37
+        model:i18n.choices
+        textRole:"name"
+        valueRole:"code"
+        currentIndex:model.findIndex(language=>language.code===i18n.code)
+        readonly property string accessibleLabel:qsTr("Language")
+        Accessible.name:accessibleLabel
+        onActivated:index=>{
+            i18n.select(model[index].code)
+            i18n.save()
+        }
+        contentItem:Txt {
+            text:languageChoice.displayText;leftPadding:12;rightPadding:32
+            verticalAlignment:Text.AlignVCenter
+        }
+        indicator:Txt {
+            x:languageChoice.width-width-12;y:(languageChoice.height-height)/2
+            text:"▾";color:muted
+        }
+        background:Rectangle {
+            radius:8;color:scheme.light?surfaces.input:themed("#0f161f");border.color:languageChoice.activeFocus||languageChoice.hovered?mint:edge
+        }
+        delegate:ItemDelegate {
+            required property var modelData
+            required property int index
+            width:languageChoice.width
+            contentItem:Txt {text:modelData.name;leftPadding:12}
+            background:Rectangle {color:languageChoice.highlightedIndex===index?(scheme.light?surfaces.hover:themed("#2c3b4b")):panel}
+        }
+        popup:Popup {
+            y:languageChoice.height+4;width:languageChoice.width;padding:1
+            implicitHeight:contentItem.implicitHeight+2
+            contentItem:ListView {
+                implicitHeight:Math.min(190,contentHeight);model:languageChoice.popup.visible?languageChoice.delegateModel:null
+                currentIndex:languageChoice.highlightedIndex;clip:true
+            }
+            background:Rectangle {color:panel;border.color:edge;radius:8}
+        }
+    }
     Popup {
         id:settings;anchors.centerIn:parent;modal:true;width:Math.min(560,win.width-70);padding:24
         closePolicy:Popup.NoAutoClose;focus:true
         property string problem:""
         property bool scanning:false
-        readonly property var languages:[{code:"ENG",name:"English"},{code:"RUS",name:"Русский"}]
         onOpened:problem=""
         background:Card {}
         contentItem:ColumnLayout {
             spacing:14
             Keys.onEscapePressed:event=>{if(!backend.busy) settings.close();event.accepted=true}
-            Txt {text:t("Settings","Настройки");font.bold:true;font.pixelSize:22;Layout.fillWidth:true}
-            Txt {text:t("Game folder","Папка игры");font.bold:true;Layout.fillWidth:true}
+            Txt {text:qsTr("Settings");font.bold:true;font.pixelSize:22;Layout.fillWidth:true}
+            Txt {text:qsTr("Game folder");font.bold:true;Layout.fillWidth:true}
             Txt {
                 Layout.fillWidth:true;Layout.minimumWidth:0;color:muted;elide:Text.ElideMiddle
-                text:backend.path||t("Select Nuclear Option folder","Выберите папку Nuclear Option")
+                text:backend.path||qsTr("Select Nuclear Option folder")
             }
             RowLayout {
                 Layout.fillWidth:true
-                Btn {text:t("Browse","Обзор");enabled:!backend.busy;onClicked:folder.open()}
+                Btn {text:qsTr("Browse");enabled:!backend.busy;onClicked:folder.open()}
                 Btn {
-                    text:t("Scan again","Сканировать снова");enabled:!!backend.path && !backend.busy
+                    text:qsTr("Scan again");enabled:!!backend.path && !backend.busy
                     onClicked:{settings.problem="";settings.scanning=true;send("scan")}
                 }
             }
             Txt {
                 visible:!!settings.problem;Layout.fillWidth:true;color:themed("#ffaaa2")
-                wrapMode:Text.Wrap;elide:Text.ElideNone;text:message(settings.problem)
+                wrapMode:Text.Wrap;elide:Text.ElideNone;text:settings.problem
             }
-            Txt {text:t("Language","Язык");font.bold:true;Layout.fillWidth:true;Layout.topMargin:4}
-            ComboBox {
-                id:languageChoice;Layout.fillWidth:true;implicitHeight:37
-                model:settings.languages;textRole:"name"
-                currentIndex:settings.languages.findIndex(language=>language.code===(ru?"RUS":"ENG"))
-                Accessible.name:t("Language","Язык")
-                onActivated:index=>{
-                    ru=settings.languages[index].code==="RUS"
-                    backend.language(ru,false)
-                }
-                Connections {
-                    target:win
-                    function onRuChanged() {
-                        languageChoice.currentIndex=settings.languages.findIndex(language=>language.code===(ru?"RUS":"ENG"))
-                    }
-                }
-                contentItem:Txt {
-                    text:languageChoice.displayText;leftPadding:12;rightPadding:32
-                    verticalAlignment:Text.AlignVCenter
-                }
-                indicator:Txt {
-                    x:languageChoice.width-width-12;y:(languageChoice.height-height)/2
-                    text:"▾";color:muted
-                }
-                background:Rectangle {
-                    radius:8;color:scheme.light?surfaces.input:themed("#0f161f");border.color:languageChoice.activeFocus||languageChoice.hovered?mint:edge
-                }
-                delegate:ItemDelegate {
-                    required property var modelData
-                    required property int index
-                    width:languageChoice.width
-                    contentItem:Txt {text:modelData.name;leftPadding:12}
-                    background:Rectangle {color:languageChoice.highlightedIndex===index?(scheme.light?surfaces.hover:themed("#2c3b4b")):panel}
-                }
-                popup:Popup {
-                    y:languageChoice.height+4;width:languageChoice.width;padding:1
-                    implicitHeight:contentItem.implicitHeight+2
-                    contentItem:ListView {
-                        implicitHeight:contentHeight;model:languageChoice.popup.visible?languageChoice.delegateModel:null
-                        currentIndex:languageChoice.highlightedIndex;clip:true
-                    }
-                    background:Rectangle {color:panel;border.color:edge;radius:8}
-                }
-            }
-            Txt {text:t("Appearance","Оформление");font.bold:true;Layout.fillWidth:true;Layout.topMargin:4}
-            Txt {text:t("Color scheme","Цветовая схема");Layout.fillWidth:true}
+            Txt {text:qsTr("Language");font.bold:true;Layout.fillWidth:true;Layout.topMargin:4}
+            LanguagePicker {id:languageChoice;Layout.fillWidth:true}
+            Txt {text:qsTr("Appearance");font.bold:true;Layout.fillWidth:true;Layout.topMargin:4}
+            Txt {text:qsTr("Color scheme");Layout.fillWidth:true}
             ComboBox {
                 id:schemeChoice;Layout.fillWidth:true;implicitHeight:37
                 model:win.schemes;textRole:"name"
                 currentIndex:win.schemes.findIndex(item=>item.id===win.scheme.id)
-                Accessible.name:t("Color scheme","Цветовая схема")
+                Accessible.name:qsTr("Color scheme")
                 onActivated:index=>{
                     win.schemeId=win.schemes[index].id
                     backend.saveColorScheme(win.schemeId)
@@ -1223,21 +1193,21 @@ ApplicationWindow {
             }
             RowLayout {
                 Layout.fillWidth:true
-                Txt {text:t("Window decoration","Оформление окна");Layout.fillWidth:true}
+                Txt {text:qsTr("Window decoration");Layout.fillWidth:true}
                 Btn {
-                    text:t("Integrated","Встроенное");primary:decoration.integrated
+                    text:qsTr("Integrated");primary:decoration.integrated
                     enabled:decoration.supported
                     onClicked:decoration.setIntegrated(true)
                 }
                 Btn {
-                    text:t("Native","Системное");primary:!decoration.integrated
+                    text:qsTr("Native");primary:!decoration.integrated
                     onClicked:decoration.setIntegrated(false)
                 }
             }
             RowLayout {
                 Layout.fillWidth:true
                 Item {Layout.fillWidth:true}
-                Btn {text:t("Close","Закрыть");enabled:!backend.busy;onClicked:settings.close()}
+                Btn {text:qsTr("Close");enabled:!backend.busy;onClicked:settings.close()}
             }
         }
     }
@@ -1252,8 +1222,8 @@ ApplicationWindow {
             Field {id:entry;visible:prompt.edit;Layout.fillWidth:true}
             RowLayout {
                 Item {Layout.fillWidth:true}
-                Btn {text:prompt.op==="removeMod"?t("No","Нет"):t("Cancel","Отмена");onClicked:prompt.close()}
-                Btn {text:prompt.op==="removeMod"?t("Yes","Да"):t("Continue","Продолжить");danger:prompt.op==="removeMod";primary:!danger;enabled:!prompt.edit || !!entry.text.trim()
+                Btn {text:prompt.op==="removeMod"?qsTr("No"):qsTr("Cancel");onClicked:prompt.close()}
+                Btn {text:prompt.op==="removeMod"?qsTr("Yes"):qsTr("Continue");danger:prompt.op==="removeMod";primary:!danger;enabled:!prompt.edit || !!entry.text.trim()
                     onClicked:{
                         prompt.close()
                         if(["new","clone","github"].includes(prompt.op)) send(prompt.op,entry.text.trim(),prompt.arg)
@@ -1268,14 +1238,12 @@ ApplicationWindow {
         contentItem:ColumnLayout {
             spacing:18
             RowLayout {
-                Txt {text:t("Quick guide","Инструкция");font.pixelSize:22;font.bold:true;Layout.fillWidth:true}
-                Btn {text:"ENG";primary:!ru;onClicked:ru=false}
-                Btn {text:"РУС";primary:ru;onClicked:ru=true}
+                Txt {text:qsTr("Quick guide");font.pixelSize:22;font.bold:true;Layout.fillWidth:true}
+                LanguagePicker {Layout.preferredWidth:205}
             }
             Txt {Layout.fillWidth:true;wrapMode:Text.Wrap;lineHeight:1.25
-                text:t("1. Close Nuclear Option and select its game folder in Settings.\n\n2. Install BepInEx if needed. No mods are included.\n\n3. Use Add mods for the catalog, GitHub or local files. Enable imported mods in My mods.\n\n4. Open Modpacks to clone your current setup or preview the dunlun pack. Switch to a new pack before playing.",
-                       "1. Закройте Nuclear Option и выберите папку игры в настройках.\n\n2. Если нужно, установите BepInEx без модов.\n\n3. В разделе «Добавить моды» выберите каталог, GitHub или файл. Включите мод в разделе «Мои моды».\n\n4. В разделе «Сборки» создайте копию или просмотрите сборку dunlun. Переключитесь на новую сборку перед игрой.")}
-            Btn {text:t("Got it","Понятно");primary:true;Layout.alignment:Qt.AlignRight;onClicked:{backend.language(ru,true);guide.close()}}
+                text:qsTr("1. Close Nuclear Option and select its game folder in Settings.\n\n2. Install BepInEx if needed. No mods are included.\n\n3. Use Add mods for the catalog, GitHub or local files. Enable imported mods in My mods.\n\n4. Open Modpacks to clone your current setup or preview the dunlun pack. Switch to a new pack before playing.")}
+            Btn {text:qsTr("Got it");primary:true;Layout.alignment:Qt.AlignRight;onClicked:{i18n.save();backend.guideSeen();guide.close()}}
         }
     }
 }
