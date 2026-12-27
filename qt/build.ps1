@@ -167,9 +167,6 @@ try {
             }
         } elseif($ReleaseTag){throw 'Install 7-Zip to verify release installer contents.'}
         Copy-Item .\DML-Setup.exe $dist
-        New-Item "$dist\upgrade" -ItemType Directory -Force | Out-Null
-        & "$env:windir\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /target:winexe /platform:x64 /optimize+ /define:QT_BRIDGE /win32icon:launcher.ico /resource:DML-Setup.exe,setup "/out:$dist\upgrade\NO-ModInstaller.exe" "$root\LauncherUpdate.cs" QtBridge.cs
-        if($LASTEXITCODE){throw 'Compatibility launcher failed'}
         Copy-Item "$stage\*" $out -Recurse -Force
         if((Get-FileHash "$out\platforms\qwindows.dll").Hash -ne $expected){throw 'Output plugin mismatch'}
         Remove-Item $stage.FullName -Recurse -Force

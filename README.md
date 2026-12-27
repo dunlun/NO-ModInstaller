@@ -2,9 +2,11 @@
 
 Manage BepInEx mods for Nuclear Option on Windows x64. Switch between modpacks, import your own plugins, and check for updates directly from the authors’ GitHub releases.
 
-**[Download DML 0.9.4 Beta for Windows x64](https://github.com/dunlun/NO-ModInstaller/releases/download/v0.9.4/DML-Setup.exe)** · [Beta notes](https://github.com/dunlun/NO-ModInstaller/releases/tag/v0.9.4) · [Русский](#русский)
+**[Download 0.9.4 Beta for Windows x64](https://github.com/dunlun/NO-ModInstaller/releases/download/v0.9.4/DNL-Setup.exe)** · [Beta notes](https://github.com/dunlun/NO-ModInstaller/releases/tag/v0.9.4) · [Русский](#русский)
 
-**Coming from 2.x?** Close DML and run the beta installer linked above once. Version numbering has restarted at 0.9.0. Your settings and modpacks carry over. GitHub’s “Latest” link excludes pre-releases.
+The published Qt beta is named **DNL**. This guide describes **DML**, the current source build. Use [JSON export](#preview-and-share-modpacks) to exchange packs between the two builds.
+
+**Upgrading from Qt 2.x?** Close the launcher and run the beta installer linked above once. Version numbering restarted at 0.9.0. Your settings and modpacks carry over. GitHub’s “Latest” link excludes pre-releases.
 
 ![Qt launcher showing local mods, versions and switches for the active pack](qt/library.png)
 
@@ -14,11 +16,13 @@ The preview shows all four flight paths back to back. In DML, the Ifrit pauses f
 
 ## Get started
 
-1. Close Nuclear Option and run **DML-Setup.exe**. Choose an empty folder for DML on first install. Open **DML** from the Start menu and check the separate game folder under **Settings**. Updates reuse your existing installation.
+1. Close Nuclear Option and run the installer. Choose an empty folder for the launcher on first install. Open the launcher from the Start menu and check the separate game folder under **Settings**. Updates reuse your existing installation.
 2. Select **Install BepInEx** if needed. This installs only the loader. Existing plugins appear in **My mods**.
 3. Open **Browse mods** for the catalog. For other mods, use **Add mods** to enter a public GitHub repository or drop one local DLL or ZIP into DML. Confirm the import, then enable it in **My mods**.
 
-The Windows build is unsigned. Plugins run code on your PC, so only install files from authors you trust.
+Before changing an existing setup, back up `BepInEx` and `NO-ModInstaller-profiles` in your game folder.
+
+The Windows build is unsigned. DML downloads plugins separately. Plugins run code on your PC, so only install files from authors you trust.
 
 ## Browse mods
 
@@ -31,6 +35,8 @@ Search by name, GitHub owner, description or dependency. Filter by availability,
 ## Organize your mods
 
 Choose **Tiles** or **List** beside the search field. DML remembers your choice. Each entry shows the detected version beside the name and lists the packs containing a copy. The original profile appears as **default**.
+
+Installed versions can differ between packs and from the [bundled catalog](catalog.json). A plugin may also report a different version from its release filename. For example, Aryx Weapons Pack 1.1.4 reports 1.0.0.
 
 Click **A → Z** to cycle through alphabetical, reverse alphabetical, enabled-first and version sorting. The **ⓘ** button opens details without toggling the plugin.
 
@@ -68,7 +74,7 @@ The top bar tracks the current file. It shows bytes received and a percentage wh
 | --- | --- |
 | Mods in the active pack | **Mod updates** → **Update** or **Update all** |
 | DML 0.x Beta | **Update launcher** at the bottom left |
-| NO-ModInstaller (including 2.x) | [Run the beta installer](https://github.com/dunlun/NO-ModInstaller/releases/download/v0.9.4/DML-Setup.exe) once |
+| Earlier Qt 2.x releases | [Run the beta installer](https://github.com/dunlun/NO-ModInstaller/releases/download/v0.9.4/DNL-Setup.exe) once |
 
 ## Preview and share modpacks
 
@@ -87,11 +93,13 @@ Open **Modpacks → dunlun pack** to review nine optional plugins. Click **GitHu
 
 ![Pack preview with descriptions, dependencies, release filenames and GitHub links](qt/preview.png)
 
-The Qt and Windows Forms editions share the same profiles. Back up `BepInEx` and `NO-ModInstaller-profiles` before changing an existing setup.
-
 ## Русский
 
-**[Скачать DML 0.9.4 Beta для Windows x64](https://github.com/dunlun/NO-ModInstaller/releases/download/v0.9.4/DML-Setup.exe)**. Для перехода с 2.x закройте лаунчер и запустите установщик вручную. При первой установке выберите отдельную папку для DML. Проверьте путь к папке Nuclear Option в разделе **Настройки**. Кнопка **Установить BepInEx** устанавливает только загрузчик.
+**[Скачать 0.9.4 Beta для Windows x64](https://github.com/dunlun/NO-ModInstaller/releases/download/v0.9.4/DNL-Setup.exe)**. Опубликованная бета-версия называется **DNL**. Здесь описана текущая версия **DML** из исходного кода. Для обмена сборками между ними используйте экспорт JSON.
+
+Для перехода с версии 2.x на базе Qt закройте лаунчер и запустите установщик вручную. Настройки и сборки сохранятся. При первой установке выберите отдельную папку для лаунчера. Проверьте путь к папке Nuclear Option в разделе **Настройки**. Кнопка **Установить BepInEx** устанавливает только загрузчик.
+
+Перед изменением существующей сборки сохраните копии папок `BepInEx` и `NO-ModInstaller-profiles` из каталога игры. DML скачивает плагины отдельно. Установленные версии могут отличаться от версий в [каталоге](catalog.json) и в других сборках.
 
 **Сборки → Поделиться → Копировать код**: выберите исходные версии или версии каталога. Получателю нужно открыть **Сборки → Импорт**, вставить код и нажать **Просмотр**. После скачивания новая сборка останется неактивной до переключения. Для обмена со старыми версиями доступен экспорт JSON.
 
@@ -113,4 +121,4 @@ On Windows x64, run this from the repository root to download the build tools, c
 powershell -NoProfile -ExecutionPolicy Bypass -File .\qt\setup-build.ps1 -Build
 ```
 
-[Build options and tests](qt/README.md#build) · [Mod catalog](catalog.json) · [Windows Forms archive](LEGACY.md)
+[Build options and tests](qt/README.md#build) · [Mod catalog](catalog.json) · [Translations](qt/translations/README.md) · [Licenses and Qt sources](qt/licenses/README.md)

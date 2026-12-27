@@ -18,9 +18,6 @@ if(!$sevenZip){
 }
 $tar=Get-Command 'tar.exe' -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1 -ExpandProperty Source
 if(!$sevenZip -and !$tar){throw 'Install 7-Zip or make tar.exe available on PATH to extract the build tools.'}
-if(!(Test-Path "$env:windir\Microsoft.NET\Framework64\v4.0.30319\csc.exe")){
-    throw 'Install Windows .NET Framework 4.x for the compatibility launcher.'
-}
 $ToolsRoot=$ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($ToolsRoot)
 $cache="$ToolsRoot\downloads"
 $sdk="$ToolsRoot\qt-6.11.3"
