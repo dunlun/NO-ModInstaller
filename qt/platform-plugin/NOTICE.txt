@@ -1,6 +1,6 @@
 
 Qt Windows platform plugin (qwindows.dll), LGPLv3:
-DNL modified Qt 6.11.3 on 2026-12-27 to premultiply caption overlay pixels
+DML modified Qt 6.11.3 on 2026-12-27 to premultiply caption overlay pixels
 and optionally omit title and icon painting in the expanded caption.
 Source, changes, headers and build instructions: licenses/qwindows-source.zip.
 See licenses/LGPL-3.0-only.txt, licenses/GPL-3.0-only.txt and

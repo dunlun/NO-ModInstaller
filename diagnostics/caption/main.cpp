@@ -11,7 +11,7 @@
 #include <QTimer>
 #include <qt_windows.h>
 #include <dwmapi.h>
-#ifdef WITH_DNL_FRAME
+#ifdef WITH_DML_FRAME
 #include "WindowDecoration.h"
 #endif
 
@@ -60,8 +60,8 @@ int main(int argc,char **argv)
     QGuiApplication app(argc,argv);
     QQuickStyle::setStyle("Basic");
     const auto args=app.arguments();
-    const bool light=args.contains("--light"),dnl=args.contains("--dnl");
-    const bool zero=args.contains("--zero") || dnl;
+    const bool light=args.contains("--light"),dml=args.contains("--dml");
+    const bool zero=args.contains("--zero") || dml;
     qInfo()<<"Qt"<<qVersion()<<args.mid(1);
     QString renderer="UNKNOWN";
     wchar_t path[32768];
@@ -90,11 +90,11 @@ int main(int argc,char **argv)
     if (args.contains("--pixels")) return 0;
     if (args.contains("--theme"))
         app.styleHints()->setColorScheme(light?Qt::ColorScheme::Light:Qt::ColorScheme::Dark);
-#ifdef WITH_DNL_FRAME
-    QSettings prefs(QSettings::IniFormat,QSettings::UserScope,"DNL","CaptionProbe");
+#ifdef WITH_DML_FRAME
+    QSettings prefs(QSettings::IniFormat,QSettings::UserScope,"DML","CaptionProbe");
     WindowDecoration decoration(prefs,true);
 #else
-    if (dnl) qFatal("--dnl requires building in the launcher repository");
+    if (dml) qFatal("--dml requires building in the launcher repository");
 #endif
     QQmlApplicationEngine engine;
     auto *ctx=engine.rootContext();
@@ -105,7 +105,7 @@ int main(int argc,char **argv)
     engine.load(QUrl("qrc:/Probe.qml"));
     if (engine.rootObjects().isEmpty()) return 1;
     auto *w=qobject_cast<QQuickWindow *>(engine.rootObjects().first());
-    if (!dnl) {
+    if (!dml) {
         if (args.contains("--imperative")) w->setProperty("topPadding",0);
         w->setFlag(Qt::ExpandedClientAreaHint);
         w->setFlag(Qt::NoTitleBarBackgroundHint);
@@ -114,7 +114,7 @@ int main(int argc,char **argv)
             qInfo()<<"DWM result"<<DwmSetWindowAttribute(reinterpret_cast<HWND>(w->winId()),20,&dark,sizeof(dark));
         }
     }
-#ifdef WITH_DNL_FRAME
+#ifdef WITH_DML_FRAME
     else {
         decoration.setLight(light);
         decoration.initialize(w);

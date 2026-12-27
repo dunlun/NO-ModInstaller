@@ -1,12 +1,12 @@
 # Windows caption diagnostic (Qt 6.11.3 / MinGW 13.1 x64)
 
 This is a separate qmake application. The comparison uses the same cached
-plugin as DNL. Use a Windows 11 desktop, not a service session, for visual checks.
-Run `qt\setup-build.ps1` first if the DNL SDK is missing.
+plugin as DML. Use a Windows 11 desktop, not a service session, for visual checks.
+Run `qt\setup-build.ps1` first if the DML SDK is missing.
 
 ```powershell
 .\diagnostics\caption\build.ps1
-$lab="$env:TEMP\opencode\dnl-qt6113-caption-lab"
+$lab="$env:TEMP\opencode\dml-qt6113-caption-lab"
 & "$lab\stock\run.cmd"
 ```
 
@@ -25,26 +25,26 @@ Try these arguments in order:
 | `--zero` | Explicit QML padding override |
 | `--zero --theme` | Request the application color scheme via Qt style hints |
 | `--zero --theme --dwm` | Additionally request the matching DWM frame treatment |
-| `--dnl` | Use DNL's actual controller instead of the stock flag setup |
+| `--dml` | Use DML's actual controller instead of the stock flag setup |
 
-Add `--light` for light colors. DNL has no stylesheet or global palette override.
-The controller is optional: copying this folder out of the repo omits `--dnl`.
+Add `--light` for light colors. DML has no stylesheet or global palette override.
+The controller is optional: copying this folder out of the repo omits `--dml`.
 `--pixels` runs only the bitmap comparison; `--check` exits after logging layout.
-For the prebuilt `CaptionProbe.exe`, use the exact Qt 6.11.3 DNL SDK:
+For the prebuilt `CaptionProbe.exe`, use the exact Qt 6.11.3 DML SDK:
 
 ```powershell
-$sdk="$env:LOCALAPPDATA\DNL-Build\qt-6.11.3"
+$sdk="$env:LOCALAPPDATA\DML-Build\qt-6.11.3"
 $env:PATH="$sdk\bin;$sdk\Tools\mingw1310_64\bin;$env:PATH"
-.\CaptionProbe.exe --dnl
+.\CaptionProbe.exe --dml
 ```
 
 ## What the tests establish
 
 On the Windows build host the safe top was 31 logical pixels. The stock and
-imperative cases both put the sidebar at y=31. `--zero` and `--dnl` put it at
+imperative cases both put the sidebar at y=31. `--zero` and `--dml` put it at
 y=0. `ApplicationWindow` installs a binding on `topPadding`; replacing that
 binding in QML leaves the workspace header free to apply its own inset. QWidget
-attributes do not apply. DNL's `--test --decoration-test` checks both top-edge
+attributes do not apply. DML's `--test --decoration-test` checks both top-edge
 colors in the client image, not just the position of the heading.
 
 Qt's Windows plugin paints the caption glyphs and hover rectangles in a separate
@@ -75,8 +75,8 @@ With 7-Zip, curl and Windows tar installed, use a fresh lab directory:
 
 ```powershell
 .\diagnostics\caption\build.ps1 -ComparePlugin
-& "$lab\stock\run.cmd" --dnl
-& "$lab\patched\run.cmd" --dnl
+& "$lab\stock\run.cmd" --dml
+& "$lab\patched\run.cmd" --dml
 ```
 
 The build downloads verified source archives and changes only the caption image

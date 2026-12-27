@@ -18,7 +18,7 @@ static bool newer(QString a,QString b) {
 static QByteArray get(QString url,int limit,std::function<void(qint64,qint64)> report={}) {
     QNetworkAccessManager net;
     QNetworkRequest req{QUrl(url)};
-    req.setRawHeader("User-Agent","DNL/0.9.4");
+    req.setRawHeader("User-Agent","DML/0.9.4");
     req.setTransferTimeout(limit<=4194304?6000:20000);
     auto reply=net.get(req);
     if(report) QObject::connect(reply,&QNetworkReply::downloadProgress,reply,report);
@@ -324,14 +324,14 @@ void Engine::loadPack(QString file) {
     list.removeDuplicates();preview=list;previewName=str(p,"name");pinned.clear();
 }
 
-// DNL1 identifiers are permanent. Append new entries without reordering old ones.
+// DML1 identifiers are permanent. Append new entries without reordering old ones.
 static const QStringList shareIds={aryx,"Blueprinter","CNO-EVIL","CNO-Extensions","Input Device Lock",
                                   "Loadout Camera",gpd,"NO-HOTAS","NOControllerVibration"};
 static constexpr auto encoding=QByteArray::Base64UrlEncoding|QByteArray::OmitTrailingEquals;
 static QString packCode(QByteArray data) {
     // Detect copy/paste mistakes. Only the launcher's catalog can supply download URLs.
     auto check=QCryptographicHash::hash(data,QCryptographicHash::Sha256).left(4);
-    return "DNL1-"+QString::fromLatin1((data+check).toBase64(encoding));
+    return "DML1-"+QString::fromLatin1((data+check).toBase64(encoding));
 }
 Object Engine::sharePack(const Store &s,QString name) const {
     auto display=name=="My original setup"?QString("default"):name;
@@ -358,9 +358,9 @@ Object Engine::sharePack(const Store &s,QString name) const {
             {"exact",canPin && !included.isEmpty()?packCode(exact):QString()}};
 }
 void Engine::loadCode(const Store &s,QString code,bool useCurrent,bool online) {
-    const QString invalid="Invalid or incomplete DNL code.";
+    const QString invalid="Invalid or incomplete DML code.";
     code=code.trimmed();
-    require(code.size()<=1024 && code.startsWith("DNL1-"),invalid);
+    require(code.size()<=1024 && code.startsWith("DML1-"),invalid);
     auto bytes=QByteArray::fromBase64(code.mid(5).toLatin1(),encoding|QByteArray::AbortOnBase64DecodingErrors);
     require(bytes.size()>6 && packCode(bytes.chopped(4))==code,invalid);
     auto parts=bytes.chopped(4).split('|');
@@ -534,7 +534,7 @@ Object Engine::betaUpdate(const Array &releases) {
         auto tag=str(r,"tag_name");
         if(r["draft"].toBool(true) || !r["prerelease"].toBool() ||
            !matches(tag,"v0\\.\\d+\\.\\d+") || !newer(tag.mid(1),current)) continue;
-        for(auto a:releaseFiles("dunlun/NO-ModInstaller",r,"exe")) if(str(a.toObject(),"name")=="DNL-Setup.exe") {
+        for(auto a:releaseFiles("dunlun/NO-ModInstaller",r,"exe")) if(str(a.toObject(),"name")=="DML-Setup.exe") {
             result=a.toObject();result["tag"]=tag;current=tag.mid(1);
         }
     }
@@ -545,7 +545,7 @@ void Engine::run(QString op,QString arg,QString value) {
     if(op=="upgrade" && !update.isEmpty()) {
         auto file=QDir::tempPath()+"/NO-Qt-"+id()+".exe";
         auto bytes=download(str(update,"url"),str(update,"sha256"));
-        progress("install","DNL",0,-1,1,1);
+        progress("install","DML",0,-1,1,1);
         write(file,bytes);installer=file;return;
     }
     Store s(path);

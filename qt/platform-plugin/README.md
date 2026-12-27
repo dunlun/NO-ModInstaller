@@ -1,4 +1,4 @@
-# DNL Windows platform plugin — Qt 6.11.3
+# DML Windows platform plugin — Qt 6.11.3
 
 `QWindowsWindow::updateCustomTitlebar()` paints the expanded caption into a
 straight ARGB32 image. `toHBITMAP()` preserves those bytes, but `UpdateLayeredWindow`
@@ -7,7 +7,7 @@ means 64,64,64 rather than 255,255,255. The first patch hunk changes the image
 format before painting. No palette setting controls this internal allocation.
 
 The second hunk skips title and icon painting when the window sets
-`_dnlHideCaptionBranding`. Integrated mode supplies its own branding while
+`_dmlHideCaptionBranding`. Integrated mode supplies its own branding while
 keeping `WindowTitleHint` for the native `WS_CAPTION` style and DWM transitions.
 Stock Qt ignores the property, so the diagnostic build can show duplicate branding.
 
@@ -30,7 +30,7 @@ Alternatively, extract the installed `licenses\qwindows-source.zip` to a
 writable directory. From that directory run:
 
 ```powershell
-$tools="$env:LOCALAPPDATA\DNL-Build"
+$tools="$env:LOCALAPPDATA\DML-Build"
 New-Item "$tools\downloads" -ItemType Directory -Force | Out-Null
 Copy-Item Vulkan-Headers-1.4.321.tar.gz "$tools\downloads"
 .\setup-build.ps1 -ToolsRoot $tools -StockPlatformPlugin
@@ -39,7 +39,7 @@ $plugin.Path
 ```
 
 The setup step only prepares tools; `build.ps1` builds the modified plugin.
-Close DNL, back up `platforms\qwindows.dll` and replace it with `$plugin.Path`.
+Close DML, back up `platforms\qwindows.dll` and replace it with `$plugin.Path`.
 Pass `-Sdk` and `-Mingw` for other SDK/compiler locations. The build verifies
 the Vulkan headers, compiles `src` directly with qmake and caches the result
 under `patched-plugins`. The cache key covers the source paths and contents,
@@ -54,7 +54,7 @@ or checksum stops deployment. No SDK files are replaced.
 (SHA-256 `46de0710b594945a5d446ae44354daa386141c6903c53781b2ca547bc62f8f8f`).
 Only `qwindowswindow.cpp` was changed. The patch records the difference for
 review; do not apply it again. See `NOTICE.txt`, `LICENSES` and the Wintab
-headers for licensing. DNL distributes its Qt plugin changes under LGPLv3.
+headers for licensing. DML distributes its Qt plugin changes under LGPLv3.
 
 ## Upgrade and retirement
 

@@ -1,6 +1,6 @@
 #requires -Version 5.1
 param(
-    [string]$ToolsRoot="$env:LOCALAPPDATA\DNL-Build",
+    [string]$ToolsRoot="$env:LOCALAPPDATA\DML-Build",
     [switch]$Build,
     [switch]$StockPlatformPlugin,
     [switch]$Test

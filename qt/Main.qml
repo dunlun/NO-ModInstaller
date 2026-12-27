@@ -13,7 +13,7 @@ ApplicationWindow {
         property: "topPadding"
         value: 0
     }
-    title: "DNL  —  DunluN's Mod Launcher"
+    title: "DML  —  DunluN's Mod Launcher"
     width: Math.min(1150,Screen.desktopAvailableWidth-30)
     height: Math.min(760,Screen.desktopAvailableHeight-55)
     minimumWidth: 840; minimumHeight: 560
@@ -156,7 +156,7 @@ ApplicationWindow {
         if(!ru) return msg
         if(msg.startsWith("Version unavailable: ")) return "Версия недоступна: "+msg.slice(21)
         return ({
-            "Invalid or incomplete DNL code.":"Неверный или неполный код DNL.",
+            "Invalid or incomplete DML code.":"Неверный или неполный код DML.",
             "Resolve duplicate plugins before sharing.":"Устраните дубликаты модов перед отправкой.",
             "Close Nuclear Option first.":"Сначала закройте Nuclear Option.",
             "Installed files changed. Rollback cancelled.":"Установленные файлы изменились. Откат отменён.",
@@ -286,8 +286,8 @@ ApplicationWindow {
             else if(op==="switch" || op==="asset" || op==="local" || op==="scan") go("home")
             else if(op==="check") {
                 upgradeTag=(db.update||{}).tag||""
-                if(upgradeTag) ask(t("Update launcher","Обновить лаунчер"),"DNL  0.9.4 Beta   →   "+upgradeTag,"upgrade")
-                else note=t("DNL is up to date.","Установлена последняя версия DNL.")
+                if(upgradeTag) ask(t("Update launcher","Обновить лаунчер"),"DML  0.9.4 Beta   →   "+upgradeTag,"upgrade")
+                else note=t("DML is up to date.","Установлена последняя версия DML.")
             } else if(op==="removeMod") {
                 note=t("Mod deleted.","Мод удалён.")
             } else if(op==="graphics") note=t("Select DirectX 12 for DLSS or Vulkan for FSR in Steam.","Выберите DirectX 12 для DLSS или Vulkan для FSR в Steam.")
@@ -392,7 +392,7 @@ ApplicationWindow {
                             sourceSize.width:288;sourceSize.height:288;mipmap:true
                             Layout.preferredWidth:compact || win.height<630?58:72;Layout.preferredHeight:Layout.preferredWidth
                         }
-                        Txt {text:"DNL";font.pixelSize:35;font.weight:Font.Black;font.italic:true;font.letterSpacing:2}
+                        Txt {text:"DML";font.pixelSize:35;font.weight:Font.Black;font.italic:true;font.letterSpacing:2}
                     }
                     Txt {text:"DunluN's Mod Launcher";color:mint;font.pixelSize:compact?12:13;font.weight:Font.DemiBold}
                 }
@@ -407,10 +407,10 @@ ApplicationWindow {
                 Nav {text:t("Quick guide","Инструкция");symbol:"\ue897";onClicked:guide.open()}
                 Nav {text:t("Settings","Настройки");symbol:"\ue713";onClicked:settings.open()}
                 Rectangle {Layout.topMargin:9;Layout.bottomMargin:4;Layout.fillWidth:true;implicitHeight:1;color:scheme.light?surfaces.separator:edge}
-                Caption {text:"DNL   /   v0.9.4 Beta";Layout.alignment:Qt.AlignHCenter;Layout.bottomMargin:3}
+                Caption {text:"DML   /   v0.9.4 Beta";Layout.alignment:Qt.AlignHCenter;Layout.bottomMargin:3}
                 Btn {text:upgradeTag?t("Update to ","Обновить до ")+upgradeTag:t("Update launcher","Обновить лаунчер")
                     primary:!!upgradeTag;Layout.fillWidth:true;onClicked:send("check")
-                    ToolTip.visible:hovered;ToolTip.text:t("Check for DNL updates","Проверить обновления DNL")}
+                    ToolTip.visible:hovered;ToolTip.text:t("Check for DML updates","Проверить обновления DML")}
             }
         }
         ColumnLayout {
@@ -611,7 +611,7 @@ ApplicationWindow {
                         }
                     }
                 }
-                Txt {Layout.fillWidth:true;wrapMode:Text.Wrap;text:t("Drop a DLL or ZIP anywhere in DNL. Only import plugins you trust.","Перетащите DLL или ZIP в окно DNL. Используйте проверенные файлы.");color:muted}
+                Txt {Layout.fillWidth:true;wrapMode:Text.Wrap;text:t("Drop a DLL or ZIP anywhere in DML. Only import plugins you trust.","Перетащите DLL или ZIP в окно DML. Используйте проверенные файлы.");color:muted}
             }
             Item {visible:page==="add";Layout.fillHeight:true}
             RowLayout {
@@ -1062,14 +1062,14 @@ ApplicationWindow {
             spacing:14
             Txt {text:t("Import pack","Импорт сборки");font.bold:true;font.pixelSize:21}
             Txt {Layout.fillWidth:true;wrapMode:Text.Wrap;elide:Text.ElideNone;color:muted
-                text:t("Paste a DNL code or open a JSON file. Review the mods before downloading. Your active pack stays unchanged.",
-                       "Вставьте код DNL или откройте JSON. Перед скачиванием проверьте список модов. Активная сборка не изменится.")}
+                text:t("Paste a DML code or open a JSON file. Review the mods before downloading. Your active pack stays unchanged.",
+                       "Вставьте код DML или откройте JSON. Перед скачиванием проверьте список модов. Активная сборка не изменится.")}
             RowLayout {
                 ScrollView {
                     Layout.fillWidth:true;Layout.minimumWidth:0;Layout.preferredHeight:84;clip:true
                     ScrollBar.horizontal.policy:ScrollBar.AlwaysOff
                     TextArea {
-                        id:codeField;placeholderText:"DNL1-…";selectByMouse:true;font.family:"Consolas";padding:10
+                        id:codeField;placeholderText:"DML1-…";selectByMouse:true;font.family:"Consolas";padding:10
                         color:themed("#ecf2fa");placeholderTextColor:muted;wrapMode:TextEdit.WrapAnywhere;textFormat:TextEdit.PlainText
                         background:Rectangle {color:scheme.light?surfaces.input:themed("#0f161f");border.color:codeField.activeFocus?mint:edge;radius:8}
                         onTextChanged:receive.problem=""

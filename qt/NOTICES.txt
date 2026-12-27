@@ -1,4 +1,4 @@
-DNL (DunluN's Mod Launcher) dynamically loads Qt 6.11.3 (The Qt Company Ltd.
+DML (DunluN's Mod Launcher) dynamically loads Qt 6.11.3 (The Qt Company Ltd.
 and contributors), distributed under the GNU LGPL v3. Users may replace the
 Qt libraries with compatible builds and debug modifications to them.
 See licenses/LGPL-3.0-only.txt and licenses/GPL-3.0-only.txt.

@@ -28,7 +28,7 @@ shipped version because the online documentation tracks the minor series.
 ## v0.9.4 correction
 
 Run `python qt/licenses/prepare-094.py` from the repository root. Attach
-`dist/DNL-0.9.4-licenses.zip` to the **existing** v0.9.4 release and prominently
+`dist/DML-0.9.4-licenses.zip` to the **existing** v0.9.4 release and prominently
 link it for existing users. The original installer omitted its referenced
 license directory. The supplement supplies those texts; for ongoing downloads
 also distribute a corrected installer built from v0.9.4 with the missing
@@ -37,6 +37,6 @@ clients pinned to the original binary. Do not silently replace the asset.
 
 Suggested release note:
 
-> **License correction:** The original DNL 0.9.4 installer omitted the license
-> directory. [Download the missing license texts and notices](https://github.com/dunlun/NO-ModInstaller/releases/download/v0.9.4/DNL-0.9.4-licenses.zip)
-> and extract into the DNL installation folder. [Qt 6.8.2 source](https://download.qt.io/archive/qt/6.8/6.8.2/single/).
+> **License correction:** The original 0.9.4 installer omitted the license
+> directory. [Download the missing license texts and notices](https://github.com/dunlun/NO-ModInstaller/releases/download/v0.9.4/DML-0.9.4-licenses.zip)
+> and extract into the DML installation folder. [Qt 6.8.2 source](https://download.qt.io/archive/qt/6.8/6.8.2/single/).

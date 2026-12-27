@@ -1,4 +1,4 @@
-param($Sdk,$Mingw,$Nsis,[switch]$Package,[switch]$Test,[string]$ToolsRoot="$env:LOCALAPPDATA\DNL-Build",[switch]$StockPlatformPlugin,[string]$ReleaseTag)
+param($Sdk,$Mingw,$Nsis,[switch]$Package,[switch]$Test,[string]$ToolsRoot="$env:LOCALAPPDATA\DML-Build",[switch]$StockPlatformPlugin,[string]$ReleaseTag)
 $ErrorActionPreference='Stop'
 $ToolsRoot=$ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($ToolsRoot)
 if(!$Sdk){$Sdk="$ToolsRoot\qt-6.11.3"}
@@ -36,7 +36,7 @@ function Deploy-Platform($destination){
     Write-Host "Deployed $dll SHA256 $expected"
 }
 $out="$dist\qt"
-$work="$env:TEMP\opencode\dnl-$([guid]::NewGuid().ToString('N'))"
+$work="$env:TEMP\opencode\dml-$([guid]::NewGuid().ToString('N'))"
 New-Item $work,$out,"$ToolsRoot\downloads" -ItemType Directory -Force | Out-Null
 $oldPath=$env:PATH
 Push-Location $work
@@ -100,12 +100,12 @@ try {
     if($LASTEXITCODE){throw 'qmake failed'}
     mingw32-make -s -j4
     if($LASTEXITCODE){throw 'Compilation failed'}
-    Copy-Item release\DNL.exe $out
+    Copy-Item release\DML.exe $out
     if(!$Package){Deploy-Platform $out}
     if($Package){
         $stage=New-Item -ItemType Directory -Path "$work\package-$([guid]::NewGuid().ToString('N'))"
-        Copy-Item "$out\DNL.exe" $stage.FullName
-        windeployqt --release --no-translations --qmldir . "$stage\DNL.exe"
+        Copy-Item "$out\DML.exe" $stage.FullName
+        windeployqt --release --no-translations --qmldir . "$stage\DML.exe"
         if($LASTEXITCODE){throw 'Deployment failed'}
         Deploy-Platform $stage.FullName
         Copy-Item LICENSE "$stage\miniz-LICENSE.txt"
@@ -147,24 +147,23 @@ try {
         & "$Nsis\makensis.exe" /V2 /INPUTCHARSET UTF8 "/DAPP=$stage" setup.nsi
         if($LASTEXITCODE){throw 'Packaging failed'}
         if($sevenZip){
-            $listing=& $sevenZip l -ba .\NO-ModInstaller-Qt-Setup.exe
+            $listing=& $sevenZip l -ba .\DML-Setup.exe
             if($LASTEXITCODE){throw 'Cannot inspect NSIS installer'}
             $paths=$listing | ForEach-Object {($_ -split '\s+')[-1].Replace('\','/')}
             foreach($file in ($required+$approved)){
                 if($paths -notcontains $file){throw "Missing from NSIS installer: $file"}
             }
         } elseif($ReleaseTag){throw 'Install 7-Zip to verify release installer contents.'}
-        Copy-Item .\NO-ModInstaller-Qt-Setup.exe $dist
-        Copy-Item .\NO-ModInstaller-Qt-Setup.exe "$dist\DNL-Setup.exe"
+        Copy-Item .\DML-Setup.exe $dist
         New-Item "$dist\upgrade" -ItemType Directory -Force | Out-Null
-        & "$env:windir\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /target:winexe /platform:x64 /optimize+ /define:QT_BRIDGE /win32icon:launcher.ico /resource:NO-ModInstaller-Qt-Setup.exe,setup "/out:$dist\upgrade\NO-ModInstaller.exe" "$root\LauncherUpdate.cs" QtBridge.cs
+        & "$env:windir\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /target:winexe /platform:x64 /optimize+ /define:QT_BRIDGE /win32icon:launcher.ico /resource:DML-Setup.exe,setup "/out:$dist\upgrade\NO-ModInstaller.exe" "$root\LauncherUpdate.cs" QtBridge.cs
         if($LASTEXITCODE){throw 'Compatibility launcher failed'}
         Copy-Item "$stage\*" $out -Recurse -Force
         if((Get-FileHash "$out\platforms\qwindows.dll").Hash -ne $expected){throw 'Output plugin mismatch'}
         Remove-Item $stage.FullName -Recurse -Force
     }
     if($Test){
-        $p=Start-Process "$out\DNL.exe" -ArgumentList '--test' -PassThru -Wait
+        $p=Start-Process "$out\DML.exe" -ArgumentList '--test' -PassThru -Wait
         Get-Content "$env:TEMP\opencode\no-qt-test.log" -Encoding UTF8
         if($p.ExitCode){throw 'Tests failed'}
     }

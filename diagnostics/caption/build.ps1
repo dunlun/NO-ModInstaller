@@ -1,6 +1,6 @@
-param([string]$Sdk="$env:LOCALAPPDATA\DNL-Build\qt-6.11.3",[switch]$ComparePlugin)
+param([string]$Sdk="$env:LOCALAPPDATA\DML-Build\qt-6.11.3",[switch]$ComparePlugin)
 $ErrorActionPreference='Stop'
-$lab="$env:TEMP\opencode\dnl-qt6113-caption-lab"
+$lab="$env:TEMP\opencode\dml-qt6113-caption-lab"
 $oldPath=$env:PATH
 Push-Location (New-Item -ItemType Directory -Force "$lab\probe")
 try {

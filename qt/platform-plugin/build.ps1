@@ -1,6 +1,6 @@
 #requires -Version 5.1
 param(
-    [string]$ToolsRoot="$env:LOCALAPPDATA\DNL-Build",
+    [string]$ToolsRoot="$env:LOCALAPPDATA\DML-Build",
     [string]$Sdk="$ToolsRoot\qt-6.11.3",
     [string]$Mingw="$Sdk\Tools\mingw1310_64"
 )

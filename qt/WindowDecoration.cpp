@@ -3,7 +3,7 @@
 #include <QTimer>
 
 #if defined(Q_OS_WIN) && QT_VERSION >= QT_VERSION_CHECK(6, 9, 0)
-#define DNL_WINDOWS_FRAME
+#define DML_WINDOWS_FRAME
 #include <qt_windows.h>
 #include <commctrl.h>
 #include <dwmapi.h>
@@ -83,7 +83,7 @@ void WindowDecoration::initialize(QQuickWindow *mainWindow) {
     branding = window->findChild<QQuickItem *>("window-brand");
     header = window->findChild<QQuickItem *>("window-header");
     connect(window,&QObject::destroyed,this,[this]{ window = nullptr; });
-#ifdef DNL_WINDOWS_FRAME
+#ifdef DML_WINDOWS_FRAME
     nativeFlags = window->flags();
     HWND h = reinterpret_cast<HWND>(window->winId());
     if (!SetWindowSubclass(h,WindowsFrame::procedure,1,reinterpret_cast<DWORD_PTR>(this)))
@@ -108,7 +108,7 @@ void WindowDecoration::initialize(QQuickWindow *mainWindow) {
 }
 
 void WindowDecoration::savePlacement() {
-#ifdef DNL_WINDOWS_FRAME
+#ifdef DML_WINDOWS_FRAME
     if (test) return;
     WINDOWPLACEMENT p{};
     p.length = sizeof(p);
@@ -144,7 +144,7 @@ void WindowDecoration::setLight(bool value) {
 }
 
 void WindowDecoration::refresh() {
-#ifdef DNL_WINDOWS_FRAME
+#ifdef DML_WINDOWS_FRAME
     if (!window || refreshing) return;
     QScopedValueRollback<bool> guard(refreshing,true);
     HWND h = reinterpret_cast<HWND>(window->winId());
@@ -165,7 +165,7 @@ void WindowDecoration::refresh() {
             // Keep WS_CAPTION for DWM transitions. The plugin skips our QML branding.
             flags |= Qt::WindowTitleHint;
         }
-        window->setProperty("_dnlHideCaptionBranding",enable);
+        window->setProperty("_dmlHideCaptionBranding",enable);
         window->setFlags(flags);
         SetWindowPos(h,nullptr,0,0,0,0,SWP_NOACTIVATE | SWP_NOZORDER | SWP_NOMOVE |
                      SWP_NOSIZE | SWP_FRAMECHANGED);

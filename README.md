@@ -1,22 +1,22 @@
-# <img src="qt/ifrit-logo.svg" width="46" alt=""> DNL — DunluN's Mod Launcher
+# <img src="qt/ifrit-logo.svg" width="46" alt=""> DML — DunluN's Mod Launcher
 
 Manage BepInEx mods for Nuclear Option on Windows x64. Switch between modpacks, import your own plugins, and check for updates directly from the authors’ GitHub releases.
 
-**[Download DNL 0.9.4 Beta for Windows x64](https://github.com/dunlun/NO-ModInstaller/releases/download/v0.9.4/DNL-Setup.exe)** · [Beta notes](https://github.com/dunlun/NO-ModInstaller/releases/tag/v0.9.4) · [Русский](#русский)
+**[Download DML 0.9.4 Beta for Windows x64](https://github.com/dunlun/NO-ModInstaller/releases/download/v0.9.4/DML-Setup.exe)** · [Beta notes](https://github.com/dunlun/NO-ModInstaller/releases/tag/v0.9.4) · [Русский](#русский)
 
-**Coming from 2.x?** Close DNL and run the beta installer linked above once. Version numbering has restarted at 0.9.0. Your settings and modpacks carry over. GitHub’s “Latest” link excludes pre-releases.
+**Coming from 2.x?** Close DML and run the beta installer linked above once. Version numbering has restarted at 0.9.0. Your settings and modpacks carry over. GitHub’s “Latest” link excludes pre-releases.
 
 ![Qt launcher showing local mods, versions and switches for the active pack](qt/library.png)
 
 ![KR-67 Ifrit flying across the full width of the active modpack banner](qt/flight.gif)
 
-The preview shows all four flight paths back to back. In DNL, the Ifrit pauses for 15 seconds between passes.
+The preview shows all four flight paths back to back. In DML, the Ifrit pauses for 15 seconds between passes.
 
 ## Get started
 
-1. Close Nuclear Option and run **DNL-Setup.exe**. Choose an empty folder for DNL on first install. Open **DNL** from the Start menu and check the separate game folder under **Settings**. Updates reuse your existing installation.
+1. Close Nuclear Option and run **DML-Setup.exe**. Choose an empty folder for DML on first install. Open **DML** from the Start menu and check the separate game folder under **Settings**. Updates reuse your existing installation.
 2. Select **Install BepInEx** if needed. This installs only the loader. Existing plugins appear in **My mods**.
-3. Open **Browse mods** for the catalog. For other mods, use **Add mods** to enter a public GitHub repository or drop one local DLL or ZIP into DNL. Confirm the import, then enable it in **My mods**.
+3. Open **Browse mods** for the catalog. For other mods, use **Add mods** to enter a public GitHub repository or drop one local DLL or ZIP into DML. Confirm the import, then enable it in **My mods**.
 
 The Windows build is unsigned. Plugins run code on your PC, so only install files from authors you trust.
 
@@ -30,21 +30,21 @@ Search by name, GitHub owner, description or dependency. Filter by availability,
 
 ## Organize your mods
 
-Choose **Tiles** or **List** beside the search field. DNL remembers your choice. Each entry shows the detected version beside the name and lists the packs containing a copy. The original profile appears as **default**.
+Choose **Tiles** or **List** beside the search field. DML remembers your choice. Each entry shows the detected version beside the name and lists the packs containing a copy. The original profile appears as **default**.
 
 Click **A → Z** to cycle through alphabetical, reverse alphabetical, enabled-first and version sorting. The **ⓘ** button opens details without toggling the plugin.
 
-Use the switch to disable a mod temporarily. To delete it, click the trash icon and check the pack named in the confirmation. **Yes permanently deletes that copy.** DNL uses the active pack when possible, otherwise the first pack listed. Copies in other packs stay intact.
+Use the switch to disable a mod temporarily. To delete it, click the trash icon and check the pack named in the confirmation. **Yes permanently deletes that copy.** DML uses the active pack when possible, otherwise the first pack listed. Copies in other packs stay intact.
 
 ![Single-column list showing mod versions, connected packs and removal controls](qt/list.png)
 
 ## Choose a mod version
 
-Close Nuclear Option and select the pack you want to change. In **Browse mods → Details → Versions**, choose a release and confirm the installation. DNL lists stable releases matching the catalog's file naming rules and verifies the download against its SHA-256 checksum. Older versions can be incompatible with your game or other plugins. **Update all** can replace your selection.
+Close Nuclear Option and select the pack you want to change. In **Browse mods → Details → Versions**, choose a release and confirm the installation. DML lists stable releases matching the catalog's file naming rules and verifies the download against its SHA-256 checksum. Older versions can be incompatible with your game or other plugins. **Update all** can replace your selection.
 
 ![NO-GPD version picker with the installed version and earlier releases](qt/versions.png)
 
-**Roll back to…** in Details restores the previous plugin files from a local backup made when DNL 0.9.3 or later replaced that version in this pack. It works offline and leaves settings alone. DNL checks both the backup and installed files before restoring. This does not undo a deletion or a first install.
+**Roll back to…** in Details restores the previous plugin files from a local backup made when DML 0.9.3 or later replaced that version in this pack. It works offline and leaves settings alone. DML checks both the backup and installed files before restoring. This does not undo a deletion or a first install.
 
 The picker excludes imported files and Frame Generation. Enable disabled catalog mods first. If another active mod requires a dependency you want to downgrade, disable that mod before proceeding.
 
@@ -67,19 +67,19 @@ The top bar tracks the current file. It shows bytes received and a percentage wh
 | What to update | Where to click |
 | --- | --- |
 | Mods in the active pack | **Mod updates** → **Update** or **Update all** |
-| DNL 0.x Beta | **Update launcher** at the bottom left |
-| DNL 2.x or NO-ModInstaller | [Run the beta installer](https://github.com/dunlun/NO-ModInstaller/releases/download/v0.9.0/DNL-Setup.exe) once |
+| DML 0.x Beta | **Update launcher** at the bottom left |
+| NO-ModInstaller (including 2.x) | [Run the beta installer](https://github.com/dunlun/NO-ModInstaller/releases/download/v0.9.4/DML-Setup.exe) once |
 
 ## Preview and share modpacks
 
 1. In **Modpacks**, click **Share** on an active or inactive pack.
 2. Choose **Match versions** to include detected versions or **Current catalog** for a shorter code. Click **Copy code** and send it to a friend.
-3. Your friend opens **Modpacks → Import pack**, pastes the `DNL1-` code and clicks **Preview**. If a release is unavailable, choose **Use current versions instead** and preview again.
+3. Your friend opens **Modpacks → Import pack**, pastes the `DML1-` code and clicks **Preview**. If a release is unavailable, choose **Use current versions instead** and preview again.
 4. Review the mods, versions and filenames. **Download pack** creates a new inactive pack. Select **Switch** when ready to play.
 
-![Share a modpack with a DNL code](qt/share.png)
+![Share a modpack with a DML code](qt/share.png)
 
-The code contains the pack name, enabled catalog plugins and optional version numbers. Anyone with the code can read it. Local imports, settings, paths and binaries stay on your PC. DNL looks up the files in its own catalog and verifies the downloads. No sharing account or hosting service is needed.
+The code contains the pack name, enabled catalog plugins and optional version numbers. Anyone with the code can read it. Local imports, settings, paths and binaries stay on your PC. DML looks up the files in its own catalog and verifies the downloads. No sharing account or hosting service is needed.
 
 For older launchers, **Share → Export JSON** saves a names-only list. Open it with **Import pack → Import JSON**. Use **Clone** to try changes in a local copy.
 
@@ -91,13 +91,13 @@ The Qt and Windows Forms editions share the same profiles. Back up `BepInEx` and
 
 ## Русский
 
-**[Скачать DNL 0.9.4 Beta для Windows x64](https://github.com/dunlun/NO-ModInstaller/releases/download/v0.9.4/DNL-Setup.exe)**. Для перехода с 2.x закройте лаунчер и запустите установщик вручную. При первой установке выберите отдельную папку для DNL. Проверьте путь к папке Nuclear Option в разделе **Настройки**. Кнопка **Установить BepInEx** устанавливает только загрузчик.
+**[Скачать DML 0.9.4 Beta для Windows x64](https://github.com/dunlun/NO-ModInstaller/releases/download/v0.9.4/DML-Setup.exe)**. Для перехода с 2.x закройте лаунчер и запустите установщик вручную. При первой установке выберите отдельную папку для DML. Проверьте путь к папке Nuclear Option в разделе **Настройки**. Кнопка **Установить BepInEx** устанавливает только загрузчик.
 
 **Сборки → Поделиться → Копировать код**: выберите исходные версии или версии каталога. Получателю нужно открыть **Сборки → Импорт**, вставить код и нажать **Просмотр**. После скачивания новая сборка останется неактивной до переключения. Для обмена со старыми версиями доступен экспорт JSON.
 
-В разделе **Каталог модов** ищите моды по названию, автору и зависимостям. Нажмите **Подробнее**, чтобы проверить версию, требования и список изменений. Для импорта перетащите один DLL или ZIP в окно DNL. Кнопка **Предложить мод** открывает публичную форму на GitHub.
+В разделе **Каталог модов** ищите моды по названию, автору и зависимостям. Нажмите **Подробнее**, чтобы проверить версию, требования и список изменений. Для импорта перетащите один DLL или ZIP в окно DML. Кнопка **Предложить мод** открывает публичную форму на GitHub.
 
-Рядом с поиском выберите **Плитка** или **Список**. Для временного отключения мода используйте переключатель. Чтобы удалить мод, нажмите на корзину и проверьте название сборки. **Да** удалит эту копию навсегда. Чтобы обновить DNL, нажмите **Обновить лаунчер** слева внизу.
+Рядом с поиском выберите **Плитка** или **Список**. Для временного отключения мода используйте переключатель. Чтобы удалить мод, нажмите на корзину и проверьте название сборки. **Да** удалит эту копию навсегда. Чтобы обновить DML, нажмите **Обновить лаунчер** слева внизу.
 
 Чтобы сменить версию мода, закройте игру и откройте **Каталог модов → Подробнее → Версии**. Если доступна локальная копия предыдущей версии, нажмите **Откатить до…**. Откат относится только к активной сборке. **Обновить всё** может заменить выбранную версию.
 
@@ -107,7 +107,7 @@ The Qt and Windows Forms editions share the same profiles. Back up `BepInEx` and
 
 ## Build from source
 
-On Windows x64, run this from the repository root to download the build tools, compile DNL and create `dist\DNL-Setup.exe`:
+On Windows x64, run this from the repository root to download the build tools, compile DML and create `dist\DML-Setup.exe`:
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File .\qt\setup-build.ps1 -Build

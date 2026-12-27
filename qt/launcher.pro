@@ -1,7 +1,7 @@
 QT += quick quickcontrols2 network concurrent svg
 CONFIG += release c++17
-TARGET = DNL
-QMAKE_TARGET_PRODUCT = DNL
+TARGET = DML
+QMAKE_TARGET_PRODUCT = DML
 QMAKE_TARGET_DESCRIPTION = "DunluN's Mod Launcher"
 SOURCES = Store.cpp Engine.cpp Diagnostics.cpp main.cpp miniz.c
 HEADERS = Store.h Engine.h WindowDecoration.h

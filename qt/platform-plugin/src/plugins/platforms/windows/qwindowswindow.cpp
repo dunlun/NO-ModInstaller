@@ -1,7 +1,7 @@
 // Copyright (C) 2016 The Qt Company Ltd.
 // SPDX-License-Identifier: LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only
 // Qt-Security score:significant reason:default
-// DNL, 2026-12-27: premultiply caption pixels and allow custom title/icon painting.
+// DML, 2026-12-27: premultiply caption pixels and allow custom title/icon painting.
 
 #include <QtCore/qt_windows.h>
 #include <QtGui/qstylehints.h>
@@ -3581,7 +3581,7 @@ void QWindowsWindow::updateCustomTitlebar()
         p.drawRect(titleRect);
     }
 
-    if (!wnd->property("_dnlHideCaptionBranding").toBool() && (wnd->flags().testFlags(Qt::WindowTitleHint | Qt::CustomizeWindowHint) || !wnd->flags().testFlag(Qt::CustomizeWindowHint))) {
+    if (!wnd->property("_dmlHideCaptionBranding").toBool() && (wnd->flags().testFlags(Qt::WindowTitleHint | Qt::CustomizeWindowHint) || !wnd->flags().testFlag(Qt::CustomizeWindowHint))) {
         QRect titleRect;
         titleRect.setY(1);
         titleRect.setX(12);

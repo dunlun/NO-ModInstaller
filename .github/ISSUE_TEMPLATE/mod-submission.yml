@@ -1,10 +1,10 @@
 name: Submit a Nuclear Option mod
-description: Request a review for inclusion in the DNL mod browser.
+description: Request a review for inclusion in the DML mod browser.
 title: "[Mod] "
 body:
   - type: markdown
     attributes:
-      value: This is a public request. DNL maintainers review submissions before adding them to a launcher build. Do not include tokens or local paths.
+      value: This is a public request. DML maintainers review submissions before adding them to a launcher build. Do not include tokens or local paths.
   - type: input
     id: repository
     attributes:

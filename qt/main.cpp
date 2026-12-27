@@ -45,7 +45,7 @@ static QByteArray sampleZip(const char *filename) {
 }
 static void tests(Engine &e,QString root) {
     auto release=[](QString tag,bool beta=true,bool draft=false){
-        Object asset{{"name","DNL-Setup.exe"},{"digest","sha256:"+QString(64,'a')},{"size",100}};
+        Object asset{{"name","DML-Setup.exe"},{"digest","sha256:"+QString(64,'a')},{"size",100}};
         return Object{{"tag_name",tag},{"draft",draft},{"prerelease",beta},{"assets",Array{asset}}};
     };
     require(Engine::betaUpdate({release("v2.3.0",false),release("v2.3.1"),release("v0.9.4"),
@@ -157,7 +157,7 @@ static void tests(Engine &e,QString root) {
         auto damaged=code;damaged[8]=damaged[8]=='a'?'b':'a';
         auto encoded=[](QByteArray data) {
             auto check=QCryptographicHash::hash(data,QCryptographicHash::Sha256).left(4);
-            return "DNL1-"+QString::fromLatin1((data+check).toBase64(QByteArray::Base64UrlEncoding|QByteArray::OmitTrailingEquals));
+            return "DML1-"+QString::fromLatin1((data+check).toBase64(QByteArray::Base64UrlEncoding|QByteArray::OmitTrailingEquals));
         };
         for(auto bad:QStringList{damaged,code.chopped(3),"https://example.org/mod.zip",QString(2048,'A'),
                                  encoded("../bad|B"),encoded("test|X"),encoded("test|A1.1.4"),encoded("test|B99.99.99"),
@@ -387,7 +387,7 @@ signals:
 };
 int main(int argc,char **argv) {
     QGuiApplication app(argc,argv);
-    app.setApplicationDisplayName("DNL — DunluN's Mod Launcher");
+    app.setApplicationDisplayName("DML — DunluN's Mod Launcher");
     bool test=app.arguments().contains("--test");
     if(test) {
         QDir().mkpath(QDir::tempPath()+"/opencode");
@@ -396,7 +396,7 @@ int main(int argc,char **argv) {
     }
     HANDLE mutex=CreateMutexW(nullptr,TRUE,test?nullptr:L"Local\\dunlun.NO-ModInstaller");
     if(!mutex || (!test && GetLastError()==ERROR_ALREADY_EXISTS)) {
-        MessageBoxW(nullptr,L"DNL is already open.",L"DNL",MB_OK);return 1;
+        MessageBoxW(nullptr,L"DML is already open.",L"DML",MB_OK);return 1;
     }
     QTemporaryDir tmp;
     QQuickStyle::setStyle("Basic");
@@ -582,7 +582,7 @@ int main(int argc,char **argv) {
             window->setProperty("viewMode",1);
         });
         step(500,[window]{
-            window->grabWindow().save(QDir::tempPath()+"/opencode/dnl-list.png");
+            window->grabWindow().save(QDir::tempPath()+"/opencode/dml-list.png");
             window->resize(2250,760);
         });
         step(250,[window]{
@@ -608,7 +608,7 @@ int main(int argc,char **argv) {
             }
             flight->setProperty("route",0);
             flight->setProperty("phase",0.1);
-            window->grabWindow().save(QDir::tempPath()+"/opencode/dnl-wide.png");
+            window->grabWindow().save(QDir::tempPath()+"/opencode/dml-wide.png");
             logLine("Full-width Ifrit path passed: "+QString::number(flight->width()));
             window->resize(860,590);
             flight->setProperty("animate",true);
@@ -628,7 +628,7 @@ int main(int argc,char **argv) {
             });
         });
         step(850,[window]{
-            window->grabWindow().save(QDir::tempPath()+"/opencode/dnl-delete.png");
+            window->grabWindow().save(QDir::tempPath()+"/opencode/dml-delete.png");
             QQmlExpression fixture(qmlContext(window),window,
                 "prompt.close();viewMode=0;db=Object.assign({},db,{mods:[{name:'Very long plugin name with a VeryLongUnbrokenPluginIdentifierThatMustRemainVisible123456789',version:'1.2.3',packs:['Training'],on:true}].concat(db.mods)})");
             fixture.evaluate();
@@ -636,7 +636,7 @@ int main(int argc,char **argv) {
             window->resize(1020,760);
         });
         step(600,[window]{
-            window->grabWindow().save(QDir::tempPath()+"/opencode/dnl-wrap.png");
+            window->grabWindow().save(QDir::tempPath()+"/opencode/dml-wrap.png");
             QQmlExpression check(qmlContext(window),window,
                 "browse(db.catalog,'dunlun',0,4).length>=4 && browse(db.catalog,'croezus',0,0)[0].name==='CNO-EVIL'"
                 " && browse(db.catalog,'',2,0).length>=9 && browse(db.catalog,'xyz-nothing',0,0).length===0"
@@ -647,18 +647,18 @@ int main(int argc,char **argv) {
             window->setProperty("page","catalog");window->resize(1150,760);
         });
         step(500,[window]{
-            window->grabWindow().save(QDir::tempPath()+"/opencode/dnl-browser.png");
+            window->grabWindow().save(QDir::tempPath()+"/opencode/dml-browser.png");
             QQmlExpression open(qmlContext(window),window,"inspectMod(db.catalog.find(m=>m.name==='NO-GPD'))");
             open.evaluate();
             if(open.hasError()){logLine(open.error().toString());QCoreApplication::exit(16);}
         });
         step(460,[window]{
-            window->grabWindow().save(QDir::tempPath()+"/opencode/dnl-details.png");
+            window->grabWindow().save(QDir::tempPath()+"/opencode/dml-details.png");
             QQmlExpression close(qmlContext(window),window,"detailsPanel.close();ru=true");
             close.evaluate();window->resize(840,560);
         });
         step(490,[window,&bridge,&tmp]{
-            window->grabWindow().save(QDir::tempPath()+"/opencode/dnl-browser-ru.png");
+            window->grabWindow().save(QDir::tempPath()+"/opencode/dml-browser-ru.png");
             logLine("Browser search, installed filter, numeric sorting, details and drop validation passed");
             try {
                 Store s(tmp.path());
@@ -691,15 +691,15 @@ int main(int argc,char **argv) {
         });
         step(950,[window]{
             if(window->property("page")!="diagnostics"){logLine("Diagnostics page failed");QCoreApplication::exit(19);return;}
-            window->grabWindow().save(QDir::tempPath()+"/opencode/dnl-diagnostics-ru.png");
+            window->grabWindow().save(QDir::tempPath()+"/opencode/dml-diagnostics-ru.png");
             window->setProperty("ru",false);window->resize(1150,760);
         });
         step(450,[window]{
-            window->grabWindow().save(QDir::tempPath()+"/opencode/dnl-diagnostics.png");
+            window->grabWindow().save(QDir::tempPath()+"/opencode/dml-diagnostics.png");
             window->setProperty("diagnosticTab",1);
         });
         step(400,[window,&bridge]{
-            window->grabWindow().save(QDir::tempPath()+"/opencode/dnl-errors.png");
+            window->grabWindow().save(QDir::tempPath()+"/opencode/dml-errors.png");
             bridge.run("switch","dunlun","");
         });
         step(670,[window]{
@@ -708,19 +708,19 @@ int main(int argc,char **argv) {
             if(open.hasError()){logLine(open.error().toString());QCoreApplication::exit(20);}
         });
         step(470,[window]{
-            window->grabWindow().save(QDir::tempPath()+"/opencode/dnl-versions.png");
+            window->grabWindow().save(QDir::tempPath()+"/opencode/dml-versions.png");
             QQmlExpression share(qmlContext(window),window,"picker.close();go('packs');exporting='dunlun';send('share',exporting)");
             share.evaluate();
             if(share.hasError()){logLine(share.error().toString());QCoreApplication::exit(21);}
         });
         step(610,[window]{
-            window->grabWindow().save(QDir::tempPath()+"/opencode/dnl-share.png");
+            window->grabWindow().save(QDir::tempPath()+"/opencode/dml-share.png");
             QQmlExpression receive(qmlContext(window),window,"if(!shareBox.visible || !shareBox.code)throw Error('Missing code');shareBox.close();ru=true;codeField.text=shareBox.code;receive.open()");
             receive.evaluate();window->resize(840,560);
             if(receive.hasError()){logLine(receive.error().toString());QCoreApplication::exit(22);}
         });
         step(500,[window]{
-            window->grabWindow().save(QDir::tempPath()+"/opencode/dnl-import-ru.png");
+            window->grabWindow().save(QDir::tempPath()+"/opencode/dml-import-ru.png");
             QQmlExpression preview(qmlContext(window),window,"previewCode.click()");
             preview.evaluate();
             if(preview.hasError()){logLine(preview.error().toString());QCoreApplication::exit(23);}
@@ -729,7 +729,7 @@ int main(int argc,char **argv) {
             if(window->property("page")!="preview" || window->property("packName")!="dunlun 2"){
                 logLine("Preview name collision failed");QCoreApplication::exit(24);return;
             }
-            window->grabWindow().save(QDir::tempPath()+"/opencode/dnl-shared-preview.png");
+            window->grabWindow().save(QDir::tempPath()+"/opencode/dml-shared-preview.png");
             logLine("PASS");QCoreApplication::quit();
         });
     }

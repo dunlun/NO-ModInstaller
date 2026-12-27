@@ -5,15 +5,15 @@ using System.Reflection;
 using System.Windows.Forms;
 
 [assembly: AssemblyVersion("0.9.4.0")]
-[assembly: AssemblyTitle("DNL — DunluN's Mod Launcher")]
+[assembly: AssemblyTitle("DML — DunluN's Mod Launcher")]
 static class QtBridge {
     internal const string Version="0.9.4";
     [STAThread] static int Main(string[] args) {
         if(LauncherSwap.Handle(args)) return 0;
         try {
-            string app=Path.Combine(Environment.GetEnvironmentVariable("LOCALAPPDATA"),"Programs","DNL","DNL.exe");
-            string folder=Microsoft.Win32.Registry.GetValue(@"HKEY_CURRENT_USER\Software\dunlun\DNL","InstallDir",null) as string;
-            if(!String.IsNullOrEmpty(folder) && File.Exists(Path.Combine(folder,"DNL.exe"))) app=Path.Combine(folder,"DNL.exe");
+            string app=Path.Combine(Environment.GetEnvironmentVariable("LOCALAPPDATA"),"Programs","DML","DML.exe");
+            string folder=Microsoft.Win32.Registry.GetValue(@"HKEY_CURRENT_USER\Software\dunlun\DML","InstallDir",null) as string;
+            if(!String.IsNullOrEmpty(folder) && File.Exists(Path.Combine(folder,"DML.exe"))) app=Path.Combine(folder,"DML.exe");
             if(File.Exists(app)) {
                 var v=FileVersionInfo.GetVersionInfo(app);
                 if(v.FileMajorPart==0 && new Version(v.FileMajorPart,v.FileMinorPart,v.FileBuildPart)>=new Version(Version)) {
@@ -32,6 +32,6 @@ static class QtBridge {
                 }
             } finally {try {File.Delete(setup);} catch(IOException) {}}
             return 0;
-        } catch(Exception e) {MessageBox.Show(e.Message,"DNL");return 1;}
+        } catch(Exception e) {MessageBox.Show(e.Message,"DML");return 1;}
     }
 }
