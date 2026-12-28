@@ -1,4 +1,6 @@
 #include "Engine.h"
+#include "AppPaths.h"
+#include "BuildVersion.h"
 #include <QtNetwork>
 #include <QtConcurrent>
 using namespace fs;
@@ -18,7 +20,7 @@ static bool newer(QString a,QString b) {
 static QByteArray get(QString url,int limit,std::function<void(qint64,qint64)> report={}) {
     QNetworkAccessManager net;
     QNetworkRequest req{QUrl(url)};
-    req.setRawHeader("User-Agent","DNL/0.9.4");
+    req.setRawHeader("User-Agent",QByteArray("DML/")+Build::version);
     req.setTransferTimeout(limit<=4194304?6000:20000);
     auto reply=net.get(req);
     if(report) QObject::connect(reply,&QNetworkReply::downloadProgress,reply,report);
@@ -43,7 +45,7 @@ static Object latest(QString repo) {
 }
 QByteArray Engine::download(QString url,QString digest,int index,int count) {
     require(matches(digest,"[a-f0-9]{64}") && url.startsWith("https://github.com/"),"Invalid release checksum.");
-    auto file=QDir::fromNativeSeparators(qEnvironmentVariable("LOCALAPPDATA"))+"/NO-ModInstaller/cache/"+digest+"."+url.section('.',-1);
+    auto file=AppPaths::cache()+"/"+digest+"."+url.section('.',-1);
     auto valid=[&](const QByteArray &b){return QCryptographicHash::hash(b,QCryptographicHash::Sha256).toHex()==digest.toLatin1();};
     auto name=url.section('/',-1);
     if(QFile::exists(file)) {
@@ -324,14 +326,14 @@ void Engine::loadPack(QString file) {
     list.removeDuplicates();preview=list;previewName=str(p,"name");pinned.clear();
 }
 
-// DNL1 identifiers are permanent. Append new entries without reordering old ones.
+// DML1 identifiers are permanent. Append new entries without reordering old ones.
 static const QStringList shareIds={aryx,"Blueprinter","CNO-EVIL","CNO-Extensions","Input Device Lock",
                                   "Loadout Camera",gpd,"NO-HOTAS","NOControllerVibration"};
 static constexpr auto encoding=QByteArray::Base64UrlEncoding|QByteArray::OmitTrailingEquals;
 static QString packCode(QByteArray data) {
     // Detect copy/paste mistakes. Only the launcher's catalog can supply download URLs.
     auto check=QCryptographicHash::hash(data,QCryptographicHash::Sha256).left(4);
-    return "DNL1-"+QString::fromLatin1((data+check).toBase64(encoding));
+    return "DML1-"+QString::fromLatin1((data+check).toBase64(encoding));
 }
 Object Engine::sharePack(const Store &s,QString name) const {
     auto display=name=="My original setup"?QString("default"):name;
@@ -358,9 +360,9 @@ Object Engine::sharePack(const Store &s,QString name) const {
             {"exact",canPin && !included.isEmpty()?packCode(exact):QString()}};
 }
 void Engine::loadCode(const Store &s,QString code,bool useCurrent,bool online) {
-    const QString invalid="Invalid or incomplete DNL code.";
+    const QString invalid="Invalid or incomplete DML code.";
     code=code.trimmed();
-    require(code.size()<=1024 && code.startsWith("DNL1-"),invalid);
+    require(code.size()<=1024 && code.startsWith("DML1-"),invalid);
     auto bytes=QByteArray::fromBase64(code.mid(5).toLatin1(),encoding|QByteArray::AbortOnBase64DecodingErrors);
     require(bytes.size()>6 && packCode(bytes.chopped(4))==code,invalid);
     auto parts=bytes.chopped(4).split('|');
@@ -521,20 +523,23 @@ void Engine::loader(Store &s) {
 }
 void Engine::checkLauncher() {
     update={};
+    if(QString(Build::channel)=="development") return;
     auto releases=QJsonDocument::fromJson(get("https://api.github.com/repos/dunlun/NO-ModInstaller/releases?per_page=30",4194304));
     require(releases.isArray(),"Invalid release feed.");
-    update=betaUpdate(releases.array());
+    update=launcherUpdate(releases.array(),Build::version,Build::channel,AppPaths::portable());
 }
-Object Engine::betaUpdate(const Array &releases) {
-    // GitHub's latest endpoint excludes betas and still points at the old 2.x series.
+Object Engine::launcherUpdate(const Array &releases,QString current,QString channel,bool portable) {
     Object result;
-    QString current="0.9.4";
+    if(channel!="stable" && channel!="beta") return result;
+    const QString asset=portable?"DML-Portable.zip":"DML-Setup.exe";
     for(auto entry:releases) {
         auto r=entry.toObject();
         auto tag=str(r,"tag_name");
-        if(r["draft"].toBool(true) || !r["prerelease"].toBool() ||
-           !matches(tag,"v0\\.\\d+\\.\\d+") || !newer(tag.mid(1),current)) continue;
-        for(auto a:releaseFiles("dunlun/NO-ModInstaller",r,"exe")) if(str(a.toObject(),"name")=="DNL-Setup.exe") {
+        if(r["draft"].toBool(true) || !r["prerelease"].isBool() ||
+           !matches(tag,"v\\d+\\.\\d+\\.\\d+") || !newer(tag.mid(1),current)) continue;
+        const bool beta=tag.startsWith("v0.");
+        if(beta!=r["prerelease"].toBool() || (beta && channel!="beta")) continue;
+        for(auto a:releaseFiles("dunlun/NO-ModInstaller",r,"exe|zip")) if(str(a.toObject(),"name")==asset) {
             result=a.toObject();result["tag"]=tag;current=tag.mid(1);
         }
     }
@@ -542,10 +547,10 @@ Object Engine::betaUpdate(const Array &releases) {
 }
 void Engine::run(QString op,QString arg,QString value) {
     if(op=="check") {progress("check","GitHub",0,-1,1,1);checkLauncher();return;}
-    if(op=="upgrade" && !update.isEmpty()) {
+    if(op=="upgrade" && !update.isEmpty() && !AppPaths::portable()) {
         auto file=QDir::tempPath()+"/NO-Qt-"+id()+".exe";
         auto bytes=download(str(update,"url"),str(update,"sha256"));
-        progress("install","DNL",0,-1,1,1);
+        progress("install","DML",0,-1,1,1);
         write(file,bytes);installer=file;return;
     }
     Store s(path);

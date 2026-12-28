@@ -1,0 +1,62 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 1280 1280">
+<title>Banking jet</title>
+<defs>
+  <linearGradient id="glass" x1="20%" y1="0%" x2="72%" y2="100%">
+    <stop stop-color="#EDFFFA"/><stop offset=".18" stop-color="#5BEACC"/>
+    <stop offset=".53" stop-color="#218C87"/><stop offset="1" stop-color="#102A39"/>
+  </linearGradient>
+  <linearGradient id="hull" x1="15%" y1="36%" x2="79%" y2="76%">
+    <stop stop-color="#EDFFFA"/><stop offset=".34" stop-color="#5BEACC"/>
+    <stop offset="1" stop-color="#218C87"/>
+  </linearGradient>
+  <linearGradient id="nose" x1="40%" y1="24%" x2="68%" y2="90%">
+    <stop stop-color="#218C87"/><stop offset=".39" stop-color="#5BEACC"/>
+    <stop offset=".42" stop-color="#EDFFFA"/><stop offset=".53" stop-color="#5BEACC"/>
+    <stop offset="1" stop-color="#218C87"/>
+  </linearGradient>
+</defs>
+<rect id="tile" x="150" y="150" width="980" height="980" rx="220" fill="#0B1C29"/>
+<g transform="translate(164 113)" stroke-linejoin="round" stroke-linecap="round">
+  <g id="tail">
+    <path d="M413 406L440 239L461 246L460 369L449 422Z" fill="#218C87" stroke="#5BEACC" stroke-width="9"/>
+    <path d="M415 401L440 239L452 243L432 404Z" fill="#EDFFFA"/>
+    <path d="M570 591L645 595L773 624L778 642L613 628L573 635Z" fill="#218C87" stroke="#5BEACC" stroke-width="8"/>
+    <path d="M590 595L643 591L772 621L774 631L622 611Z" fill="#EDFFFA"/>
+  </g>
+  <g id="far-wing">
+    <path d="M155 140L202 175L375 382L446 395L486 449L323 476L282 395L299 370Z" fill="#5BEACC"/>
+    <path d="M155 140L202 175L375 382L325 351Z" fill="#EDFFFA"/>
+    <path d="M189 189L302 321L347 364L305 349Z" fill="#218C87"/>
+    <path d="M300 370L374 394L429 408L328 449L282 395Z" fill="#218C87"/>
+    <path d="M283 395L264 452L283 494L344 453Z" fill="#0B1C29" stroke="#5BEACC" stroke-width="10"/>
+  </g>
+  <path id="intake" d="M431 588L412 632L408 657L464 701L514 701L572 681L546 612Z" fill="#0B1C29" stroke="#5BEACC" stroke-width="11"/>
+  <path d="M422 642L485 617L537 674L466 692L508 666L482 638Z" fill="#102A39"/>
+  <path id="fuselage" d="M168 608Q172 543 279 474L326 450L288 396L311 373L416 391Q489 394 524 483L550 503Q612 538 603 592L582 649L558 686L511 676L455 614L298 634Q201 645 168 608Z" fill="url(#hull)"/>
+  <path d="M286 395L300 373L379 380L433 391Q484 403 516 474L451 435L346 442Z" fill="#EDFFFA"/>
+  <path d="M284 393L326 450L390 428L327 427Z" fill="#218C87"/>
+  <path d="M173 611L311 578L494 481L450 615L302 633Q213 645 173 611Z" fill="#218C87"/>
+  <path d="M207 574L277 480L335 448L411 428L365 475Z" fill="#EDFFFA"/>
+  <path d="M168 606Q174 542 296 486Q364 461 383 512Q369 574 312 626Q211 643 168 606Z" fill="url(#nose)"/>
+  <path d="M169 605Q200 543 301 504Q330 493 352 506Q306 511 169 605Z" fill="#102A39" opacity=".8"/>
+  <path d="M172 607Q235 560 351 508Q289 552 172 607Z" fill="#EDFFFA"/>
+  <path d="M171 606Q188 631 296 633L451 614" fill="none" stroke="#5BEACC" stroke-width="10"/>
+  <path d="M382 572L442 549L429 565L376 585Z" fill="#102A39"/>
+  <g id="near-wing">
+    <path d="M487 481L541 497Q618 544 598 603L580 643L792 884L806 916L563 686L509 674L450 611Z" fill="#218C87"/>
+    <path d="M487 481L546 502L590 558L561 548L529 571L472 607L508 674L451 612Z" fill="#5BEACC"/>
+    <path d="M505 493L537 557L475 598Z" fill="#EDFFFA"/>
+    <path d="M541 515L590 564L562 611L553 567Z" fill="#102A39" opacity=".63"/>
+    <path d="M473 608L523 664L574 677L806 916L564 693L504 678L450 611Z" fill="#EDFFFA"/>
+    <path d="M534 572L580 644L792 884L806 916L566 674Z" fill="#5BEACC"/>
+    <path d="M579 643L792 884L806 916L712 792Z" fill="#EDFFFA"/>
+    <path d="M562 674L523 660L495 613L536 589Z" fill="#102A39" opacity=".52"/>
+  </g>
+  <g id="canopy">
+    <path d="M348 471Q425 399 476 442Q524 497 431 549L386 530Q391 487 348 471Z" fill="#102A39"/>
+    <path d="M366 470Q432 412 471 448Q504 486 428 534L402 522Q401 486 366 470Z" fill="url(#glass)"/>
+    <path d="M412 442Q465 460 448 518" fill="none" stroke="#102A39" stroke-width="12"/>
+    <path d="M377 469Q430 423 468 448Q436 438 391 478ZM398 488L431 470L406 501Z" fill="#EDFFFA"/>
+  </g>
+</g>
+</svg>

@@ -1,0 +1,21 @@
+{
+  "qt": "6.11.3",
+  "mingw": "13.1.0",
+  "nsis": "3.0.4.1",
+  "mirrors": ["https://mirrors.dotsrc.org/qtproject", "https://qt.mirror.constant.com", "https://download.qt.io"],
+  "modulePath": "qt6_6113/qt6_6113_mingw/qt.qt6.6113.win64_mingw/6.11.3-0-202610220312{0}-Windows-Windows_11_24H2-Mingw-Windows-Windows_11_24H2-X86_64.7z",
+  "compilerPath": "tools_mingw1310/qt.tools.win64_mingw1310/13.1.0-202407240918mingw1310.7z",
+  "modules": {
+    "qtbase": "643531b7858fd8e0b4cd1ffe65bd5c134c4f6d246803c80a09c80e28796a6c83",
+    "qtdeclarative": "1e50df78b08286d0e69cceca484e610e961340153a36677f1f694291b1655fe1",
+    "qtsvg": "f9c7f9d1032b3a19a1f717608d26a46973dd2821f82a7af39574169d7f204fdf",
+    "qttools": "3298a02a2e58172e3ea2dd29f5ca326076d0a2b72140896ff5ea357ee8cb65e4",
+    "qttranslations": "4f3a3dce75b0df9a941ac34753cb23db659008079f2e183f896f50407b1829d1",
+    "mingw1310": "a7b502294a903b64fccd4a41ba39f48d3f6c9a5ece167f0cfaeac920d15b344f"
+  },
+  "archives": [
+    {"name":"nsis.7z","url":"https://github.com/electron-userland/electron-builder-binaries/releases/download/nsis-3.0.4.1/nsis-3.0.4.1.7z","sha256":"9877DF902530F96357D13A7A31AE2B9DF67F48B11FFC9A1700A7C961574EC5FA"},
+    {"name":"miniz-3.1.2.zip","url":"https://github.com/richgel999/miniz/releases/download/3.1.2/miniz-3.1.2.zip","sha256":"f0446d863f9c19926ad9483c523fdc42e42b8d4a6a431d27e09d49c79a140d9a"},
+    {"name":"Vulkan-Headers-1.4.321.tar.gz","url":"https://codeload.github.com/KhronosGroup/Vulkan-Headers/tar.gz/refs/tags/v1.4.321","sha256":"7c1874f9186d9e7d5245e279cdccaa77a66ed8f52871b428630aeb771dc7623c"}
+  ]
+}

@@ -1,45 +1,87 @@
-param([string]$Repository = 'dunlun/NO-ModInstaller', [version]$Version = '1.5.0', [switch]$Test)
-$ErrorActionPreference = 'Stop'
-if ($Repository -and $Repository -notmatch '^[\w.-]+/[\w.-]+$') { throw 'Use owner/repo' }
-Add-Type -AssemblyName System.IO.Compression.FileSystem
-Add-Type -AssemblyName System.Drawing
-Push-Location $PSScriptRoot
+#requires -Version 5.1
+[CmdletBinding(DefaultParameterSetName='Build')]
+param(
+    [Parameter(ParameterSetName='Build')][ValidateSet('All','Installer','Portable')][string]$Package='All',
+    [Parameter(ParameterSetName='Compile',Mandatory)][switch]$BuildOnly,
+    [Parameter(ParameterSetName='Setup',Mandatory)][switch]$SetupOnly,
+    [Parameter(ParameterSetName='Clean',Mandatory)][switch]$Clean,
+    [Parameter(ParameterSetName='Reset',Mandatory)][switch]$CleanAll,
+    [Parameter(ParameterSetName='Build')][string]$ReleaseTag,
+    [Parameter(ParameterSetName='Build')][Parameter(ParameterSetName='Compile')][switch]$Test,
+    [Parameter(ParameterSetName='Build')][Parameter(ParameterSetName='Compile')][switch]$SmokeOnly,
+    [switch]$Offline,
+    [switch]$StockPlatformPlugin,
+    [string]$ToolsRoot
+)
+$ErrorActionPreference='Stop'
+if($SmokeOnly -and (!$Test -or $ReleaseTag)){throw 'Use -SmokeOnly with -Test on non-release builds.'}
+$root=$PSScriptRoot
+if(!$ToolsRoot){$ToolsRoot="$root\.build"}
+$qt="$root\qt"
+$dist="$root\dist"
+if($StockPlatformPlugin){$dist="$dist\stock"}
+$ToolsRoot=$ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($ToolsRoot)
+if($Clean -or $CleanAll){
+    if($ToolsRoot -ne "$root\.build"){throw 'Clean only operates on the repository .build directory.'}
+    $targets=if($CleanAll){'.build'}else{'.build\work','.build\logs'}
+    foreach($path in $targets){
+        if(Test-Path -LiteralPath "$root\$path"){Remove-Item -LiteralPath "$root\$path" -Recurse -Force}
+    }
+    return
+}
+. "$root\build\Version.ps1"
+New-Item $ToolsRoot,"$ToolsRoot\logs" -ItemType Directory -Force | Out-Null
+$oldPath=$env:PATH
+$drive=$null
+$work=$null
+Start-Transcript -Path "$ToolsRoot\logs\build.log" -Force | Out-Null
 try {
-    $out = New-Item dist -ItemType Directory -Force
-    "$Version`n$Repository" | Set-Content dist/feed.txt -Encoding ASCII
-    $argsCsc = @('/nologo','/codepage:65001','/optimize+','/platform:x64','/r:System.IO.Compression.dll','/r:System.Web.Extensions.dll','/resource:dist\feed.txt,feed','Launcher.cs','Profiles.cs','Language.cs')
-    $argsCsc += 'QuickGuide.cs','Theme.cs','ModLibrary.cs','Inventory.cs','WindowLayout.cs','LauncherUpdate.cs'
-    $argsCsc += 'PackManagement.cs','PackManager.cs','GitHubImport.cs','PackPreview.cs'
-    $argsCsc += 'Updates.cs','UpdateWindow.cs','/resource:catalog.json,mods','Sharing.cs','/resource:dunlun.json,preset'
-    # Embed the same delta emblem in Explorer, the taskbar and the title bar.
-    $image = New-Object Drawing.Bitmap 64,64
-    $canvas = [Drawing.Graphics]::FromImage($image)
-    $mint = [Drawing.SolidBrush]::new([Drawing.Color]::FromArgb(89,229,197))
-    $png = New-Object IO.MemoryStream
-    $ico = [IO.BinaryWriter]::new([IO.File]::Create("$out\launcher.ico"))
+    # qmake's private-header build and MinGW make need short, space-free paths.
+    if($ToolsRoot.Length -gt 48 -or $ToolsRoot -match '[^a-zA-Z0-9:\\._-]'){
+        foreach($n in 90..68){
+            $letter=[char]$n
+            if(Get-PSDrive -Name $letter -ErrorAction SilentlyContinue){continue}
+            subst.exe "${letter}:" $ToolsRoot
+            if(!$LASTEXITCODE){$drive="${letter}:";break}
+        }
+        if(!$drive){throw 'No free drive letter for build tools. Pass a short -ToolsRoot path.'}
+        $ToolsRoot=$drive
+    }
+    $tools=& "$root\build\Environment.ps1" -ToolsRoot "$ToolsRoot\." -Offline:$Offline
+    $sdk=$tools.Sdk
+    $mingw=$tools.Mingw
+    $nsis=$tools.Nsis
+    $sevenZip=$tools.SevenZip
+    $env:PATH="$sdk\bin;$mingw\bin;$oldPath"
+    if($StockPlatformPlugin){
+        $file="$sdk\plugins\platforms\qwindows.dll"
+        $plugin=[pscustomobject]@{Path=$file;Hash=(Get-FileHash $file).Hash}
+    }else{
+        $plugin=& "$qt\platform-plugin\build.ps1" -ToolsRoot "$ToolsRoot\." -Sdk $sdk -Mingw $mingw
+    }
+    if($SetupOnly){return}
+    $work="$ToolsRoot\work\$([guid]::NewGuid().ToString('N').Substring(0,10))"
+    $stage="$work\runtime"
+    New-Item $stage,$dist -ItemType Directory -Force | Out-Null
+    Push-Location $work
     try {
-        $canvas.SmoothingMode = 'AntiAlias'
-        $canvas.Clear([Drawing.Color]::FromArgb(12,17,25))
-        $canvas.TranslateTransform(2,5)
-        $canvas.ScaleTransform(1.25,1.25)
-        $canvas.FillPolygon($mint,[Drawing.Point[]]@('24,0','47,39','28,30','24,14','20,30','1,39'))
-        $canvas.FillPolygon($mint,[Drawing.Point[]]@('24,26','30,43','24,40','18,43'))
-        $image.Save($png,[Drawing.Imaging.ImageFormat]::Png)
-        $ico.Write([byte[]](0,0,1,0,1,0,64,64,0,0,1,0,32,0))
-        $ico.Write([int]$png.Length)
-        $ico.Write([int]22)
-        $ico.Write($png.ToArray())
-    } finally {
-        $ico.Dispose(); $png.Dispose(); $mint.Dispose(); $canvas.Dispose(); $image.Dispose()
-    }
-    $argsCsc += '/win32icon:dist\launcher.ico'
-    $compiler = "$env:windir\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
-    & $compiler /target:winexe /out:dist\NO-ModInstaller.exe @argsCsc
-    if ($LASTEXITCODE) { throw 'Compile failed' }
-    if ($Test) {
-        & $compiler /main:Tests /out:dist\Tests.exe @argsCsc Tests.cs
-        if ($LASTEXITCODE) { throw 'Test compile failed' }
-        & .\dist\Tests.exe
-        if ($LASTEXITCODE) { throw 'Tests failed' }
-    }
-} finally { Pop-Location }
+        . "$root\build\Compile.ps1"
+        . "$root\build\Deploy.ps1"
+        if(!$BuildOnly){. "$root\build\Package.ps1"}
+        # Test against the deployed runtime, without the SDK masking missing DLLs.
+        $env:PATH=$oldPath
+        if($Test){. "$root\build\Test.ps1"}
+        $out="$dist\qt"
+        if(Test-Path $out){Remove-Item -LiteralPath $out -Recurse -Force}
+        Copy-Item $stage $out -Recurse
+        if(!$BuildOnly){
+            foreach($file in $artifacts+@('SHA256SUMS.txt')){Copy-Item $file $dist -Force}
+        }
+        Write-Host "DML $displayVersion built in $dist"
+    } finally {Pop-Location}
+} finally {
+    $env:PATH=$oldPath
+    if($work -and (Test-Path $work)){Remove-Item -LiteralPath $work -Recurse -Force}
+    if($drive){subst.exe $drive /D}
+    Stop-Transcript | Out-Null
+}
