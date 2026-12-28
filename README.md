@@ -73,7 +73,8 @@ The top bar tracks the current file. It shows bytes received and a percentage wh
 | What to update | Where to click |
 | --- | --- |
 | Mods in the active pack | **Mod updates** → **Update** or **Update all** |
-| DML 0.x Beta | **Update launcher** at the bottom left |
+| Released DML | **Update launcher** at the bottom left. Portable copies open the ZIP download. |
+| DNL 0.9.4 → DML | Close DNL and install or extract DML separately. |
 | Earlier Qt 2.x releases | [Run the beta installer](https://github.com/dunlun/NO-ModInstaller/releases/download/v0.9.4/DNL-Setup.exe) once |
 
 ## Preview and share modpacks
@@ -112,6 +113,8 @@ Open **Modpacks → dunlun pack** to review nine optional plugins. Click **GitHu
 В разделе **Диагностика** проверьте загрузчик, возможные дубликаты DLL и зависимости активной сборки. **Найти мод** откроет каталог. Ошибки и предупреждения из локального журнала BepInEx показаны отдельно: они могут относиться к другой сборке.
 
 ![Управление сборками на русском языке в компактном окне](qt/packs-ru.png)
+
+**Портативная версия DML:** распакуйте `DML-Portable.zip` в отдельную папку с правом записи. Оставьте `portable.flag` рядом с `DML.exe`. Настройки и кэш хранятся в `data`, а сборки и резервные копии — в папке игры. Для обновления закройте DML и распакуйте новый архив поверх старой версии, сохранив `data`.
 
 ## Build from source
 
