@@ -1,19 +1,24 @@
+param(
+    [string]$Installer="$PSScriptRoot\..\dist\DML-Setup.exe",
+    [string]$Runtime="$PSScriptRoot\..\dist\qt",
+    [string]$Workspace="$PSScriptRoot\..\.build\work"
+)
 $ErrorActionPreference='Stop'
-$dist="$(Split-Path $PSScriptRoot)\dist"
-$expected=(Get-FileHash "$dist\qt\DML.exe").Hash
-$work=New-Item -ItemType Directory "$env:TEMP\opencode\upgrade-$([guid]::NewGuid().ToString('N'))"
+$expected=(Get-FileHash "$Runtime\DML.exe").Hash
+$work=New-Item -ItemType Directory "$Workspace\upgrade-$([guid]::NewGuid().ToString('N'))" -Force
 $qt="$work\Custom folder\DML"
 $previous="$qt\NO-ModInstaller-Qt.exe"
 
 function Install-DML {
-    $p=Start-Process "$dist\DML-Setup.exe" -ArgumentList "/S /D=$qt" -PassThru -Wait
+    $p=Start-Process $Installer -ArgumentList "/S /D=$qt" -PassThru -Wait
     if($p.ExitCode -or (Get-FileHash "$qt\DML.exe").Hash -ne $expected){throw 'Setup failed'}
 }
 
 try {
     Install-DML
     if(Test-Path $previous){throw 'Unexpected earlier Qt executable on fresh install'}
-    $p=Start-Process "$qt\DML.exe" -ArgumentList '--test' -PassThru -Wait
+    if(Test-Path "$qt\portable.flag"){throw 'Portable marker in installed runtime'}
+    $p=Start-Process "$qt\DML.exe" -ArgumentList '--smoke-test' -PassThru -Wait
     if($p.ExitCode){throw 'Qt smoke test failed'}
     'Isolated install and Qt smoke test passed'
 

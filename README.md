@@ -115,10 +115,12 @@ Open **Modpacks → dunlun pack** to review nine optional plugins. Click **GitHu
 
 ## Build from source
 
-On Windows x64, run this from the repository root to download the build tools, compile DML and create `dist\DML-Setup.exe`:
+On Windows x64, run this from the repository root to provision `.build/` and create `dist\DML-Setup.exe`, `dist\DML-Portable.zip` and `dist\SHA256SUMS.txt`:
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File .\qt\setup-build.ps1 -Build
+powershell -NoProfile -ExecutionPolicy Bypass -File .\build.ps1
 ```
 
-[Build options and tests](qt/README.md#build) · [Mod catalog](catalog.json) · [Translations](qt/translations/README.md) · [Licenses and Qt sources](qt/licenses/README.md)
+For portable use, extract the ZIP into its own writable folder. Keep `portable.flag` beside `DML.exe`. Preferences and downloads stay in `data/`; profiles and backups stay with the game. To update, close DML and extract the new ZIP over the old files, keeping `data/`. Development builds do not check for launcher updates.
+
+[Build options and tests](qt/README.md#build) · [Releasing](docs/RELEASING.md) · [Mod catalog](catalog.json) · [Translations](qt/translations/README.md) · [Licenses and Qt sources](qt/licenses/README.md)

@@ -1,4 +1,6 @@
 #include "Engine.h"
+#include "AppPaths.h"
+#include "BuildVersion.h"
 #include "Languages.h"
 #include "WindowDecoration.h"
 #include <QtConcurrent>
@@ -44,7 +46,7 @@ static QByteArray sampleZip(const char *filename) {
     QByteArray data(static_cast<const char*>(p),n);
     mz_free(p);return data;
 }
-static void tests(Engine &e,QString root) {
+static void offlineTests(QString root) {
     {
         QSettings prefs(root+"/language.ini",QSettings::IniFormat);
         prefs.setValue("Language","RUS");
@@ -61,12 +63,21 @@ static void tests(Engine &e,QString root) {
     }
     auto release=[](QString tag,bool beta=true,bool draft=false){
         Object asset{{"name","DML-Setup.exe"},{"digest","sha256:"+QString(64,'a')},{"size",100}};
-        return Object{{"tag_name",tag},{"draft",draft},{"prerelease",beta},{"assets",Array{asset}}};
+        auto zip=asset;zip["name"]="DML-Portable.zip";
+        return Object{{"tag_name",tag},{"draft",draft},{"prerelease",beta},{"assets",Array{asset,zip}}};
     };
-    require(Engine::betaUpdate({release("v2.3.0",false),release("v2.3.1"),release("v0.9.4"),
-        release("v0.9.5",true,true),release("v0.8.9")}).isEmpty(),"Unexpected beta update");
-    require(Engine::betaUpdate({release("v0.10.0"),release("v0.9.9")})["tag"]=="v0.10.0","Beta ordering");
-    logLine("Beta channel filtering and version ordering passed");
+    Array feed{release("v0.10.0"),release("v0.9.9"),release("v1.1.0"),release("v2.0.0",false,true)};
+    require(Engine::launcherUpdate(feed,"0.9.5","beta",false)["tag"]=="v0.10.0","Beta ordering");
+    feed.append(release("v1.0.0",false));
+    auto portable=Engine::launcherUpdate(feed,"0.9.5","beta",true);
+    require(portable["tag"]=="v1.0.0" && portable["name"]=="DML-Portable.zip","Portable graduation");
+    require(Engine::launcherUpdate(feed,"1.0.0","stable",false).isEmpty() &&
+        Engine::launcherUpdate(feed,"0.9.5","development",false).isEmpty(),"Unexpected testing update");
+    feed.append(release("v1.0.1",false));
+    require(Engine::launcherUpdate(feed,"1.0.0","stable",false)["name"]=="DML-Setup.exe","Stable update");
+    logLine("Update channels, version ordering and package selection passed");
+}
+static void tests(Engine &e,QString root) {
     e.path=root;
     mkdir(root+"/NuclearOption_Data");write(root+"/NuclearOption.exe","test");
     Store s(root);
@@ -282,13 +293,17 @@ class Controller: public QObject {
     Engine engine;
     Object snapshot;
     bool running=false;
-    QSettings prefs{"HKEY_CURRENT_USER\\Software\\dunlun\\NO-ModInstaller",QSettings::NativeFormat};
+    QSettings prefs=AppPaths::settings();
 public:
     QSettings &settings() { return prefs; }
     bool test=false;
-    void start(QString root) {
+    void start(QString root,bool smoke) {
         test=!root.isEmpty();
-        if(test) {tests(engine,root);Store s(root);snapshot=engine.state(s);}
+        if(test) {
+            offlineTests(root);
+            if(smoke) return;
+            tests(engine,root);Store s(root);snapshot=engine.state(s);
+        }
         else {
             engine.path=prefs.value("QtFolder").toString();
             if(!QFile::exists(engine.path+"/NuclearOption.exe")) engine.path=detect();
@@ -344,7 +359,7 @@ public:
         return !a.isEmpty() && QVersionNumber::fromString(a).normalized()==QVersionNumber::fromString(b).normalized();
     }
     Q_INVOKABLE void checkInBackground() {
-        if(test) return;
+        if(test || QString(Build::channel)=="development") return;
         auto watcher=new QFutureWatcher<QString>(this);
         connect(watcher,&QFutureWatcher<QString>::finished,this,[this,watcher]{
             auto tag=watcher->result();watcher->deleteLater();
@@ -397,7 +412,17 @@ signals:
 int main(int argc,char **argv) {
     QGuiApplication app(argc,argv);
     app.setApplicationDisplayName("DML — DunluN's Mod Launcher");
-    bool test=app.arguments().contains("--test");
+    app.setApplicationVersion(Build::display);
+    const bool smoke=app.arguments().contains("--smoke-test");
+    bool test=smoke || app.arguments().contains("--test");
+    if(AppPaths::portable()) {
+        QTemporaryFile probe(AppPaths::data()+"/write-XXXXXX");
+        if(!QDir().mkpath(AppPaths::data()) || !probe.open()) {
+            if(!test) MessageBoxW(nullptr,L"Extract DML to a writable folder before running it.",L"DML",MB_OK);
+            return 30;
+        }
+        qputenv("QML_DISK_CACHE_PATH",QFile::encodeName(AppPaths::cache()+"/qml"));
+    }
     if(test) {
         QDir().mkpath(QDir::tempPath()+"/opencode");
         QFile::remove(logFile());
@@ -416,7 +441,21 @@ int main(int argc,char **argv) {
             require(tmp.isValid(),"Test directory");
             app.setProperty("isolatedTestRoot",tmp.path());
         }
-        bridge.start(test?tmp.path():QString());
+        if(smoke) {
+            require(AppPaths::portable()==app.arguments().contains("--portable"),"Wrong distribution mode");
+            if(AppPaths::portable()) {
+                require(bridge.settings().format()==QSettings::IniFormat &&
+                        AppPaths::cache()==app.applicationDirPath()+"/data/cache","Wrong portable storage");
+                if(app.arguments().contains("--relocated"))
+                    require(bridge.settings().value("SmokeTest")=="persisted","Lost portable settings");
+                else {
+                    bridge.settings().setValue("SmokeTest","persisted");
+                    bridge.settings().sync();
+                    require(bridge.settings().status()==QSettings::NoError,"Could not save portable settings");
+                }
+            }
+        }
+        bridge.start(test?tmp.path():QString(),smoke);
     } catch(QString message) {logLine(message);return 2;}
     WindowDecoration decoration(bridge.settings(),test);
     Languages languages(test?nullptr:&bridge.settings());
@@ -426,11 +465,20 @@ int main(int argc,char **argv) {
     ui.rootContext()->setContextProperty("decoration",&decoration);
     ui.rootContext()->setContextProperty("backend",&bridge);
     ui.rootContext()->setContextProperty("testing",test);
+    ui.rootContext()->setContextProperty("portableMode",AppPaths::portable());
+    ui.rootContext()->setContextProperty("updatesEnabled",QString(Build::channel)!="development");
     ui.load(QUrl("qrc:/Main.qml"));
     if(ui.rootObjects().isEmpty()) return 3;
     auto window=qobject_cast<QQuickWindow*>(ui.rootObjects().first());
     decoration.initialize(window);
     window->show();
+    if(smoke) {
+        QTimer::singleShot(250,&app,[&]{
+            languages.select("ru");
+            app.exit(languages.code()=="ru" && window->isVisible()?0:31);
+        });
+        return app.exec();
+    }
     if(test && app.arguments().contains("--decoration-test")) {
         const QStringList themes{"gruvbox","nord","rose-pine","solarized-light","github-light"};
         const auto directory=QDir::tempPath()+"/opencode/decoration/";

@@ -2,8 +2,8 @@
 
 ## Publishing
 
-After updating `launcher.pro` and the launcher version, tag the exact commit
-and build with `-Package -Test -ReleaseTag v0.x.y`. Push that same tag. The
+After updating `version.json`, tag the exact commit on main
+and follow the [release procedure](../../docs/RELEASING.md). The
 build checks the version, tag and working tree and writes the tagged plugin
 URL to `NOTICES.txt`. Untagged test builds only reference the installed copy.
 Use this in the release description, substituting the actual tag:

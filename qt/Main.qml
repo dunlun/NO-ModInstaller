@@ -265,7 +265,9 @@ ApplicationWindow {
             else if(op==="switch" || op==="asset" || op==="local" || op==="scan") go("home")
             else if(op==="check") {
                 upgradeTag=(db.update||{}).tag||""
-                if(upgradeTag) ask(qsTr("Update launcher"),"DML  0.9.4 Beta   →   "+upgradeTag,"upgrade")
+                if(upgradeTag && portableMode)
+                    ask(qsTr("Update launcher"),qsTr("Download %1, close DML and extract the ZIP over this copy. Keep the data folder.").arg(upgradeTag),"portableUpdate",db.update.url)
+                else if(upgradeTag) ask(qsTr("Update launcher"),"DML  "+Qt.application.version+"   →   "+upgradeTag,"upgrade")
                 else note=Qt.binding(()=>qsTr("DML is up to date."))
             } else if(op==="removeMod") {
                 note=Qt.binding(()=>qsTr("Mod deleted."))
@@ -386,9 +388,11 @@ ApplicationWindow {
                 Nav {text:qsTr("Quick guide");symbol:"\ue897";onClicked:guide.open()}
                 Nav {text:qsTr("Settings");symbol:"\ue713";onClicked:settings.open()}
                 Rectangle {Layout.topMargin:9;Layout.bottomMargin:4;Layout.fillWidth:true;implicitHeight:1;color:scheme.light?surfaces.separator:edge}
-                Caption {text:"DML   /   v0.9.4 Beta";Layout.alignment:Qt.AlignHCenter;Layout.bottomMargin:3}
+                Caption {text:"DML   /   v"+Qt.application.version;Layout.alignment:Qt.AlignHCenter;Layout.maximumWidth:parent.width;Layout.bottomMargin:3
+                    ToolTip.visible:versionHover.hovered;ToolTip.text:Qt.application.version
+                    HoverHandler {id:versionHover}}
                 Btn {text:upgradeTag?qsTr("Update to %1").arg(upgradeTag):qsTr("Update launcher")
-                    primary:!!upgradeTag;Layout.fillWidth:true;onClicked:send("check")
+                    visible:updatesEnabled;primary:!!upgradeTag;Layout.fillWidth:true;onClicked:send("check")
                     ToolTip.visible:hovered;ToolTip.text:qsTr("Check for DML updates")}
             }
         }
@@ -1226,7 +1230,8 @@ ApplicationWindow {
                 Btn {text:prompt.op==="removeMod"?qsTr("Yes"):qsTr("Continue");danger:prompt.op==="removeMod";primary:!danger;enabled:!prompt.edit || !!entry.text.trim()
                     onClicked:{
                         prompt.close()
-                        if(["new","clone","github"].includes(prompt.op)) send(prompt.op,entry.text.trim(),prompt.arg)
+                        if(prompt.op==="portableUpdate") Qt.openUrlExternally(prompt.arg)
+                        else if(["new","clone","github"].includes(prompt.op)) send(prompt.op,entry.text.trim(),prompt.arg)
                         else send(prompt.op,prompt.arg,entry.text.trim())
                     }}
             }

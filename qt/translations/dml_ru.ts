@@ -123,6 +123,10 @@ Replaced files will be backed up. Only install trusted plugins.</source>
         <translation>Обновить лаунчер</translation>
     </message>
     <message>
+        <source>Download %1, close DML and extract the ZIP over this copy. Keep the data folder.</source>
+        <translation>Скачайте %1, закройте DML и распакуйте ZIP поверх этой копии. Сохраните папку data.</translation>
+    </message>
+    <message>
         <source>DML is up to date.</source>
         <translation>Установлена последняя версия DML.</translation>
     </message>

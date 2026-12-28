@@ -2,7 +2,7 @@
 
 This is a separate qmake application. The comparison uses the same cached
 plugin as DML. Use a Windows 11 desktop, not a service session, for visual checks.
-Run `qt\setup-build.ps1` first if the DML SDK is missing.
+Run `.\build.ps1 -SetupOnly` first if the DML SDK is missing.
 
 ```powershell
 .\diagnostics\caption\build.ps1
@@ -33,7 +33,7 @@ The controller is optional: copying this folder out of the repo omits `--dml`.
 For the prebuilt `CaptionProbe.exe`, use the exact Qt 6.11.3 DML SDK:
 
 ```powershell
-$sdk="$env:LOCALAPPDATA\DML-Build\qt-6.11.3"
+$sdk="$pwd\.build\tools\qt-6.11.3"
 $env:PATH="$sdk\bin;$sdk\Tools\mingw1310_64\bin;$env:PATH"
 .\CaptionProbe.exe --dml
 ```

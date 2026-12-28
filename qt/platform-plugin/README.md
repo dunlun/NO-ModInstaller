@@ -25,16 +25,16 @@ deployed for all Windows versions and both decoration preferences.
 
 Use the Windows x64 Qt 6.11.3 MinGW SDK including private headers and MinGW
 13.1.0 x64. Use Windows PowerShell 5.1, curl.exe and tar.exe. In the repository,
-run `.\qt\setup-build.ps1` from the root, then `.\qt\platform-plugin\build.ps1`.
+run `.\build.ps1 -SetupOnly` from the root.
 Alternatively, extract the installed `licenses\qwindows-source.zip` to a
 writable directory. From that directory run:
 
 ```powershell
-$tools="$env:LOCALAPPDATA\DML-Build"
+$tools="$pwd\.build"
 New-Item "$tools\downloads" -ItemType Directory -Force | Out-Null
 Copy-Item Vulkan-Headers-1.4.321.tar.gz "$tools\downloads"
-.\setup-build.ps1 -ToolsRoot $tools -StockPlatformPlugin
-$plugin = .\build.ps1 -ToolsRoot $tools
+.\build\Environment.ps1 -ToolsRoot $tools
+$plugin = .\qt\platform-plugin\build.ps1 -ToolsRoot $tools
 $plugin.Path
 ```
 
@@ -42,7 +42,7 @@ The setup step only prepares tools; `build.ps1` builds the modified plugin.
 Close DML, back up `platforms\qwindows.dll` and replace it with `$plugin.Path`.
 Pass `-Sdk` and `-Mingw` for other SDK/compiler locations. The build verifies
 the Vulkan headers, compiles `src` directly with qmake and caches the result
-under `patched-plugins`. The cache key covers the source paths and contents,
+under `cache\plugins`. The cache key covers the source paths and contents,
 recipe, project, stock DLL, Qt Core/Gui and compiler binaries.
 Delete the reported cache entry to force a rebuild. A missing or corrupt DLL
 or checksum stops deployment. No SDK files are replaced.

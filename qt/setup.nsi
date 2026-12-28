@@ -1,6 +1,11 @@
 Unicode true
 Name "DML — DunluN's Mod Launcher"
-BrandingText "DML   /   0.9.4 Beta"
+BrandingText "DML   /   ${DISPLAY_VERSION}"
+VIProductVersion "${VERSION}.0"
+VIAddVersionKey "ProductVersion" "${DISPLAY_VERSION}"
+VIAddVersionKey "FileVersion" "${VERSION}.0"
+VIAddVersionKey "FileDescription" "DML installer"
+VIAddVersionKey "LegalCopyright" "DML contributors"
 OutFile "DML-Setup.exe"
 RequestExecutionLevel user
 InstallDir "$LOCALAPPDATA\Programs\DML"

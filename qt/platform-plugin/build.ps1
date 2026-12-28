@@ -1,7 +1,7 @@
 #requires -Version 5.1
 param(
-    [string]$ToolsRoot="$env:LOCALAPPDATA\DML-Build",
-    [string]$Sdk="$ToolsRoot\qt-6.11.3",
+    [string]$ToolsRoot="$PSScriptRoot\..\..\.build",
+    [string]$Sdk="$ToolsRoot\tools\qt-6.11.3",
     [string]$Mingw="$Sdk\Tools\mingw1310_64"
 )
 $ErrorActionPreference='Stop'
@@ -11,19 +11,6 @@ $src="$PSScriptRoot\src"
 $project="$PSScriptRoot\plugin.pro"
 $stock="$Sdk\plugins\platforms\qwindows.dll"
 $vkArchive="$downloads\Vulkan-Headers-1.4.321.tar.gz"
-
-function Fetch($file,$url,$hash){
-    if(Test-Path -LiteralPath $file){
-        if((Get-FileHash -LiteralPath $file).Hash -ne $hash){throw "Invalid archive; remove and retry: $file"}
-        return
-    }
-    $part="$file.$([guid]::NewGuid()).part"
-    try {
-        curl.exe -q -fsSL --proto '=https' --retry 2 --connect-timeout 15 --max-time 900 -o $part $url
-        if($LASTEXITCODE -or (Get-FileHash $part).Hash -ne $hash){throw "Cannot verify $url"}
-        Move-Item $part $file
-    } finally {Remove-Item $part -Force -ErrorAction SilentlyContinue}
-}
 
 function Build-Plugin {
     $win='src/plugins/platforms/windows'
@@ -55,9 +42,10 @@ try {
        (& "$Mingw\bin\g++.exe" -dumpmachine) -ne 'x86_64-w64-mingw32'){
         throw 'The caption patch requires Qt 6.11.3 and MinGW 13.1.0 x64.'
     }
-    New-Item $downloads -ItemType Directory -Force | Out-Null
-    Fetch $vkArchive 'https://codeload.github.com/KhronosGroup/Vulkan-Headers/tar.gz/refs/tags/v1.4.321' '7c1874f9186d9e7d5245e279cdccaa77a66ed8f52871b428630aeb771dc7623c'
-    $inputs=@($PSCommandPath,$project,$stock,"$Sdk\bin\Qt6Gui.dll","$Sdk\bin\Qt6Core.dll","$Mingw\bin\g++.exe")
+    $deps=Get-Content "$PSScriptRoot\..\..\build\dependencies.json" -Raw | ConvertFrom-Json
+    $vk=$deps.archives | Where-Object name -eq 'Vulkan-Headers-1.4.321.tar.gz'
+    if((Get-FileHash -LiteralPath $vkArchive).Hash -ne $vk.sha256){throw 'Invalid Vulkan headers'}
+    $inputs=@($PSCommandPath,$project,$vkArchive,$stock,"$Sdk\bin\Qt6Gui.dll","$Sdk\bin\Qt6Core.dll","$Mingw\bin\g++.exe")
     $identity=($inputs | ForEach-Object {(Get-FileHash -LiteralPath $_).Hash}) -join ':'
     Get-ChildItem $src -File -Recurse | Sort-Object FullName | ForEach-Object {
         $identity+=":$($_.FullName.Substring($src.Length)): $((Get-FileHash -LiteralPath $_.FullName).Hash)"
@@ -65,11 +53,11 @@ try {
     $sha=[Security.Cryptography.SHA256]::Create()
     try {$key=[BitConverter]::ToString($sha.ComputeHash([Text.Encoding]::ASCII.GetBytes($identity))).Replace('-','')}
     finally {$sha.Dispose()}
-    $parent="$ToolsRoot\patched-plugins\qt-6.11.3-mingw1310-x64"
+    $parent="$ToolsRoot\cache\plugins"
     $cache="$parent\$($key.Substring(0,20))"
     if(!(Test-Path $cache)){
         Write-Host "Building patched Qt Windows plugin: $cache"
-        $work=New-Item -ItemType Directory "$env:TEMP\opencode\qp-$([guid]::NewGuid().ToString('N').Substring(0,10))" -Force
+        $work=New-Item -ItemType Directory "$ToolsRoot\work\qp-$([guid]::NewGuid().ToString('N').Substring(0,10))" -Force
         $pending="$parent\$([guid]::NewGuid())"
         Push-Location $work
         try {

@@ -1,4 +1,4 @@
-param([string]$Sdk="$env:LOCALAPPDATA\DML-Build\qt-6.11.3",[switch]$ComparePlugin)
+param([string]$Sdk="$PSScriptRoot\..\..\.build\tools\qt-6.11.3",[switch]$ComparePlugin)
 $ErrorActionPreference='Stop'
 $lab="$env:TEMP\opencode\dml-qt6113-caption-lab"
 $oldPath=$env:PATH
