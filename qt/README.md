@@ -27,6 +27,11 @@ DML starts in a supported system language or falls back to English. Choose a lan
 
 ## Build
 
+For a hosted build, use **Actions → Windows build → Run workflow** and select
+`build`, `smoke` or `full` (default). All three produce both packages. Ordinary
+pushes do not trigger CI; pull requests to `main` run the full suite on every
+update to the source branch. See [CI and CLI examples](../docs/RELEASING.md#development).
+
 Use Windows 10/11 x64 with Windows PowerShell 5.1, `curl.exe` and `tar.exe`. Run from the repository root:
 
 ```powershell

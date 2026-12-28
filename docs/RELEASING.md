@@ -7,12 +7,21 @@ even when preparing a release manifest. They show `-dev` with a run number
 
 ## Development
 
-- Push a milestone branch to build both distributions. Pull requests to `main`
-  also test the proposed merge. New commits cancel superseded runs of the same kind.
-- Branch and PR builds run the offline application and packaging checks. Main,
-  scheduled and manually dispatched builds also exercise the integration suite,
-  which downloads checksum-verified mod assets. Use **Windows build → Run workflow**
-  with **cold** to bypass the download cache. Scheduled builds always start cold.
+- Ordinary branch pushes and merges do not start a build. There is no scheduled build.
+- Opening, reopening or pushing commits to a pull request targeting `main` runs
+  the full suite against the proposed merge. New commits cancel superseded PR runs.
+- For a milestone, choose **Actions → Windows build → Run workflow**, select the
+  branch and choose `build` (package only), `smoke` (offline application and
+  package checks) or `full` (default, also downloads checksum-verified mod assets
+  for integration tests). Select **cold** to bypass the dependency cache.
+- All levels upload both distributions, checksums and draft notes. For example,
+  replace `development` with your branch in these GitHub CLI commands:
+
+  ```sh
+  gh workflow run build.yml --ref development -f test_level=build
+  gh workflow run build.yml --ref development -f test_level=full -f cold=true
+  ```
+
 - Download the workflow artifact to try either distribution. Check native
   window behavior on a desktop as described in [the Qt guide](../qt/README.md).
 - For a local rehearsal run `.\build.ps1 -Test`, then `.\build\ReleaseNotes.ps1`.
