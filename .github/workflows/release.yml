@@ -1,0 +1,87 @@
+name: Draft release
+on:
+  push:
+    tags: ['v*']
+permissions:
+  contents: read
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: windows-2025
+    timeout-minutes: 50
+    env:
+      QT_QUICK_BACKEND: software
+    outputs:
+      channel: ${{ steps.validate.outputs.channel }}
+      commit: ${{ steps.validate.outputs.commit }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: validate
+        shell: powershell
+        run: |
+          git merge-base --is-ancestor HEAD origin/main
+          if($LASTEXITCODE){throw 'Only commits reachable from main can be released'}
+          $channel=(Get-Content version.json -Raw | ConvertFrom-Json).channel
+          "channel=$channel" >> $env:GITHUB_OUTPUT
+          "commit=$(git rev-parse HEAD)" >> $env:GITHUB_OUTPUT
+      - uses: actions/cache@v4
+        with:
+          path: .build/downloads
+          key: windows-x64-${{ hashFiles('build/dependencies.json') }}
+      - name: Compile and test tagged sources
+        shell: powershell
+        run: |
+          .\build.ps1 -Test -ReleaseTag $env:GITHUB_REF_NAME
+          .\build\ReleaseNotes.ps1 -ReleaseTag $env:GITHUB_REF_NAME
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tested-release
+          if-no-files-found: error
+          path: |
+            dist/DML-Setup.exe
+            dist/DML-Portable.zip
+            dist/SHA256SUMS.txt
+            dist/ReleaseNotes.md
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: release-logs
+          path: .build/logs
+          retention-days: 14
+
+  draft:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: tested-release
+      - name: Attach tested packages to an unpublished release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+          CHANNEL: ${{ needs.build.outputs.channel }}
+          COMMIT: ${{ needs.build.outputs.commit }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          sha256sum -c SHA256SUMS.txt
+          [[ "$(gh api "repos/$GH_REPO/commits/$TAG" --jq .sha)" == "$COMMIT" ]]
+          flags=()
+          if [[ $CHANNEL == beta ]]; then flags+=(--prerelease); fi
+          if info=$(gh release view "$TAG" --json isDraft,body); then
+            jq -e --arg sha "$COMMIT" '.isDraft and (.body | contains($sha))' <<< "$info" >/dev/null
+            gh release edit "$TAG" --notes-file ReleaseNotes.md
+          else
+            gh release create "$TAG" --verify-tag --draft "${flags[@]}" --title "DML $TAG" --notes-file ReleaseNotes.md
+          fi
+          gh release upload "$TAG" DML-Setup.exe DML-Portable.zip SHA256SUMS.txt --clobber

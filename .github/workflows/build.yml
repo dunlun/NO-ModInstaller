@@ -1,0 +1,60 @@
+name: Windows build
+on:
+  push:
+    branches: ['**']
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      cold:
+        description: Ignore the dependency cache
+        type: boolean
+        default: false
+  schedule:
+    - cron: '17 4 1 * *'
+
+permissions:
+  contents: read
+concurrency:
+  group: ci-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: windows-2025
+    timeout-minutes: 45
+    env:
+      QT_QUICK_BACKEND: software
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/cache@v4
+        if: github.event_name != 'schedule' && !inputs.cold
+        with:
+          path: .build/downloads
+          key: windows-x64-${{ hashFiles('build/dependencies.json') }}
+      - name: Build and verify both distributions
+        shell: powershell
+        run: |
+          $smoke = $env:GITHUB_EVENT_NAME -in 'push','pull_request' -and $env:GITHUB_REF -ne 'refs/heads/main'
+          .\build.ps1 -Test -SmokeOnly:$smoke
+      - name: Rehearse release notes and checksums
+        shell: powershell
+        run: .\build\ReleaseNotes.ps1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: DML-windows-x64-${{ github.run_number }}
+          if-no-files-found: error
+          retention-days: ${{ github.event_name == 'pull_request' && 3 || github.ref == 'refs/heads/main' && 14 || 7 }}
+          path: |
+            dist/DML-Setup.exe
+            dist/DML-Portable.zip
+            dist/SHA256SUMS.txt
+            dist/ReleaseNotes.md
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: build-logs
+          path: .build/logs
+          retention-days: 14
