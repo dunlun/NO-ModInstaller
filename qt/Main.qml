@@ -36,7 +36,7 @@ ApplicationWindow {
         {id:"gruvbox",name:"Gruvbox",colors:["#282828","#1D2021","#3C3836","#665C54","#EBDBB2","#BDAE93","#FABD2F","#282828","#B8BB26","#FB4934"]},
         {id:"everforest",name:"Everforest",colors:["#2D353B","#232A2E","#3D484D","#56635F","#D3C6AA","#A7B8A7","#A7C080","#232A2E","#83C092","#E67E80"]},
         {id:"rose-pine",name:"Rosé Pine",colors:["#191724","#1F1D2E","#26233A","#524F67","#E0DEF4","#A6A2BC","#EBBCBA","#191724","#9CCFD8","#EB6F92"]},
-        {id:"solarized-dark",name:"Solarized Dark",colors:["#002B36","#00212B","#073642","#45646D","#B2C5C6","#93A1A1","#2AA198","#00212B","#859900","#DC322F"]},
+        {id:"solarized-dark",name:"Solarized Dark",colors:["#002B36","#00212B","#073642","#45646D","#B2C5C6","#93A1A1","#2AA198","#00212B","#859900","#EA7670"]},
         {id:"graphite",name:"Graphite",colors:["#252525","#1B1B1B","#363636","#505050","#EAEAEA","#B1B1B1","#A9C7F5","#172A45","#8FC9A3","#FF8A85"]},
         {id:"github-light",name:"GitHub Light",light:true,colors:["#F6F8FA","#FFFFFF","#EAEFF3","#D0D7DE","#1F2328","#59636E","#0969DA","#FFFFFF","#1A7F37","#CF222E"]},
         {id:"catppuccin-latte",name:"Catppuccin Latte",light:true,colors:["#EFF1F5","#FFFFFF","#E6E9EF","#BCC0CC","#4C4F69","#5C5F77","#8839EF","#FFFFFF","#407B25","#D20F39"]},
@@ -1116,102 +1116,120 @@ ApplicationWindow {
     }
     Popup {
         id:settings;anchors.centerIn:parent;modal:true;width:Math.min(560,win.width-70);padding:24
+        height:Math.min(implicitHeight,win.height-40)
         closePolicy:Popup.NoAutoClose;focus:true
         property string problem:""
         property bool scanning:false
-        onOpened:problem=""
+        onOpened:{problem="";settingsScroll.contentY=0}
         background:Card {}
         contentItem:ColumnLayout {
             spacing:14
             Keys.onEscapePressed:event=>{if(!backend.busy) settings.close();event.accepted=true}
             Txt {text:qsTr("Settings");font.bold:true;font.pixelSize:22;Layout.fillWidth:true}
-            Txt {text:qsTr("Game folder");font.bold:true;Layout.fillWidth:true}
-            Txt {
-                Layout.fillWidth:true;Layout.minimumWidth:0;color:muted;elide:Text.ElideMiddle
-                text:backend.path||qsTr("Select Nuclear Option folder")
-            }
-            RowLayout {
-                Layout.fillWidth:true
-                Btn {text:qsTr("Browse");enabled:!backend.busy;onClicked:folder.open()}
-                Btn {
-                    text:qsTr("Scan again");enabled:!!backend.path && !backend.busy
-                    onClicked:{settings.problem="";settings.scanning=true;send("scan")}
+            Flickable {
+                id:settingsScroll
+                Layout.fillWidth:true;Layout.fillHeight:true;Layout.minimumHeight:0
+                Layout.preferredHeight:settingsBody.implicitHeight
+                Layout.rightMargin:-16
+                contentWidth:width;contentHeight:settingsBody.implicitHeight
+                clip:true;boundsBehavior:Flickable.StopAtBounds
+                flickableDirection:Flickable.VerticalFlick
+                ScrollBar.vertical:ScrollBar {
+                    id:settingsBar
+                    policy:settingsScroll.contentHeight>settingsScroll.height?ScrollBar.AlwaysOn:ScrollBar.AlwaysOff
                 }
-            }
-            Txt {
-                visible:!!settings.problem;Layout.fillWidth:true;color:themed("#ffaaa2")
-                wrapMode:Text.Wrap;elide:Text.ElideNone;text:settings.problem
-            }
-            Txt {text:qsTr("Language");font.bold:true;Layout.fillWidth:true;Layout.topMargin:4}
-            LanguagePicker {id:languageChoice;Layout.fillWidth:true}
-            Txt {text:qsTr("Appearance");font.bold:true;Layout.fillWidth:true;Layout.topMargin:4}
-            Txt {text:qsTr("Color scheme");Layout.fillWidth:true}
-            ComboBox {
-                id:schemeChoice;Layout.fillWidth:true;implicitHeight:37
-                model:win.schemes;textRole:"name"
-                currentIndex:win.schemes.findIndex(item=>item.id===win.scheme.id)
-                Accessible.name:qsTr("Color scheme")
-                onActivated:index=>{
-                    win.schemeId=win.schemes[index].id
-                    backend.saveColorScheme(win.schemeId)
-                }
-                contentItem:RowLayout {
-                    spacing:8
-                    Txt {text:schemeChoice.displayText;Layout.fillWidth:true;Layout.leftMargin:12}
-                    PaletteSwatches {
-                        colors:[win.scheme.colors[0],win.scheme.colors[2],win.scheme.colors[6],win.scheme.colors[8]]
-                        Layout.rightMargin:32
+                ColumnLayout {
+                    id:settingsBody
+                    width:settings.availableWidth;spacing:14
+                    Txt {text:qsTr("Game folder");font.bold:true;Layout.fillWidth:true}
+                    Txt {
+                        Layout.fillWidth:true;Layout.minimumWidth:0;color:muted;elide:Text.ElideMiddle
+                        text:backend.path||qsTr("Select Nuclear Option folder")
                     }
-                }
-                indicator:Txt {
-                    x:schemeChoice.width-width-12;y:(schemeChoice.height-height)/2
-                    text:"▾";color:muted
-                }
-                background:Rectangle {
-                    radius:8;color:scheme.light?surfaces.input:themed("#0f161f");border.color:schemeChoice.activeFocus||schemeChoice.hovered?mint:edge
-                }
-                delegate:ItemDelegate {
-                    required property var modelData
-                    required property int index
-                    width:schemeChoice.width
-                    contentItem:RowLayout {
-                        spacing:8
-                        Txt {text:modelData.name;Layout.fillWidth:true;Layout.leftMargin:12}
-                        PaletteSwatches {
-                            colors:[modelData.colors[0],modelData.colors[2],modelData.colors[6],modelData.colors[8]]
-                            Layout.rightMargin:12
+                    RowLayout {
+                        Layout.fillWidth:true
+                        Btn {text:qsTr("Browse");enabled:!backend.busy;onClicked:folder.open()}
+                        Btn {
+                            text:qsTr("Scan again");enabled:!!backend.path && !backend.busy
+                            onClicked:{settings.problem="";settings.scanning=true;send("scan")}
                         }
                     }
-                    background:Rectangle {color:schemeChoice.highlightedIndex===index?(scheme.light?surfaces.hover:themed("#2c3b4b")):panel}
-                }
-                popup:Popup {
-                    y:schemeChoice.height+4;width:schemeChoice.width;padding:1
-                    implicitHeight:Math.min(260,contentItem.contentHeight+2)
-                    contentItem:ListView {
-                        model:schemeChoice.popup.visible?schemeChoice.delegateModel:null
-                        currentIndex:schemeChoice.highlightedIndex;clip:true
-                        ScrollBar.vertical:ScrollBar {}
+                    Txt {
+                        visible:!!settings.problem;Layout.fillWidth:true;color:themed("#ffaaa2")
+                        wrapMode:Text.Wrap;elide:Text.ElideNone;text:settings.problem
                     }
-                    background:Rectangle {color:panel;border.color:edge;radius:8}
-                }
-            }
-            RowLayout {
-                Layout.fillWidth:true
-                Txt {text:qsTr("Window decoration");Layout.fillWidth:true}
-                Btn {
-                    text:qsTr("Integrated");primary:decoration.integrated
-                    enabled:decoration.supported
-                    onClicked:decoration.setIntegrated(true)
-                }
-                Btn {
-                    text:qsTr("Native");primary:!decoration.integrated
-                    onClicked:decoration.setIntegrated(false)
+                    Txt {text:qsTr("Language");font.bold:true;Layout.fillWidth:true;Layout.topMargin:4}
+                    LanguagePicker {id:languageChoice;Layout.fillWidth:true}
+                    Txt {text:qsTr("Appearance");font.bold:true;Layout.fillWidth:true;Layout.topMargin:4}
+                    Txt {text:qsTr("Color scheme");Layout.fillWidth:true}
+                    ComboBox {
+                        id:schemeChoice;Layout.fillWidth:true;implicitHeight:37
+                        model:win.schemes;textRole:"name"
+                        currentIndex:win.schemes.findIndex(item=>item.id===win.scheme.id)
+                        Accessible.name:qsTr("Color scheme")
+                        onActivated:index=>{
+                            win.schemeId=win.schemes[index].id
+                            backend.saveColorScheme(win.schemeId)
+                        }
+                        contentItem:RowLayout {
+                            spacing:8
+                            Txt {text:schemeChoice.displayText;Layout.fillWidth:true;Layout.leftMargin:12}
+                            PaletteSwatches {
+                                colors:[win.scheme.colors[0],win.scheme.colors[2],win.scheme.colors[6],win.scheme.colors[8]]
+                                Layout.rightMargin:32
+                            }
+                        }
+                        indicator:Txt {
+                            x:schemeChoice.width-width-12;y:(schemeChoice.height-height)/2
+                            text:"▾";color:muted
+                        }
+                        background:Rectangle {
+                            radius:8;color:scheme.light?surfaces.input:themed("#0f161f");border.color:schemeChoice.activeFocus||schemeChoice.hovered?mint:edge
+                        }
+                        delegate:ItemDelegate {
+                            required property var modelData
+                            required property int index
+                            width:schemeChoice.width
+                            contentItem:RowLayout {
+                                spacing:8
+                                Txt {text:modelData.name;Layout.fillWidth:true;Layout.leftMargin:12}
+                                PaletteSwatches {
+                                    colors:[modelData.colors[0],modelData.colors[2],modelData.colors[6],modelData.colors[8]]
+                                    Layout.rightMargin:12
+                                }
+                            }
+                            background:Rectangle {color:schemeChoice.highlightedIndex===index?(scheme.light?surfaces.hover:themed("#2c3b4b")):panel}
+                        }
+                        popup:Popup {
+                            y:schemeChoice.height+4;width:schemeChoice.width;padding:1
+                            implicitHeight:Math.min(260,contentItem.contentHeight+2)
+                            contentItem:ListView {
+                                model:schemeChoice.popup.visible?schemeChoice.delegateModel:null
+                                currentIndex:schemeChoice.highlightedIndex;clip:true
+                                ScrollBar.vertical:ScrollBar {}
+                            }
+                            background:Rectangle {color:panel;border.color:edge;radius:8}
+                        }
+                    }
+                    RowLayout {
+                        Layout.fillWidth:true
+                        Txt {text:qsTr("Window decoration");Layout.fillWidth:true}
+                        Btn {
+                            text:qsTr("Integrated");primary:decoration.integrated
+                            enabled:decoration.supported
+                            onClicked:decoration.setIntegrated(true)
+                        }
+                        Btn {
+                            text:qsTr("Native");primary:!decoration.integrated
+                            onClicked:decoration.setIntegrated(false)
+                        }
+                    }
                 }
             }
             RowLayout {
                 Layout.fillWidth:true
                 Item {Layout.fillWidth:true}
-                Btn {text:qsTr("Close");enabled:!backend.busy;onClicked:settings.close()}
+                Btn {id:settingsClose;text:qsTr("Close");enabled:!backend.busy;onClicked:settings.close()}
             }
         }
     }

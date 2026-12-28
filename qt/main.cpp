@@ -627,8 +627,29 @@ int main(int argc,char **argv) {
                 logLine("Color scheme check failed: "+themeCheck.error().toString());QCoreApplication::exit(17);return;
             }
             window->grabWindow().save(QDir::tempPath()+"/opencode/no-qt-settings-light.png");
-            QQmlExpression resetTheme(qmlContext(window),window,"schemeId='default'");
+            QQmlExpression overflow(qmlContext(window),window,
+                "const fits = !settingsBar.visible && settingsScroll.contentHeight <= settingsScroll.height;"
+                "schemeId='solarized-dark'; settings.problem='Long scan error\\n'.repeat(32); fits");
+            if(!overflow.evaluate().toBool()){
+                logLine("Unexpected settings overflow: "+overflow.error().toString());QCoreApplication::exit(16);return;
+            }
+            window->resize(840,560);
+        });
+        step(250,[window]{
+            window->grabWindow().save(QDir::tempPath()+"/opencode/no-qt-settings-overflow.png");
+            QQmlExpression scroll(qmlContext(window),window,
+                "settingsScroll.contentY=settingsScroll.contentHeight-settingsScroll.height;"
+                "settingsBar.visible && settingsScroll.contentY>0 && settings.height<=win.height"
+                " && settingsClose.mapToItem(win.contentItem,0,settingsClose.height).y<=win.height");
+            if(!scroll.evaluate().toBool()){
+                logLine("Settings overflow check failed: "+scroll.error().toString());QCoreApplication::exit(16);return;
+            }
+        });
+        step(200,[window,&bridge,&languages]{
+            window->grabWindow().save(QDir::tempPath()+"/opencode/no-qt-settings-scrolled.png");
+            QQmlExpression resetTheme(qmlContext(window),window,"settings.problem=''; schemeId='default'");
             resetTheme.evaluate();
+            window->resize(860,590);
             QQmlExpression closeSettings(qmlContext(window),window,"settings.close()");
             closeSettings.evaluate();
             languages.select("en");
