@@ -2,7 +2,7 @@
 
 Developer planning: [0.9.7 modpack ecosystem design and 0.9.6 local library prerequisites](../docs/design/0.9.7-modpack-ecosystem.md).
 
-Windows x64. The Qt Quick interface uses a native C++17 backend. The [published 0.9.4 beta](https://github.com/dunlun/NO-ModInstaller/releases/download/v0.9.4/DNL-Setup.exe) uses the earlier DNL name. The instructions below describe the current DML build.
+Windows x64. The Qt Quick interface uses a native C++17 backend. See [DML 0.9.5 Beta downloads and migration instructions](../README.md) for the installer, portable ZIP and manual upgrade from DNL.
 
 Choose a writable installation folder or accept `%LOCALAPPDATA%\Programs\DML`. Upgrades reuse the installed location. Start **DML** from the Start menu or run `DML.exe` from its installed directory. Keep the Qt DLLs and `qml` directory together. Run `Uninstall.exe` there to remove the launcher.
 

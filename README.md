@@ -2,11 +2,11 @@
 
 Manage BepInEx mods for Nuclear Option on Windows x64. Switch between modpacks, import your own plugins, and check for updates directly from the authors’ GitHub releases.
 
-**[Download 0.9.4 Beta for Windows x64](https://github.com/dunlun/NO-ModInstaller/releases/download/v0.9.4/DNL-Setup.exe)** · [Beta notes](https://github.com/dunlun/NO-ModInstaller/releases/tag/v0.9.4) · [Русский](#русский)
+**DML 0.9.5 Beta for Windows x64** · [Installer](https://github.com/dunlun/NO-ModInstaller/releases/download/v0.9.5/DML-Setup.exe) · [Portable ZIP](https://github.com/dunlun/NO-ModInstaller/releases/download/v0.9.5/DML-Portable.zip) · [Release notes](https://github.com/dunlun/NO-ModInstaller/releases/tag/v0.9.5) · [Русский](#русский)
 
-The published Qt beta is named **DNL**. This guide describes **DML**, the current source build. Use [JSON export](#preview-and-share-modpacks) to exchange packs between the two builds.
+**Upgrading from DNL 0.9.4?** Close DNL and install or extract DML separately. The old updater cannot find DML. Check the game folder in **Settings** to access your existing modpacks. For sharing between versions, use [JSON export](#preview-and-share-modpacks). It transfers mod names without exact versions; `DNL1-` codes cannot be imported into DML.
 
-**Upgrading from Qt 2.x?** Close the launcher and run the beta installer linked above once. Version numbering restarted at 0.9.0. Your settings and modpacks carry over. GitHub’s “Latest” link excludes pre-releases.
+**Upgrading from Qt 2.x?** Close the launcher and run the [DNL 0.9.4 installer](https://github.com/dunlun/NO-ModInstaller/releases/download/v0.9.4/DNL-Setup.exe) once before following the DNL instructions above. Version numbering restarted at 0.9.0. GitHub’s “Latest” link excludes pre-releases.
 
 ![Qt launcher showing local mods, versions and switches for the active pack](qt/library.png)
 
@@ -96,9 +96,11 @@ Open **Modpacks → dunlun pack** to review nine optional plugins. Click **GitHu
 
 ## Русский
 
-**[Скачать 0.9.4 Beta для Windows x64](https://github.com/dunlun/NO-ModInstaller/releases/download/v0.9.4/DNL-Setup.exe)**. Опубликованная бета-версия называется **DNL**. Здесь описана текущая версия **DML** из исходного кода. Для обмена сборками между ними используйте экспорт JSON.
+**DML 0.9.5 Beta для Windows x64** · [Установщик](https://github.com/dunlun/NO-ModInstaller/releases/download/v0.9.5/DML-Setup.exe) · [Портативная версия](https://github.com/dunlun/NO-ModInstaller/releases/download/v0.9.5/DML-Portable.zip) · [Что нового](https://github.com/dunlun/NO-ModInstaller/releases/tag/v0.9.5)
 
-Для перехода с версии 2.x на базе Qt закройте лаунчер и запустите установщик вручную. Настройки и сборки сохранятся. При первой установке выберите отдельную папку для лаунчера. Проверьте путь к папке Nuclear Option в разделе **Настройки**. Кнопка **Установить BepInEx** устанавливает только загрузчик.
+**Переход с DNL 0.9.4:** закройте DNL и установите или распакуйте DML в отдельную папку. Старый лаунчер не найдёт обновление автоматически. Коды `DNL1-` несовместимы с DML. Для обмена сборками используйте JSON: он сохраняет названия модов без точных версий.
+
+Если у вас версия 2.x на базе Qt, сначала закройте лаунчер и один раз запустите [установщик DNL 0.9.4](https://github.com/dunlun/NO-ModInstaller/releases/download/v0.9.4/DNL-Setup.exe), затем следуйте инструкции выше. Проверьте путь к папке Nuclear Option в разделе **Настройки**. Кнопка **Установить BepInEx** устанавливает только загрузчик.
 
 Перед изменением существующей сборки сохраните копии папок `BepInEx` и `NO-ModInstaller-profiles` из каталога игры. DML скачивает плагины отдельно. Установленные версии могут отличаться от версий в [каталоге](catalog.json) и в других сборках.
 
