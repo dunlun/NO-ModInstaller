@@ -1,3 +1,17 @@
+Add-Type -AssemblyName System.IO.Compression.FileSystem
+function New-DistributionZip([string]$Directory,[string]$Archive,[switch]$Portable){
+    # Windows PowerShell 5.1's CreateFromDirectory writes backslashes. ZIP names
+    # must use forward slashes even when the archive was built on Windows.
+    $zip=[IO.Compression.ZipFile]::Open($Archive,'Create')
+    try {
+        foreach($file in Get-ChildItem -LiteralPath $Directory -Recurse -File){
+            $name=$file.FullName.Substring($Directory.Length+1).Replace('\','/')
+            $null=[IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip,$file.FullName,$name)
+        }
+        if($Portable){$null=$zip.CreateEntry('portable.flag')}
+    } finally {$zip.Dispose()}
+}
+
 windeployqt --release --no-translations --qmldir . "$stage\DML.exe"
 if($LASTEXITCODE){throw 'Deployment failed'}
 Copy-Item $plugin.Path "$stage\platforms\qwindows.dll" -Force
@@ -24,7 +38,7 @@ if(!$StockPlatformPlugin){
     }
     Copy-Item "$root\build\Environment.ps1","$root\build\dependencies.json" "$source\build"
     Copy-Item $plugin.VulkanArchive $source
-    Compress-Archive "$source\*" "$stage\licenses\qwindows-source.zip"
+    New-DistributionZip $source "$stage\licenses\qwindows-source.zip"
     $required+=@('licenses/qwindows-source.zip','licenses/Vulkan-Headers.md','licenses/Vulkan-Headers/MIT.txt','licenses/Vulkan-Headers/Apache-2.0.txt')
 }
 foreach($file in $required){

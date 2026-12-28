@@ -17,13 +17,11 @@ if($Package -in 'All','Installer'){
     $artifacts+='DML-Setup.exe'
 }
 if($Package -in 'All','Portable'){
-    Add-Type -AssemblyName System.IO.Compression.FileSystem
     $archive="$work\DML-Portable.zip"
-    [IO.Compression.ZipFile]::CreateFromDirectory($stage,$archive)
-    $zip=[IO.Compression.ZipFile]::Open($archive,'Update')
+    New-DistributionZip $stage $archive -Portable
+    $zip=[IO.Compression.ZipFile]::OpenRead($archive)
     try {
-        $null=$zip.CreateEntry('portable.flag')
-        $entries=$zip.Entries | Where-Object Name | ForEach-Object {$_.FullName.Replace('\','/')}
+        $entries=$zip.Entries.FullName
         if(Compare-Object ($runtimeFiles+@('portable.flag')) $entries){throw 'Invalid portable package contents'}
     } finally {$zip.Dispose()}
     $artifacts+='DML-Portable.zip'
